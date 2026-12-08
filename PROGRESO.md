@@ -10,7 +10,7 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | Bloque | Estado | Fecha | Notas |
 |---|---|---|---|
 | A1 Repositorio y estructura | ✅ | 2026-12-08 | Estructura, licencia GPL-3, Siril como submódulo en `f33c0b2` (rama de desarrollo 1.5.0) |
-| A2 Acceso de red y SDK Android | ⏳ | | Red ya aprobada (entorno "Cyril-Galaxy-S24-Ultra"); falta instalar SDK y NDK |
+| A2 Acceso de red y SDK Android | ✅ | 2026-12-08 | `tools/setup-android-sdk.sh`: NDK r27d (27.3.13750724), plataforma 35, build-tools 35, CMake 3.31.6, adb. Clang compila ELF AArch64 para Android 29 |
 | A3 Siril nativo en Linux | ⏳ | | |
 | A4 Datos de prueba y referencia | ⏳ | | |
 | A5 Guardar el entorno | ⏳ | | |
@@ -28,3 +28,4 @@ Las etapas B a I están detalladas en [docs/plan.md](docs/plan.md).
 ## Registro
 
 - **2026-12-08 · A1**: creada la estructura del repositorio y la documentación base.
+- **2026-12-08 · A2**: SDK y NDK instalados en `/opt/android-sdk` (2,5 GB, 73 s) con script idempotente; `source tools/android-env.sh` deja las variables y el PATH listos. Se reinstala en cada contenedor nuevo hasta que A5 lo guarde como script de entorno.
