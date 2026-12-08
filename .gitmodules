@@ -1,0 +1,4 @@
+[submodule "siril"]
+	path = siril
+	url = https://gitlab.com/free-astro/siril.git
+	shallow = true

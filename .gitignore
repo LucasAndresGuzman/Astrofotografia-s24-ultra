@@ -1,0 +1,22 @@
+# Compilaciones
+build/
+builddir/
+out/
+*.o
+*.so
+*.a
+# Prefijos de dependencias y descargas
+native/deps/prefix/
+native/deps/cache/
+native/deps/src/
+# Android / Gradle
+.gradle/
+android/**/build/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+.idea/
+# Datos grandes generados
+data/generated/
