@@ -1,0 +1,10 @@
+{
+ "rms_single": 0.04014,
+ "rms_stack": 0.00632,
+ "improvement": 6.35,
+ "rows_flipped": false,
+ "hot_pixel_max_excess": 0.0581,
+ "frames_registered": 20,
+ "max_rot_error_deg": 0.0057,
+ "max_shift_error_px": 0.19
+}

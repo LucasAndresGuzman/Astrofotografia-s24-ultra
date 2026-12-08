@@ -1,0 +1,7 @@
+{
+ "improvement": [">=", 5.0],
+ "frames_registered": [">=", 20],
+ "max_rot_error_deg": ["<=", 0.05],
+ "max_shift_error_px": ["<=", 0.5],
+ "hot_pixel_max_excess": ["<=", 0.15]
+}

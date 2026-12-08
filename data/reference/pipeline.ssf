@@ -1,0 +1,17 @@
+############################################
+# Pipeline de referencia (bloque A4)
+# Se ejecuta desde la carpeta que contiene lights/
+#   siril-cli -d CARPETA -s data/reference/pipeline.ssf
+############################################
+requires 1.2.0
+
+# Convertir las tomas a una secuencia de Siril
+cd lights
+convert light -out=../process
+cd ../process
+
+# Alinear por estrellas (traslación + giro) y apilar con rechazo sigma
+register light
+stack r_light rej 3 3 -norm=addscale -output_norm -32b -out=../result
+
+close
