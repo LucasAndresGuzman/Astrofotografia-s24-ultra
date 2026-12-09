@@ -16,7 +16,14 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | A5 Guardar el entorno | ✅ | 2026-12-09 | Script de preparación en el entorno de la nube + GitHub Actions con la prueba de referencia. Ver `docs/notas/a5-entorno.md` |
 | A6 Toolchain Meson para Android | ✅ | 2026-12-09 | Cross-file arm64-v8a API 29; `tools/test-cross.sh` verifica ELF AArch64, nota API 29 y páginas de 16 KB. Ver `docs/notas/a6-cross.md` |
 
-Las etapas B a I están detalladas en [docs/plan.md](docs/plan.md).
+## Etapa B · Dependencias para Android
+
+| Bloque | Estado | Fecha | Notas |
+|---|---|---|---|
+| B1 Sistema de recetas | ✅ | 2026-12-09 | `native/deps/build-deps.sh`: descarga verificada, caché, autotools/CMake/Meson, prueba de enlace. Ver `docs/notas/b1-recetas.md` |
+| B2 libffi, pcre2 y proxy-libintl | ⏳ | | |
+
+Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
 ## Datos del proyecto
 
@@ -34,3 +41,4 @@ Las etapas B a I están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-08 · A4**: prueba de referencia automática con 20 tomas sintéticas y verdad conocida; todas las comprobaciones pasan en Linux. Será la prueba de aceptación del binario Android (C7).
 - **2026-12-09 · A5**: el entorno instala SDK/NDK y compila siril-cli solo al arrancar; integración continua en GitHub con la prueba de referencia. Rutas de compilación relativas al repositorio.
 - **2026-12-09 · A6**: cross-file de Meson para Android arm64-v8a (API 29, NDK r27d) separado en ruta del NDK + configuración; programa C (math, pthread) y biblioteca C++ (libc++ estática) compilan; readelf confirma ELF64 AArch64, `/system/bin/linker64`, nota Android API 29 y alineación de 16 KB. **Etapa A completa.**
+- **2026-12-09 · B1**: sistema de recetas para dependencias Android (estáticas con -fPIC, verificación SHA-256, sellos por versión y hash de receta). Probado con lcms2 (autotools), libjpeg-turbo (CMake, NEON) y una receta Meson temporal con dependencia.
