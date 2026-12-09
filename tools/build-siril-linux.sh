@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Compila Siril sin interfaz (siril-cli) para Linux x86_64, como referencia (bloque A3).
-# Uso: tools/build-siril-linux.sh [carpeta_build]   (por defecto ~/build/siril-linux)
+# Uso: tools/build-siril-linux.sh [carpeta_build]   (por defecto build/siril-linux en el repositorio)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-B="${1:-$HOME/build/siril-linux}"
+B="${1:-$ROOT/build/siril-linux}"
 
 # Dependencias del sistema (Ubuntu 24.04)
 if ! pkg-config --exists cfitsio opencv4 gsl 2>/dev/null; then

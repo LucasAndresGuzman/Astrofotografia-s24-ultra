@@ -4,7 +4,7 @@
 # Uso: tools/run-reference.sh [ruta/a/siril-cli]
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SIRIL="${1:-/home/user/build/siril-linux/src/siril-cli}"
+SIRIL="${1:-$ROOT/build/siril-linux/src/siril-cli}"
 G="$ROOT/data/generated/ref"
 rm -rf "$G"
 python3 -I "$ROOT/tools/testdata.py" generate "$G" --n 20 --seed 42

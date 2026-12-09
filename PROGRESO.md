@@ -13,7 +13,7 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | A2 Acceso de red y SDK Android | ✅ | 2026-12-08 | `tools/setup-android-sdk.sh`: NDK r27d (27.3.13750724), plataforma 35, build-tools 35, CMake 3.31.6, adb. Clang compila ELF AArch64 para Android 29 |
 | A3 Siril nativo en Linux | ✅ | 2026-12-08 | `tools/build-siril-linux.sh`; siril-cli 1.5.0-f33c0b2 compila en 44 s. Ver `docs/notas/a3-siril-linux.md` |
 | A4 Datos de prueba y referencia | ✅ | 2026-12-08 | `tools/run-reference.sh`: mejora ×6,35, 20/20 alineadas, error 0,006° / 0,19 px. Ver `docs/notas/a4-referencia.md` |
-| A5 Guardar el entorno | ⏳ | | |
+| A5 Guardar el entorno | ✅ | 2026-12-09 | Script de preparación en el entorno de la nube + GitHub Actions con la prueba de referencia. Ver `docs/notas/a5-entorno.md` |
 | A6 Toolchain Meson para Android | ⏳ | | |
 
 Las etapas B a I están detalladas en [docs/plan.md](docs/plan.md).
@@ -21,6 +21,7 @@ Las etapas B a I están detalladas en [docs/plan.md](docs/plan.md).
 ## Datos del proyecto
 
 - Dispositivo de pruebas: Samsung Galaxy S24 Ultra (👤 el usuario prueba los APK).
+- Compilaciones dentro del repositorio: `build/siril-linux/src/siril-cli` (ignorado por git).
 - Entorno en la nube: "Cyril-Galaxy-S24-Ultra" con acceso a dl.google.com, download.gnome.org,
   heasarc.gsfc.nasa.gov, ftp.gnu.org, www.fftw.org, www.atnf.csiro.au, www.libraw.org y GitHub.
 - Sin emulador Android en la nube (no hay KVM): las pruebas en dispositivo las hace el usuario.
@@ -31,3 +32,4 @@ Las etapas B a I están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-08 · A2**: SDK y NDK instalados en `/opt/android-sdk` (2,5 GB, 73 s) con script idempotente; `source tools/android-env.sh` deja las variables y el PATH listos. Se reinstala en cada contenedor nuevo hasta que A5 lo guarde como script de entorno.
 - **2026-12-08 · A3**: siril-cli compilado y probado en Linux. Hallazgos: cairo/pango/gdk-pixbuf obligatorios incluso sin GTK (decidir parche en B/C); `libsiril.a` ya existe; modo tuberías `-p` como posible puente inicial.
 - **2026-12-08 · A4**: prueba de referencia automática con 20 tomas sintéticas y verdad conocida; todas las comprobaciones pasan en Linux. Será la prueba de aceptación del binario Android (C7).
+- **2026-12-09 · A5**: el entorno instala SDK/NDK y compila siril-cli solo al arrancar; integración continua en GitHub con la prueba de referencia. Rutas de compilación relativas al repositorio.

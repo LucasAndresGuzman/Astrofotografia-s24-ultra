@@ -1,0 +1,33 @@
+# Compila siril-cli para Linux y ejecuta la prueba de referencia (bloque A5).
+name: Referencia Linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Compilar siril-cli (sin GTK)
+        run: tools/build-siril-linux.sh
+
+      - name: Prueba de referencia (20 tomas sintéticas)
+        run: tools/run-reference.sh
+
+      - name: Guardar métricas y vista previa
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: referencia-linux
+          path: |
+            data/generated/ref/metrics.json
+            data/generated/ref/preview.png
+            data/generated/ref/siril.log
