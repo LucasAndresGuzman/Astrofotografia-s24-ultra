@@ -1,0 +1,5 @@
+project('cross-test', 'c', 'cpp', default_options: ['c_std=c11', 'cpp_std=c++17'])
+m = meson.get_compiler('c').find_library('m')
+thr = dependency('threads')
+executable('hola', 'hola.c', dependencies: [m, thr])
+shared_library('holacpp', 'hola.cpp', dependencies: thr)
