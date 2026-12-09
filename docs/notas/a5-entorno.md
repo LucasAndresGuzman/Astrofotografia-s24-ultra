@@ -23,13 +23,16 @@ Nunca falla (termina con `exit 0`), para no bloquear el arranque de la sesión: 
 falla, deja un aviso y la sesión lo repite a mano. Probado sobre un clon nuevo: 63 s con el SDK
 ya instalado; unos 4 min en un contenedor vacío (paquetes del sistema + SDK 2,5 GB).
 
+Guardado en el entorno el 2026-12-09. Se comprobará de verdad la próxima vez que se cree un
+contenedor nuevo; hasta entonces está probado ejecutando sus comandos a mano.
+
 Resultado: `/opt/android-sdk` con NDK r27d y `build/siril-linux/src/siril-cli` listos.
 
 ## Integración continua
 
 `.github/workflows/referencia-linux.yml`: en cada push a `main` y en cada pull request,
 compila siril-cli en Ubuntu 24.04 y ejecuta `tools/run-reference.sh`. Guarda las métricas, la
-vista previa y el log como artefacto.
+vista previa y el log como artefacto. Necesita `python3-numpy` y `python3-pil`.
 
 ## Cambio de rutas
 
