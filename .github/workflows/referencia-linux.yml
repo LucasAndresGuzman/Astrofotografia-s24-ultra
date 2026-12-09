@@ -19,6 +19,9 @@ jobs:
       - name: Compilar siril-cli (sin GTK)
         run: tools/build-siril-linux.sh
 
+      - name: Dependencias de Python de la prueba
+        run: sudo apt-get install -y -qq python3-numpy python3-pil
+
       - name: Prueba de referencia (20 tomas sintéticas)
         run: tools/run-reference.sh
 
