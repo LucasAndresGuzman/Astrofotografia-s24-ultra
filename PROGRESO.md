@@ -23,7 +23,8 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B1 Sistema de recetas | ✅ | 2026-12-09 | `native/deps/build-deps.sh`: descarga verificada, caché, autotools/CMake/Meson, prueba de enlace. Ver `docs/notas/b1-recetas.md` |
 | B2 libffi, pcre2 y proxy-libintl | ✅ | 2026-12-09 | Las tres en el prefijo con `.pc` y prueba de enlace; fuentes git con commit verificado. Ver `docs/notas/b2-requisitos-glib.md` |
 | B3 glib-2.0 ⚠️ | ✅ | 2026-12-09 | GLib 2.82.5 sin parches en 31 s; glib, gobject, gio y gio-unix enlazan. Ver `docs/notas/b3-glib.md` |
-| B4 cfitsio y wcslib | ⏳ | | |
+| B4 cfitsio y wcslib | ✅ | 2026-12-09 | cfitsio 4.6.3 con hilos (receta); wcslib 8.2.0 = copia de Siril, probada con `tools/test-subproyectos.sh`. Ver `docs/notas/b4-fits-wcs.md` |
+| B5 GSL y FFTW3 | ⏳ | | |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -46,3 +47,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-09 · B1**: sistema de recetas para dependencias Android (estáticas con -fPIC, verificación SHA-256, sellos por versión y hash de receta). Probado con lcms2 (autotools), libjpeg-turbo (CMake, NEON) y una receta Meson temporal con dependencia.
 - **2026-12-09 · B2**: libffi 3.4.6, pcre2 10.44 (8 bits, sin JIT) y proxy-libintl 0.4 (con `intl.pc` generado). `build-deps.sh` admite fuentes git fijadas por commit porque las descargas "archive" de GitHub están bloqueadas.
 - **2026-12-09 · B3**: GLib 2.82.5 compilada sin parches (suma oficial verificada). iconv y zlib vienen de Android. Cross-file reorganizado en constantes para añadir `-I`/`-L` del prefijo. Queda para D: fijar HOME/TMPDIR/XDG desde JNI.
+- **2026-12-09 · B4**: cfitsio 4.6.3 (CMake, pthreads, sin curl) en el prefijo; wcslib se toma del subproyecto de Siril y se valida con un nuevo script que compila subproyectos para Android y enlaza una prueba (proyección TAN sobre M42).
