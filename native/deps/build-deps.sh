@@ -7,7 +7,8 @@
 #     -j N          trabajos en paralelo (por defecto: nproc)
 #
 # Cada receta es un archivo bash que define:
-#   VERSION, URL, SHA256          origen y suma de verificación (obligatorios)
+#   VERSION, URL, SHA256          origen y suma de verificación, o bien:
+#   GIT_URL, GIT_REF, GIT_COMMIT  repositorio git, etiqueta y commit completo (verificado)
 #   BUILD=autotools|cmake|meson   sistema de compilación
 #   DEPENDS=(...)                 otras recetas que se compilan antes
 #   ARGS=(...)                    argumentos extra para configure / cmake / meson
@@ -71,12 +72,18 @@ die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 load_recipe() {  # carga la receta $1 en un entorno limpio
   local f="$DEPS/recipes/$1.sh"
   [[ -f $f ]] || die "no existe la receta '$1' ($f)"
-  unset VERSION URL SHA256 BUILD SRCDIR TEST_PKG TEST_C
+  unset VERSION URL SHA256 GIT_URL GIT_REF GIT_COMMIT BUILD SRCDIR TEST_PKG TEST_C
   DEPENDS=(); ARGS=()
   unset -f recipe_patch recipe_post 2>/dev/null || true
   # shellcheck source=/dev/null
   source "$f"
-  : "${VERSION:?$1: falta VERSION}" "${URL:?$1: falta URL}" "${SHA256:?$1: falta SHA256}"
+  : "${VERSION:?$1: falta VERSION}"
+  if [[ -n ${GIT_URL:-} ]]; then
+    : "${GIT_REF:?$1: falta GIT_REF}" "${GIT_COMMIT:?$1: falta GIT_COMMIT}"
+    [[ ${#GIT_COMMIT} -eq 40 ]] || die "$1: GIT_COMMIT debe ser el hash completo (40 caracteres)"
+  else
+    : "${URL:?$1: falta URL}" "${SHA256:?$1: falta SHA256}"
+  fi
   BUILD="${BUILD:-autotools}"
   SRCDIR="${SRCDIR:-$1-$VERSION}"
   RECIPE_HASH="$(cat "$f" | sha256sum | cut -c1-12)"
@@ -84,7 +91,22 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
 
 stamp_of() { echo "$STAMPS/$1-$VERSION-$RECIPE_HASH"; }
 
+fetch_git() {  # clon superficial de la etiqueta y verificación del commit
+  local name="$1" repo="$CACHE/$name-$VERSION.git"
+  if [[ ! -d $repo ]]; then
+    log "$name: clonando $GIT_URL ($GIT_REF)"
+    git clone -q --bare --depth 1 --branch "$GIT_REF" "$GIT_URL" "$repo.part"
+    mv "$repo.part" "$repo"
+  fi
+  local got; got="$(git -C "$repo" rev-parse "$GIT_REF^{commit}")"
+  if [[ $got != "$GIT_COMMIT" ]]; then
+    rm -rf "$repo"
+    die "$name: $GIT_REF apunta a $got, se esperaba $GIT_COMMIT; clon borrado"
+  fi
+}
+
 fetch() {  # descarga a la caché y verifica la suma
+  [[ -n ${GIT_URL:-} ]] && { fetch_git "$1"; return; }
   local name="$1" file="$CACHE/$(basename "$URL")"
   if [[ ! -f $file ]]; then
     log "$name: descargando $URL"
@@ -102,7 +124,12 @@ fetch() {  # descarga a la caché y verifica la suma
 extract() {  # extrae limpio y aplica parches
   local name="$1"
   rm -rf "$SRC/$SRCDIR"
-  tar -xf "$ARCHIVE" -C "$SRC"
+  if [[ -n ${GIT_URL:-} ]]; then
+    mkdir -p "$SRC/$SRCDIR"
+    git -C "$CACHE/$name-$VERSION.git" archive "$GIT_COMMIT" | tar -x -C "$SRC/$SRCDIR"
+  else
+    tar -xf "$ARCHIVE" -C "$SRC"
+  fi
   [[ -d $SRC/$SRCDIR ]] || die "$name: el tarball no contiene $SRCDIR"
   local p
   for p in "$DEPS/patches/$name"/*.patch; do
