@@ -62,8 +62,17 @@ LDFLAGS_BASE="-Wl,-z,max-page-size=16384"
 # Tercer cross-file de Meson: le dice a pkg-config dónde está el prefijo.
 MESON_PREFIX_INI="$WORK/prefix.ini"
 cat > "$MESON_PREFIX_INI" <<INI
+[constants]
+pfx = '$PREFIX'
+
+[built-in options]
+c_args = common_args + ['-I' + pfx / 'include']
+cpp_args = common_args + ['-I' + pfx / 'include']
+c_link_args = common_link_args + ['-L' + pfx / 'lib']
+cpp_link_args = common_link_args + ['-L' + pfx / 'lib', '-static-libstdc++']
+
 [properties]
-pkg_config_libdir = ['$PREFIX/lib/pkgconfig', '$PREFIX/share/pkgconfig']
+pkg_config_libdir = [pfx / 'lib/pkgconfig', pfx / 'share/pkgconfig']
 INI
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
