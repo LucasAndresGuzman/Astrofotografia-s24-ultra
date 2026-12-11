@@ -29,7 +29,7 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B7 LibRaw | ✅ | 2026-12-11 | LibRaw 0.21.5; `tools/test-libraw.sh` lee un DNG sintético y coincide en todo (tamaño, Bayer, niveles, suma). Ver `docs/notas/b7-libraw.md` |
 | B8 OpenCV ⚠️ | ✅ | 2026-12-11 | OpenCV 4.11.0 desde fuente (6 módulos, NEON); la comprobación de OpenCV de Siril pasa con `tools/test-opencv.sh`. Ver `docs/notas/b8-opencv.md` |
 | B9 Auditoría del prefijo | ✅ | 2026-12-11 | `tools/auditar-prefijo.py`: 32 bibliotecas AArch64, 27 paquetes sin símbolos pendientes. Ver `docs/notas/b9-auditoria.md` |
-| B10 pixman, freetype y cairo | ⏳ | | Añadido en C1 (ver docs/configuracion-android.md) |
+| B10 pixman, freetype y cairo | ✅ | 2026-12-11 | cairo 1.18.4 dibuja PNG y SVG (`tools/test-cairo.sh`); kplot enlaza. Ver `docs/notas/b10-cairo.md` |
 | B11 fribidi, harfbuzz, expat, fontconfig y pango | ⏳ | | Añadido en C1 |
 
 ## Etapa C · siril-cli en el teléfono
@@ -46,7 +46,7 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - Dispositivo de pruebas: Samsung Galaxy S24 Ultra (👤 el usuario prueba los APK).
 - Compilaciones dentro del repositorio: `build/siril-linux/src/siril-cli` (ignorado por git).
 - Entorno en la nube: "Cyril-Galaxy-S24-Ultra" con acceso a dl.google.com, download.gnome.org,
-  heasarc.gsfc.nasa.gov, download.osgeo.org, ftp.gnu.org, www.fftw.org, www.atnf.csiro.au, www.libraw.org y GitHub.
+  heasarc.gsfc.nasa.gov, download.osgeo.org, cairographics.org, www.freedesktop.org, ftp.gnu.org, www.fftw.org, www.atnf.csiro.au, www.libraw.org y GitHub.
 - Sin emulador Android en la nube (no hay KVM): las pruebas en dispositivo las hace el usuario.
 
 ## Registro
@@ -67,3 +67,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-11 · B8**: OpenCV 4.11.0 compilado desde fuente solo con los módulos de Siril (sin imgcodecs, que solo usan sus pruebas). `opencv4.pc` generado. La comprobación literal de siril/meson.build pasa. `prefer_static = true` en el cross-file para que Meson use Libs.private.
 - **2026-12-11 · B9**: auditoría del prefijo: todo AArch64 y cada paquete enlazado completo en una .so con --no-undefined sin símbolos pendientes (contraprueba verificada). **Etapa B completa.**
 - **2026-12-11 · C1**: configuración de Siril para Android documentada. Decisión: compilar cairo y pango (nuevos bloques B10, B11) y hacer gdk-pixbuf opcional con un parche. Parches previstos: gdk-pixbuf, backtrace (API 33) y shm_open (módulo Python).
+- **2026-12-11 · B10**: pixman 0.46.4 (NEON A64), freetype 2.13.3 y cairo 1.18.4 en el prefijo; el mismo cairo compilado en Linux dibuja el gráfico de prueba correctamente. kplot añadido a la prueba de subproyectos. Hosts cairographics.org y www.freedesktop.org permitidos.

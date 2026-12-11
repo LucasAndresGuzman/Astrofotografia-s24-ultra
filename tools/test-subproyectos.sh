@@ -17,6 +17,19 @@ export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 
 # subproyecto -> "biblioteca|paquetes pkg-config extra|programa C"
 declare -A PRUEBA=(
+  [kplot]='libkplot.a|cairo|#include <sys/types.h>
+#include <cairo.h>
+#include "kplot.h"
+int main(void){ struct kpair p[50];
+  for (int i = 0; i < 50; i++) { p[i].x = i; p[i].y = i * 0.5; }
+  struct kdata *d = kdata_array_alloc(p, 50);
+  struct kplot *k = kplot_alloc(NULL);
+  if (!d || !k || !kplot_attach_data(k, d, KPLOT_POINTS, NULL)) return 1;
+  cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 320, 200);
+  cairo_t *cr = cairo_create(s);
+  kplot_draw(k, 320, 200, cr, NULL);
+  cairo_destroy(cr); cairo_surface_destroy(s); kplot_free(k); kdata_destroy(d);
+  return 0; }'
   [wcslib]='libwcslib.a|cfitsio|#include <string.h>
 #include <wcs.h>
 #include <wcsfix.h>
