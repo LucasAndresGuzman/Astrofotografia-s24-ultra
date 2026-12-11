@@ -1,0 +1,28 @@
+Asunto: siril_check_spcc_mirrors() solo existe con libcurl: no llamarla en builds sin red.
+
+--- a/src/core/command.c
++++ b/src/core/command.c
+@@ -13347,7 +13347,9 @@
+ }
+ 
+ int process_spcc(int nb) {
++#ifdef HAVE_LIBCURL
+ 	siril_check_spcc_mirrors(TRUE, TRUE);
++#endif
+ 	return do_pcc(nb, TRUE);
+ }
+ 
+--- a/src/main-cli.c
++++ b/src/main-cli.c
+@@ -258,7 +258,11 @@
+ 
+ 	initialize_spcc_mirrors();
+ 	if (main_option_sync_spcc) {
++#ifdef HAVE_LIBCURL
+ 		siril_check_spcc_mirrors(TRUE, TRUE);
++#else
++		siril_log_message(_("SPCC mirror sync requires libcurl, which is not available in this build\n"));
++#endif
+ 		g_free(supported_files);
+ 		exit(EXIT_SUCCESS);
+ 	}

@@ -37,7 +37,11 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | Bloque | Estado | Fecha | Notas |
 |---|---|---|---|
 | C1 Opciones de compilación | ✅ | 2026-12-11 | `docs/configuracion-android.md`: opciones de Meson, estado de dependencias, 3 parches previstos; cairo/pango se compilan (B10, B11), gdk-pixbuf con parche. |
-| C2 Primer intento de compilación ⚠️ | 🔄 | 2026-12-11 | Parches 0001-0004 aplican; Siril configura para Android; compilación completa en curso |
+| C2 Primer intento de compilación ⚠️ | ✅ | 2026-12-11 | 3 errores (1 de configuración, 1 de Siril sin libcurl, 1 de herramienta) → parches 0004, 0005 y arreglo del script. **siril-cli enlaza para ARM64** (28 MB sin símbolos). Ver `docs/notas/c2-compilacion.md` |
+| C3 Revisión para la ejecución | ⏳ | | Replanificado: rutas (HOME/XDG/TMPDIR), datos de share/siril, memoria/CPU en OS_utils, locales |
+| C4 Paquete de prueba | ⏳ | | (antes C6) binario + datos + push-and-run.sh para adb |
+| C5 Prueba en tu Galaxy 👤 | ⏳ | | (antes C7) |
+| C6 Correcciones del dispositivo | ⏳ | | (antes C8) |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -69,3 +73,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-11 · C1**: configuración de Siril para Android documentada. Decisión: compilar cairo y pango (nuevos bloques B10, B11) y hacer gdk-pixbuf opcional con un parche. Parches previstos: gdk-pixbuf, backtrace (API 33) y shm_open (módulo Python).
 - **2026-12-11 · B10**: pixman 0.46.4 (NEON A64), freetype 2.13.3 y cairo 1.18.4 en el prefijo; el mismo cairo compilado en Linux dibuja el gráfico de prueba correctamente. kplot añadido a la prueba de subproyectos. Hosts cairographics.org y www.freedesktop.org permitidos.
 - **2026-12-11 · B11**: fribidi, expat, fontconfig 2.15 (no 2.16 por Meson), harfbuzz, pango; cairo recompilado con fontconfig. Corregidos dos fallos de herramientas (build-deps no se detenía en meson setup; auditoría con duplicados falsos). **Etapa B completa de verdad.**
+- **2026-12-11 · C2**: Siril compila y enlaza para Android a la tercera: parches 0004 (Android = Linux en meson) y 0005 (fallo de Siril sin libcurl) y el script deja de exportar PKG_CONFIG_LIBDIR (se usaba glib-compile-resources ARM64). siril-cli: ARM64, solo libc/libm/libdl/liblog. Etapa C replanificada: C3-C5 ya no hacen falta para compilar; se pasa antes a la prueba en el teléfono.

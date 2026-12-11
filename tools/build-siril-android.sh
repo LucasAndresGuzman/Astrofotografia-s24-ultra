@@ -17,7 +17,10 @@ B="$ROOT/build/siril-android"
 LOG="$ROOT/build/siril-android.log"
 ERR="$ROOT/build/siril-android-errores.txt"
 [[ -f $INI ]] || { echo "falta $INI: ejecutá native/deps/build-deps.sh" >&2; exit 1; }
-export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig" PKG_CONFIG_PATH=""
+# Sin PKG_CONFIG_LIBDIR en el entorno: las dependencias de Android las encuentra Meson por el
+# pkg_config_libdir de prefix.ini, y así las herramientas del anfitrión (glib-compile-resources,
+# que se busca con dependency(..., native: true)) salen del sistema y no del prefijo ARM64.
+unset PKG_CONFIG_LIBDIR PKG_CONFIG_PATH
 
 echo "== Fuente parcheada en $SRC"
 rm -rf "$SRC"; mkdir -p "$SRC"

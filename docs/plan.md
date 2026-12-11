@@ -43,12 +43,13 @@ El motor de Siril, sin cambios de lógica, funcionando como programa de línea d
 |---|---|---|
 | C1 | **Opciones de compilación**<br>Revisar meson.build: desactivar GTK, ffmpeg, ffms2, libgit2, curl, exiv2, heif, jxl y XISF. Lista de parches previstos. | Documento de configuración en docs/. |
 | C2 | **Primer intento de compilación** ⚠️<br>Configurar Siril con el cross-file y recoger todos los errores. | Lista de errores clasificada. |
-| C3 | **Parches de portabilidad 1**<br>Diferencias de la biblioteca C de Android (bionic): funciones ausentes, locales, sysconf. | La mitad de los errores resueltos. |
-| C4 | **Parches de portabilidad 2**<br>Detección de memoria y CPU en OS_utils, rutas de siril_app_dirs. | Compila core/ y algos/. |
-| C5 | **Parches de portabilidad 3** ⚠️<br>Restos de io/, registration/ y stacking/. | siril-cli enlaza para ARM64. |
-| C6 | **Paquete de prueba**<br>Empaquetar binario y bibliotecas; script push-and-run.sh para adb. | Archivo .tar listo y verificado con readelf. |
-| C7 | **Prueba en tu Galaxy** 👤<br>Tú ejecutas el script (o me conectas tu ordenador) con 20 fotos. | siril-cli apila en el teléfono. Hito: fase 0 completa. |
-| C8 | **Correcciones del dispositivo**<br>Arreglar lo que falle en el teléfono real. | El script de referencia termina sin errores en el Galaxy. |
+| C3 | **Revisión para la ejecución** (replanificado tras C2)<br>Rutas (HOME, XDG, TMPDIR), datos de share/siril, memoria y CPU en OS_utils, locales. | Lista de ajustes aplicados o anotados para C4. |
+| C4 | **Paquete de prueba**<br>Empaquetar binario y datos; script push-and-run.sh para adb. | Archivo .tar listo y verificado con readelf. |
+| C5 | **Prueba en tu Galaxy** 👤<br>Tú ejecutas el script (o me conectas tu ordenador) con 20 fotos. | siril-cli apila en el teléfono. Hito: fase 0 completa. |
+| C6 | **Correcciones del dispositivo**<br>Arreglar lo que falle en el teléfono real. | El script de referencia termina sin errores en el Galaxy. |
+
+> C2 terminó con siril-cli ya enlazado para ARM64 (el objetivo del antiguo C5), así que los
+> antiguos C3-C5 (parches de compilación) se sustituyeron por una sola revisión (C3).
 
 ## Etapa D · Núcleo como biblioteca y puente JNI (Fase 1 del informe)
 
