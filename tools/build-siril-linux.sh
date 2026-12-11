@@ -14,6 +14,11 @@ if ! pkg-config --exists cfitsio opencv4 gsl 2>/dev/null; then
     libfftw3-dev libcfitsio-dev libopencv-dev libraw-dev libtiff-dev libjpeg-dev libpng-dev \
     libexiv2-dev libcurl4-openssl-dev
 fi
+# Herramienta del anfitrión que necesita fontconfig al compilarse para Android (B11).
+if ! command -v gperf >/dev/null; then
+  SUDO=""; command -v sudo >/dev/null && SUDO=sudo
+  DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq gperf || echo "AVISO: gperf no instalado"
+fi
 
 # Submódulos internos de Siril (librtprocess y yyjson)
 git -C "$ROOT/siril" submodule update --init --depth 1 subprojects/librtprocess subprojects/yyjson

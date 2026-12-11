@@ -30,7 +30,7 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B8 OpenCV ⚠️ | ✅ | 2026-12-11 | OpenCV 4.11.0 desde fuente (6 módulos, NEON); la comprobación de OpenCV de Siril pasa con `tools/test-opencv.sh`. Ver `docs/notas/b8-opencv.md` |
 | B9 Auditoría del prefijo | ✅ | 2026-12-11 | `tools/auditar-prefijo.py`: 32 bibliotecas AArch64, 27 paquetes sin símbolos pendientes. Ver `docs/notas/b9-auditoria.md` |
 | B10 pixman, freetype y cairo | ✅ | 2026-12-11 | cairo 1.18.4 dibuja PNG y SVG (`tools/test-cairo.sh`); kplot enlaza. Ver `docs/notas/b10-cairo.md` |
-| B11 fribidi, harfbuzz, expat, fontconfig y pango | ⏳ | | Añadido en C1 |
+| B11 fribidi, harfbuzz, expat, fontconfig y pango | 🔄 | 2026-12-11 | fribidi, expat y fontconfig 2.15 listas; harfbuzz, cairo (con fontconfig) y pango compilando |
 
 ## Etapa C · siril-cli en el teléfono
 

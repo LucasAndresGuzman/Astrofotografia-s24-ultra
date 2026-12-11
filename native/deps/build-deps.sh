@@ -175,8 +175,8 @@ build_autotools() {
     CFLAGS="$CFLAGS_BASE" CXXFLAGS="$CFLAGS_BASE" \
     CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib $LDFLAGS_BASE" \
     "$s/configure" --host="$TRIPLE" --prefix="$PREFIX" \
-      --enable-static --disable-shared "${ARGS[@]}"
-    make -j"$JOBS"
+      --enable-static --disable-shared "${ARGS[@]}" &&
+    make -j"$JOBS" &&
     make install )
 }
 
@@ -190,9 +190,9 @@ build_cmake() {
     -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
     -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
     -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-    "${ARGS[@]}"
-  "$CMAKE" --build "$b" -j "$JOBS"
-  "$CMAKE" --install "$b"
+    "${ARGS[@]}" || return 1
+  "$CMAKE" --build "$b" -j "$JOBS" || return 1
+  "$CMAKE" --install "$b" || return 1
 }
 
 build_meson() {
@@ -202,9 +202,9 @@ build_meson() {
     --cross-file "$ROOT/native/cross/android-arm64-v8a.ini" \
     --cross-file "$MESON_PREFIX_INI" \
     --prefix="$PREFIX" --libdir=lib --buildtype=release \
-    --default-library=static "${ARGS[@]}"
-  ninja -C "$b" -j "$JOBS"
-  ninja -C "$b" install
+    --default-library=static "${ARGS[@]}" || return 1
+  ninja -C "$b" -j "$JOBS" || return 1
+  ninja -C "$b" install || return 1
 }
 
 verify() {  # comprueba que lo instalado es ARM64 y, si hay TEST_C, que enlaza
@@ -251,8 +251,10 @@ build_one() {
   rm -rf "$b"; mkdir -p "$b"
   rm -f "$STAMPS/$name"-*
   touch "$STAMPS/.inicio"; sleep 1
-  if ! ( set -e; "build_$BUILD" "$SRC/$SRCDIR" "$b"
-         if declare -F recipe_post >/dev/null; then recipe_post; fi ) >"$logf" 2>&1; then
+  # Ojo: dentro de la condición de un "if", bash ignora set -e; por eso cada paso de
+  # build_* comprueba su error explícitamente (|| return 1 / &&).
+  if ! { "build_$BUILD" "$SRC/$SRCDIR" "$b" &&
+         { ! declare -F recipe_post >/dev/null || recipe_post; }; } >"$logf" 2>&1; then
     tail -40 "$logf"
     die "$name: falló la compilación (registro completo: $logf)"
   fi
