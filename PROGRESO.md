@@ -27,7 +27,8 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B5 GSL y FFTW3 | ✅ | 2026-12-11 | GSL 2.8 (firma GPG verificada) y FFTW 3.3.10 float con NEON, hilos y OpenMP estático. Ver `docs/notas/b5-gsl-fftw.md` |
 | B6 lcms2, yyjson e imágenes | ✅ | 2026-12-11 | yyjson (commit del submódulo), libpng 1.6.47 y libtiff 4.7.0 + lcms2/libjpeg-turbo de B1. Ver `docs/notas/b6-imagenes.md` |
 | B7 LibRaw | ✅ | 2026-12-11 | LibRaw 0.21.5; `tools/test-libraw.sh` lee un DNG sintético y coincide en todo (tamaño, Bayer, niveles, suma). Ver `docs/notas/b7-libraw.md` |
-| B8 OpenCV ⚠️ | 🔄 | 2026-12-11 | Receta desde código fuente (solo core, imgproc, features2d, flann, calib3d, stitching) compilando; falta `tools/test-opencv.sh` |
+| B8 OpenCV ⚠️ | ✅ | 2026-12-11 | OpenCV 4.11.0 desde fuente (6 módulos, NEON); la comprobación de OpenCV de Siril pasa con `tools/test-opencv.sh`. Ver `docs/notas/b8-opencv.md` |
+| B9 Auditoría del prefijo | ⏳ | | |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -54,3 +55,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-11 · B5**: GSL 2.8 y FFTW 3.3.10 en el prefijo. FFTW solo en precisión simple (Siril no usa la doble). OpenMP del NDK enlazado estático (`-static-openmp`), anotado para C1.
 - **2026-12-11 · B6**: yyjson, libpng y libtiff en el prefijo (12 recetas en total). zlib.pc generado para la zlib de Android; fuentes git por etiqueta o commit. Host download.osgeo.org añadido al entorno.
 - **2026-12-11 · B7**: LibRaw 0.21.5 para Android (pc corregido a libc++ estático + zlib). Nuevo generador de DNG sintético; el mismo fuente compilado en Linux lee el DNG y todos los valores coinciden.
+- **2026-12-11 · B8**: OpenCV 4.11.0 compilado desde fuente solo con los módulos de Siril (sin imgcodecs, que solo usan sus pruebas). `opencv4.pc` generado. La comprobación literal de siril/meson.build pasa. `prefer_static = true` en el cross-file para que Meson use Libs.private.

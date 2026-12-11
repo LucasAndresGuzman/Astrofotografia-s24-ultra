@@ -68,6 +68,8 @@ cat > "$MESON_PREFIX_INI" <<INI
 pfx = '$PREFIX'
 
 [built-in options]
+# Todo el prefijo es estático: que dependency() use "pkg-config --static" (Libs.private).
+prefer_static = true
 c_args = common_args + ['-I' + pfx / 'include']
 cpp_args = common_args + ['-I' + pfx / 'include']
 c_link_args = common_link_args + ['-L' + pfx / 'lib']

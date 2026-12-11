@@ -32,3 +32,23 @@ ARGS=(
   -DOPENCV_OTHER_INSTALL_PATH=share/opencv4
   -DOPENCV_GENERATE_PKGCONFIG=ON
 )
+
+# En Android, OpenCV no genera .pc (OpenCVGenPkgconfig.cmake solo lo hace en UNIX no Android)
+# y Siril busca dependency('opencv4') con pkg-config: se escribe uno con el mismo orden de
+# enlace que exporta CMake (OpenCVModules.cmake) más el runtime C++ estático del NDK.
+recipe_post() {
+  cat > "$PREFIX/lib/pkgconfig/opencv4.pc" <<PC
+prefix=$PREFIX
+libdir=\${prefix}/lib
+includedir=\${prefix}/include/opencv4
+libdir3p=\${libdir}/opencv4/3rdparty
+
+Name: OpenCV
+Description: OpenCV $VERSION para Android (core, imgproc, features2d, flann, calib3d, stitching)
+Version: $VERSION
+Requires.private: zlib
+Libs: -L\${libdir} -lopencv_stitching -lopencv_calib3d -lopencv_features2d -lopencv_flann -lopencv_imgproc -lopencv_core -L\${libdir3p} -ltegra_hal -lcpufeatures -lc++_static -lc++abi
+Libs.private: -llog -ldl -lm
+Cflags: -I\${includedir}
+PC
+}
