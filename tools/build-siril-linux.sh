@@ -26,7 +26,11 @@ git -C "$ROOT/siril" submodule update --init --depth 1 subprojects/librtprocess 
 if [ ! -f "$B/build.ninja" ]; then
   meson setup "$B" "$ROOT/siril" --buildtype=release \
     -Dgtk=false -Dlibjxl=false -Dlibheif=false -DlibXISF=false \
-    -Dffms2=false -Dffmpeg=false -Dlibgit2=false -Dcriterion=false
+    -Dffms2=false -Dffmpeg=false -Dlibgit2=false -Dcriterion=false \
+    -Drelocatable-bundle=yes
+else
+  # Igual que en Android: datos buscados en $APPDIR/usr/share/siril (C3)
+  meson configure "$B" -Drelocatable-bundle=yes
 fi
 ninja -C "$B"
 "$B/src/siril-cli" --version
