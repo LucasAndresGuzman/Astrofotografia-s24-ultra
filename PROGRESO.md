@@ -28,7 +28,13 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B6 lcms2, yyjson e imágenes | ✅ | 2026-12-11 | yyjson (commit del submódulo), libpng 1.6.47 y libtiff 4.7.0 + lcms2/libjpeg-turbo de B1. Ver `docs/notas/b6-imagenes.md` |
 | B7 LibRaw | ✅ | 2026-12-11 | LibRaw 0.21.5; `tools/test-libraw.sh` lee un DNG sintético y coincide en todo (tamaño, Bayer, niveles, suma). Ver `docs/notas/b7-libraw.md` |
 | B8 OpenCV ⚠️ | ✅ | 2026-12-11 | OpenCV 4.11.0 desde fuente (6 módulos, NEON); la comprobación de OpenCV de Siril pasa con `tools/test-opencv.sh`. Ver `docs/notas/b8-opencv.md` |
-| B9 Auditoría del prefijo | ⏳ | | |
+| B9 Auditoría del prefijo | ✅ | 2026-12-11 | `tools/auditar-prefijo.py`: 32 bibliotecas AArch64, 27 paquetes sin símbolos pendientes. Ver `docs/notas/b9-auditoria.md` |
+
+## Etapa C · siril-cli en el teléfono
+
+| Bloque | Estado | Fecha | Notas |
+|---|---|---|---|
+| C1 Opciones de compilación | ⏳ | | |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -56,3 +62,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-11 · B6**: yyjson, libpng y libtiff en el prefijo (12 recetas en total). zlib.pc generado para la zlib de Android; fuentes git por etiqueta o commit. Host download.osgeo.org añadido al entorno.
 - **2026-12-11 · B7**: LibRaw 0.21.5 para Android (pc corregido a libc++ estático + zlib). Nuevo generador de DNG sintético; el mismo fuente compilado en Linux lee el DNG y todos los valores coinciden.
 - **2026-12-11 · B8**: OpenCV 4.11.0 compilado desde fuente solo con los módulos de Siril (sin imgcodecs, que solo usan sus pruebas). `opencv4.pc` generado. La comprobación literal de siril/meson.build pasa. `prefer_static = true` en el cross-file para que Meson use Libs.private.
+- **2026-12-11 · B9**: auditoría del prefijo: todo AArch64 y cada paquete enlazado completo en una .so con --no-undefined sin símbolos pendientes (contraprueba verificada). **Etapa B completa.**
