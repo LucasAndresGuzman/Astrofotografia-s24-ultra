@@ -37,7 +37,7 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | Bloque | Estado | Fecha | Notas |
 |---|---|---|---|
 | C1 Opciones de compilación | ✅ | 2026-12-11 | `docs/configuracion-android.md`: opciones de Meson, estado de dependencias, 3 parches previstos; cairo/pango se compilan (B10, B11), gdk-pixbuf con parche. |
-| C2 Primer intento de compilación ⚠️ | ⏳ | | |
+| C2 Primer intento de compilación ⚠️ | 🔄 | 2026-12-11 | Parches 0001-0004 aplican; Siril configura para Android; compilación completa en curso |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 

@@ -1,0 +1,15 @@
+Asunto: gdk-pixbuf solo es obligatoria con GTK, JPEG XL o XISF (no se usa en el build de Android).
+
+--- a/meson.build
++++ b/meson.build
+@@ -280,7 +280,9 @@
+ cairo_dep = dependency('cairo', required : true, version: '>= 1.14.0')
+ pango_dep = dependency('pango', required : true)
+ pangocairo_dep = dependency('pangocairo', required : true)
+-gdk_pixbuf_dep = dependency('gdk-pixbuf-2.0', required : true, version: '>= 2.36.0')
++# gdk-pixbuf: fuera de la GUI solo la usan los lectores JPEG XL y XISF.
++gdk_pixbuf_dep = dependency('gdk-pixbuf-2.0', version: '>= 2.36.0',
++                            required : enable_gtk or get_option('libjxl') or get_option('libXISF'))
+ gsl_dep = dependency('gsl', required : true)
+ m_dep = cc.find_library('m', required : false)
+ # lcms2 dependency for color management

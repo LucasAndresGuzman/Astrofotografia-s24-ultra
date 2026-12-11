@@ -1,0 +1,22 @@
+Asunto: backtrace() existe en el NDK solo desde la API 33; la app apunta a la API 29.
+
+--- a/src/core/signals.c
++++ b/src/core/signals.c
+@@ -28,7 +28,7 @@
+ #ifdef _WIN32
+ #include <windows.h>
+ #include <dbghelp.h>
+-#elif HAVE_EXECINFO_H
++#elif HAVE_EXECINFO_H && (!defined(__ANDROID__) || __ANDROID_API__ >= 33)
+ #include <execinfo.h>
+ #endif
+ 
+@@ -81,7 +81,7 @@
+ 		}
+ 
+ 		free(symbol);
+-#elif HAVE_EXECINFO_H
++#elif HAVE_EXECINFO_H && (!defined(__ANDROID__) || __ANDROID_API__ >= 33)
+ 		void *stack[STACK_DEPTH];
+ 
+ 		size_t size = backtrace(stack, sizeof(stack) / sizeof(void*));

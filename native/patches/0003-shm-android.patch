@@ -1,0 +1,28 @@
+Asunto: Android no tiene shm_open/shm_unlink: el módulo Python falla con ENOSYS.
+
+--- a/src/io/siril_pythonmodule.c
++++ b/src/io/siril_pythonmodule.c
+@@ -22,6 +22,23 @@
+ #include <gio/gunixinputstream.h>
+ #include <glib-unix.h>
+ #endif
++
++#ifdef __ANDROID__
++/* Android no tiene memoria compartida POSIX (shm_open/shm_unlink) y memfd_create solo existe
++ * desde la API 30. El módulo Python no está disponible en Android: fallar con ENOSYS. */
++static inline int siril_android_shm_open(const char *name, int flags, mode_t mode) {
++	(void) name; (void) flags; (void) mode;
++	errno = ENOSYS;
++	return -1;
++}
++static inline int siril_android_shm_unlink(const char *name) {
++	(void) name;
++	errno = ENOSYS;
++	return -1;
++}
++#define shm_open siril_android_shm_open
++#define shm_unlink siril_android_shm_unlink
++#endif
+ #include <limits.h>
+ #include <stdio.h>
+ #include <string.h>
