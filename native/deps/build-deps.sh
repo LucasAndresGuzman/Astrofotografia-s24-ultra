@@ -8,7 +8,8 @@
 #
 # Cada receta es un archivo bash que define:
 #   VERSION, URL, SHA256          origen y suma de verificación, o bien:
-#   GIT_URL, GIT_REF, GIT_COMMIT  repositorio git, etiqueta y commit completo (verificado)
+#   GIT_URL, GIT_REF, GIT_COMMIT  repositorio git, etiqueta (o el propio commit) y commit
+#                                 completo de 40 caracteres, que se verifica
 #   BUILD=autotools|cmake|meson   sistema de compilación
 #   DEPENDS=(...)                 otras recetas que se compilan antes
 #   ARGS=(...)                    argumentos extra para configure / cmake / meson
@@ -76,6 +77,18 @@ cpp_link_args = common_link_args + ['-L' + pfx / 'lib', '-static-libstdc++']
 pkg_config_libdir = [pfx / 'lib/pkgconfig', pfx / 'share/pkgconfig']
 INI
 
+# zlib viene con Android (libz.so del NDK, API estable) pero sin .pc: se describe aquí
+# para que los .pc que la piden (libpng16, libtiff-4...) se resuelvan.
+ZLIB_H="$ANDROID_TOOLCHAIN/sysroot/usr/include/zlib.h"
+mkdir -p "$PREFIX/lib/pkgconfig"
+cat > "$PREFIX/lib/pkgconfig/zlib.pc" <<PC
+Name: zlib
+Description: zlib del sistema Android (NDK)
+Version: $(sed -n 's/^#define ZLIB_VERSION "\(.*\)"/\1/p' "$ZLIB_H")
+Libs: -lz
+Cflags:
+PC
+
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
@@ -101,14 +114,16 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
 
 stamp_of() { echo "$STAMPS/$1-$VERSION-$RECIPE_HASH"; }
 
-fetch_git() {  # clon superficial de la etiqueta y verificación del commit
+fetch_git() {  # trae solo GIT_REF (etiqueta o commit) y verifica el commit
   local name="$1" repo="$CACHE/$name-$VERSION.git"
   if [[ ! -d $repo ]]; then
-    log "$name: clonando $GIT_URL ($GIT_REF)"
-    git clone -q --bare --depth 1 --branch "$GIT_REF" "$GIT_URL" "$repo.part"
+    log "$name: trayendo $GIT_URL ($GIT_REF)"
+    rm -rf "$repo.part"; git init -q --bare "$repo.part"
+    git -C "$repo.part" fetch -q --depth 1 "$GIT_URL" "$GIT_REF"
+    git -C "$repo.part" update-ref refs/heads/receta FETCH_HEAD
     mv "$repo.part" "$repo"
   fi
-  local got; got="$(git -C "$repo" rev-parse "$GIT_REF^{commit}")"
+  local got; got="$(git -C "$repo" rev-parse "refs/heads/receta^{commit}")"
   if [[ $got != "$GIT_COMMIT" ]]; then
     rm -rf "$repo"
     die "$name: $GIT_REF apunta a $got, se esperaba $GIT_COMMIT; clon borrado"
@@ -249,7 +264,7 @@ if [[ $LIST -eq 1 ]]; then
   for f in "$DEPS"/recipes/*.sh; do
     n="$(basename "$f" .sh)"; load_recipe "$n"
     if [[ -f $(stamp_of "$n") ]]; then e="instalada"; else e="-"; fi
-    printf '%-16s %-10s %-9s %s\n' "$n" "$VERSION" "$BUILD" "$e"
+    printf '%-16s %-16s %-9s %s\n' "$n" "$VERSION" "$BUILD" "$e"
   done
   exit 0
 fi
