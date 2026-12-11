@@ -120,7 +120,7 @@ fetch_git() {  # trae solo GIT_REF (etiqueta o commit) y verifica el commit
     log "$name: trayendo $GIT_URL ($GIT_REF)"
     rm -rf "$repo.part"; git init -q --bare "$repo.part"
     git -C "$repo.part" fetch -q --depth 1 "$GIT_URL" "$GIT_REF"
-    git -C "$repo.part" update-ref refs/heads/receta FETCH_HEAD
+    git -C "$repo.part" update-ref refs/heads/receta "$(git -C "$repo.part" rev-parse "FETCH_HEAD^{commit}")"
     mv "$repo.part" "$repo"
   fi
   local got; got="$(git -C "$repo" rev-parse "refs/heads/receta^{commit}")"

@@ -27,7 +27,7 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B5 GSL y FFTW3 | ✅ | 2026-12-11 | GSL 2.8 (firma GPG verificada) y FFTW 3.3.10 float con NEON, hilos y OpenMP estático. Ver `docs/notas/b5-gsl-fftw.md` |
 | B6 lcms2, yyjson e imágenes | ✅ | 2026-12-11 | yyjson (commit del submódulo), libpng 1.6.47 y libtiff 4.7.0 + lcms2/libjpeg-turbo de B1. Ver `docs/notas/b6-imagenes.md` |
 | B7 LibRaw | ✅ | 2026-12-11 | LibRaw 0.21.5; `tools/test-libraw.sh` lee un DNG sintético y coincide en todo (tamaño, Bayer, niveles, suma). Ver `docs/notas/b7-libraw.md` |
-| B8 OpenCV ⚠️ | ⏳ | | |
+| B8 OpenCV ⚠️ | 🔄 | 2026-12-11 | Receta desde código fuente (solo core, imgproc, features2d, flann, calib3d, stitching) compilando; falta `tools/test-opencv.sh` |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
