@@ -13,7 +13,8 @@
 #   DEPENDS=(...)                 otras recetas que se compilan antes
 #   ARGS=(...)                    argumentos extra para configure / cmake / meson
 #   SRCDIR                        carpeta dentro del tarball (por defecto nombre-VERSION)
-#   TEST_PKG, TEST_C              opcional: programa C que se enlaza contra el paquete
+#   TEST_PKG, TEST_C, TEST_LIBS   opcional: programa C que se enlaza contra el paquete
+#                                 (TEST_LIBS: bibliotecas o flags extra al enlazar)
 #   y funciones opcionales: recipe_patch (en el código fuente), recipe_post (tras instalar).
 #
 # Directorios:
@@ -81,7 +82,7 @@ die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 load_recipe() {  # carga la receta $1 en un entorno limpio
   local f="$DEPS/recipes/$1.sh"
   [[ -f $f ]] || die "no existe la receta '$1' ($f)"
-  unset VERSION URL SHA256 GIT_URL GIT_REF GIT_COMMIT BUILD SRCDIR TEST_PKG TEST_C
+  unset VERSION URL SHA256 GIT_URL GIT_REF GIT_COMMIT BUILD SRCDIR TEST_PKG TEST_C TEST_LIBS
   DEPENDS=(); ARGS=()
   unset -f recipe_patch recipe_post 2>/dev/null || true
   # shellcheck source=/dev/null
@@ -206,7 +207,7 @@ verify() {  # comprueba que lo instalado es ARM64 y, si hay TEST_C, que enlaza
     # shellcheck disable=SC2046
     "$TC/$TRIPLE$ANDROID_API-clang" -fPIE -pie "$t.c" -o "$t" $LDFLAGS_BASE \
       $(pkg-config --cflags --static "${TEST_PKG:-$name}") \
-      $(pkg-config --libs --static "${TEST_PKG:-$name}") \
+      $(pkg-config --libs --static "${TEST_PKG:-$name}") ${TEST_LIBS:-} \
       || die "$name: el programa de prueba no enlaza"
     grep -q "Machine:.*AArch64" <<<"$("$TC/llvm-readelf" -h "$t")" || die "$name: la prueba no es ARM64"
     echo "  prueba de enlace: ok ($(pkg-config --modversion "${TEST_PKG:-$name}"))"
