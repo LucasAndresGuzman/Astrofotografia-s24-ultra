@@ -69,7 +69,7 @@ def enlazar(nombre, propias, resto):
            *resto, *SISTEMA]
     r = sh(cmd)
     indef = sorted(set(re.findall(r"undefined symbol: (.+)", r.stderr)))
-    otros = [l for l in r.stderr.splitlines()
+    otros = [l.strip() for l in r.stderr.splitlines()
              if "error:" in l and "undefined symbol" not in l and "linker command failed" not in l]
     kb = so.stat().st_size // 1024 if so.exists() and r.returncode == 0 else None
     return indef, otros, kb
@@ -104,7 +104,12 @@ def main():
     paquetes = sorted(p.stem for p in (LIB / "pkgconfig").glob("*.pc") if p.stem != "zlib")
     casos = []
     for p in paquetes:
-        libs_propias = [l[2:] for l in pkg("--libs-only-l", p)]
+        # Solo la línea "Libs:" del propio .pc: "pkg-config --libs" añadiría también las
+        # bibliotecas de los paquetes de Requires (p. ej. harfbuzz dentro de harfbuzz-subset),
+        # y cargarlas completas dos veces daría símbolos duplicados falsos.
+        texto = (LIB / "pkgconfig" / f"{p}.pc").read_text()
+        libs_line = next((l for l in texto.splitlines() if l.startswith("Libs:")), "")
+        libs_propias = re.findall(r"(?:^|\s)-l(\S+)", libs_line)
         casos.append((p, libs_propias, pkg("--static", "--libs", p)))
     for n, libs in EXTRA.items():
         casos.append((n, libs[:1], ["-L" + str(LIB)] + [f"-l{x}" for x in libs[1:]]))

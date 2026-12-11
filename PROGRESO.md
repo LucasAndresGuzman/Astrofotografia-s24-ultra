@@ -30,14 +30,14 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B8 OpenCV ⚠️ | ✅ | 2026-12-11 | OpenCV 4.11.0 desde fuente (6 módulos, NEON); la comprobación de OpenCV de Siril pasa con `tools/test-opencv.sh`. Ver `docs/notas/b8-opencv.md` |
 | B9 Auditoría del prefijo | ✅ | 2026-12-11 | `tools/auditar-prefijo.py`: 32 bibliotecas AArch64, 27 paquetes sin símbolos pendientes. Ver `docs/notas/b9-auditoria.md` |
 | B10 pixman, freetype y cairo | ✅ | 2026-12-11 | cairo 1.18.4 dibuja PNG y SVG (`tools/test-cairo.sh`); kplot enlaza. Ver `docs/notas/b10-cairo.md` |
-| B11 fribidi, harfbuzz, expat, fontconfig y pango | 🔄 | 2026-12-11 | fribidi, expat y fontconfig 2.15 listas; harfbuzz, cairo (con fontconfig) y pango compilando |
+| B11 fribidi, harfbuzz, expat, fontconfig y pango | ✅ | 2026-12-11 | pango 1.56.4 + pangocairo con cairo/fontconfig; auditoría: 44 bibliotecas sin símbolos pendientes. Ver `docs/notas/b11-pango.md` |
 
 ## Etapa C · siril-cli en el teléfono
 
 | Bloque | Estado | Fecha | Notas |
 |---|---|---|---|
 | C1 Opciones de compilación | ✅ | 2026-12-11 | `docs/configuracion-android.md`: opciones de Meson, estado de dependencias, 3 parches previstos; cairo/pango se compilan (B10, B11), gdk-pixbuf con parche. |
-| C2 Primer intento de compilación ⚠️ | ⏳ | | Después de B10 y B11 |
+| C2 Primer intento de compilación ⚠️ | ⏳ | | |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -68,3 +68,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-11 · B9**: auditoría del prefijo: todo AArch64 y cada paquete enlazado completo en una .so con --no-undefined sin símbolos pendientes (contraprueba verificada). **Etapa B completa.**
 - **2026-12-11 · C1**: configuración de Siril para Android documentada. Decisión: compilar cairo y pango (nuevos bloques B10, B11) y hacer gdk-pixbuf opcional con un parche. Parches previstos: gdk-pixbuf, backtrace (API 33) y shm_open (módulo Python).
 - **2026-12-11 · B10**: pixman 0.46.4 (NEON A64), freetype 2.13.3 y cairo 1.18.4 en el prefijo; el mismo cairo compilado en Linux dibuja el gráfico de prueba correctamente. kplot añadido a la prueba de subproyectos. Hosts cairographics.org y www.freedesktop.org permitidos.
+- **2026-12-11 · B11**: fribidi, expat, fontconfig 2.15 (no 2.16 por Meson), harfbuzz, pango; cairo recompilado con fontconfig. Corregidos dos fallos de herramientas (build-deps no se detenía en meson setup; auditoría con duplicados falsos). **Etapa B completa de verdad.**
