@@ -26,7 +26,8 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B4 cfitsio y wcslib | ✅ | 2026-12-09 | cfitsio 4.6.3 con hilos (receta); wcslib 8.2.0 = copia de Siril, probada con `tools/test-subproyectos.sh`. Ver `docs/notas/b4-fits-wcs.md` |
 | B5 GSL y FFTW3 | ✅ | 2026-12-11 | GSL 2.8 (firma GPG verificada) y FFTW 3.3.10 float con NEON, hilos y OpenMP estático. Ver `docs/notas/b5-gsl-fftw.md` |
 | B6 lcms2, yyjson e imágenes | ✅ | 2026-12-11 | yyjson (commit del submódulo), libpng 1.6.47 y libtiff 4.7.0 + lcms2/libjpeg-turbo de B1. Ver `docs/notas/b6-imagenes.md` |
-| B7 LibRaw | ⏳ | | |
+| B7 LibRaw | ✅ | 2026-12-11 | LibRaw 0.21.5; `tools/test-libraw.sh` lee un DNG sintético y coincide en todo (tamaño, Bayer, niveles, suma). Ver `docs/notas/b7-libraw.md` |
+| B8 OpenCV ⚠️ | ⏳ | | |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -52,3 +53,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-09 · B4**: cfitsio 4.6.3 (CMake, pthreads, sin curl) en el prefijo; wcslib se toma del subproyecto de Siril y se valida con un nuevo script que compila subproyectos para Android y enlaza una prueba (proyección TAN sobre M42).
 - **2026-12-11 · B5**: GSL 2.8 y FFTW 3.3.10 en el prefijo. FFTW solo en precisión simple (Siril no usa la doble). OpenMP del NDK enlazado estático (`-static-openmp`), anotado para C1.
 - **2026-12-11 · B6**: yyjson, libpng y libtiff en el prefijo (12 recetas en total). zlib.pc generado para la zlib de Android; fuentes git por etiqueta o commit. Host download.osgeo.org añadido al entorno.
+- **2026-12-11 · B7**: LibRaw 0.21.5 para Android (pc corregido a libc++ estático + zlib). Nuevo generador de DNG sintético; el mismo fuente compilado en Linux lee el DNG y todos los valores coinciden.
