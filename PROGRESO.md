@@ -29,12 +29,15 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | B7 LibRaw | ✅ | 2026-12-11 | LibRaw 0.21.5; `tools/test-libraw.sh` lee un DNG sintético y coincide en todo (tamaño, Bayer, niveles, suma). Ver `docs/notas/b7-libraw.md` |
 | B8 OpenCV ⚠️ | ✅ | 2026-12-11 | OpenCV 4.11.0 desde fuente (6 módulos, NEON); la comprobación de OpenCV de Siril pasa con `tools/test-opencv.sh`. Ver `docs/notas/b8-opencv.md` |
 | B9 Auditoría del prefijo | ✅ | 2026-12-11 | `tools/auditar-prefijo.py`: 32 bibliotecas AArch64, 27 paquetes sin símbolos pendientes. Ver `docs/notas/b9-auditoria.md` |
+| B10 pixman, freetype y cairo | ⏳ | | Añadido en C1 (ver docs/configuracion-android.md) |
+| B11 fribidi, harfbuzz, expat, fontconfig y pango | ⏳ | | Añadido en C1 |
 
 ## Etapa C · siril-cli en el teléfono
 
 | Bloque | Estado | Fecha | Notas |
 |---|---|---|---|
-| C1 Opciones de compilación | ⏳ | | |
+| C1 Opciones de compilación | ✅ | 2026-12-11 | `docs/configuracion-android.md`: opciones de Meson, estado de dependencias, 3 parches previstos; cairo/pango se compilan (B10, B11), gdk-pixbuf con parche. |
+| C2 Primer intento de compilación ⚠️ | ⏳ | | Después de B10 y B11 |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -63,3 +66,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-11 · B7**: LibRaw 0.21.5 para Android (pc corregido a libc++ estático + zlib). Nuevo generador de DNG sintético; el mismo fuente compilado en Linux lee el DNG y todos los valores coinciden.
 - **2026-12-11 · B8**: OpenCV 4.11.0 compilado desde fuente solo con los módulos de Siril (sin imgcodecs, que solo usan sus pruebas). `opencv4.pc` generado. La comprobación literal de siril/meson.build pasa. `prefer_static = true` en el cross-file para que Meson use Libs.private.
 - **2026-12-11 · B9**: auditoría del prefijo: todo AArch64 y cada paquete enlazado completo en una .so con --no-undefined sin símbolos pendientes (contraprueba verificada). **Etapa B completa.**
+- **2026-12-11 · C1**: configuración de Siril para Android documentada. Decisión: compilar cairo y pango (nuevos bloques B10, B11) y hacer gdk-pixbuf opcional con un parche. Parches previstos: gdk-pixbuf, backtrace (API 33) y shm_open (módulo Python).

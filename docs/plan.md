@@ -32,6 +32,8 @@ Compilar con el NDK cada biblioteca que necesita el núcleo de Siril, en un pref
 | B7 | **LibRaw**<br>Lectura de RAW y DNG. | Lee un DNG de prueba. |
 | B8 | **OpenCV** ⚠️<br>Integrar el SDK oficial de OpenCV para Android (módulos core, imgproc, calib3d, features2d). | Siril encuentra OpenCV en la configuración. |
 | B9 | **Auditoría del prefijo**<br>Script que lista arquitecturas, símbolos sin resolver y tamaños. | Informe sin símbolos pendientes. |
+| B10 | **pixman, freetype y cairo** (añadido en C1)<br>cairo es obligatorio para los gráficos de Siril y para kplot. | cairo enlaza y dibuja un PNG en la prueba de Linux. |
+| B11 | **fribidi, harfbuzz, expat, fontconfig y pango** (añadido en C1)<br>Texto de los gráficos. | pangocairo enlaza; la auditoría B9 sigue sin símbolos pendientes. |
 
 ## Etapa C · siril-cli en el teléfono (Fase 0 del informe)
 
