@@ -145,6 +145,19 @@ if [ -s "$R/apilado/result.fit" ]; then
 	for f in modulo.fit fase.fit perfil.png funciones.tif; do
 		if [ -s "$D/$f" ]; then ok "generado $f"; else ko "no se generó $f"; fi
 	done
+	# Siril sigue el script aunque falle un comando: comprobar el mensaje de éxito de cada uno
+	# (así se vio en C4b que wavelet/wrecons fallaban con rutas temporales largas).
+	for m in "Wavelet decomposition computed" "Wavelet reconstruction succeeded" \
+		"Rotation succeeded" "Resample succeeded" "Background extraction succeeded" \
+		"Unsharp mask succeeded" "perfil.png has been saved"; do
+		if grep -q "$m" "$D/siril.log"; then ok "$m"; else ko "falta en el registro: $m"; fi
+	done
+	# Si cairo no puede crear la fuente, el PNG se guarda igual pero sin texto ni curvas (C4b)
+	if grep -qE "failed to create cairo scaled font|Pango-(WARNING|CRITICAL)|Fontconfig (error|warning)" "$D/siril.log"; then
+		ko "avisos de fuentes al dibujar el gráfico: $(grep -m1 -oE "failed to create cairo scaled font|Pango-[A-Z]+|Fontconfig [a-z]+" "$D/siril.log")"
+	else
+		ok "gráfico sin avisos de fuentes (pango/cairo/fontconfig)"
+	fi
 	[ -s "$D/perfil.png" ] && cp "$D/perfil.png" "$INF/"
 	cp "$D/siril.log" "$INF/funciones.log"
 else

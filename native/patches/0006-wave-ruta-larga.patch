@@ -1,0 +1,66 @@
+Asunto: io_wave: la ruta del archivo .wave se cortaba a 79 caracteres (STRING_SIZE).
+
+Con un TMPDIR largo (p. ej. el directorio de caché de una app de Android) wavelet/wrecons
+fallaban con "wave_io_write: error opening file". Encontrado en C4b (qemu-user).
+
+--- a/src/algos/io_wave.c
++++ b/src/algos/io_wave.c
+@@ -135,18 +135,14 @@
+ }
+ /***************************************************************************/
+ 
+-int static wave_io_name(char *File_Name_In, char *File_Name_Out) {
+-	int L;
+-
+-	strncpy(File_Name_Out, File_Name_In, STRING_SIZE - 1);
+-
+-	L = strlen(File_Name_In);
+-	if ((L < 5) || (File_Name_In[L - 1] != 'e') || (File_Name_In[L - 2] != 'v')
+-			|| (File_Name_In[L - 3] != 'a') || (File_Name_In[L - 4] != 'w')
+-			|| (File_Name_In[L - 5] != '.')) {
+-		strcat(File_Name_Out, ".wave");
+-	}
+-	return 0;
++/* Returns a newly allocated name ending in ".wave". It used to be copied into a
++ * fixed 80-byte buffer, which silently truncated temporary paths longer than 79
++ * characters (g_get_tmp_dir() + "r_rawdata.wave") and made the wavelet commands
++ * fail, or write to a truncated file name, depending on where the cut fell. */
++static gchar *wave_io_name(const char *File_Name_In) {
++	if (g_str_has_suffix(File_Name_In, ".wave"))
++		return g_strdup(File_Name_In);
++	return g_strconcat(File_Name_In, ".wave", NULL);
+ }
+ 
+ /****************************************************************************/
+@@ -156,13 +152,13 @@
+ 	int Nbr, Nl, Nc, Nbr_Plan;
+ 	size_t Size;
+ 	char *Ptr;
+-	string File_Name = { 0 };
+ 
+ 	/* find the exact file name which must finish by .wave */
+-	wave_io_name(File_Name_In, File_Name);
++	gchar *File_Name = wave_io_name(File_Name_In);
+ 
+ 	/* open the file */
+ 	File_Des = g_fopen(File_Name, "rb");
++	g_free(File_Name);
+ 	if (File_Des == NULL) {
+ 		printf("wave_io_read: error opening file: %s\n", File_Name_In);
+ 		return 1;
+@@ -230,13 +226,13 @@
+ 	int Nbr, Nl, Nc, Nbr_Plan;
+ 	size_t Size;
+ 	char *Ptr;
+-	string File_Name = { 0 };
+ 
+ 	/* find the exact file name */
+-	wave_io_name(File_Name_In, File_Name);
++	gchar *File_Name = wave_io_name(File_Name_In);
+ 
+ 	/* open the file */
+ 	File_Des = g_fopen(File_Name, "wb");
++	g_free(File_Name);
+ 	if (File_Des == NULL) {
+ 		printf("wave_io_write: error opening file\n");
+ 		return 1;

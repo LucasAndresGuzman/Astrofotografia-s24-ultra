@@ -126,6 +126,8 @@ if [[ $AUTOPRUEBA -eq 1 ]]; then
   A=$P/autoprueba/siril
   mkdir -p "$P/autoprueba"; cp -a "$S" "$A"
   cp "$BL/src/siril-cli" "$A/usr/bin/siril-cli"
+  # En Linux no hay /system/fonts: el gráfico de la prueba 3 usa las fuentes de la máquina
+  sed -i 's|<dir>/system/fonts</dir>|&\n\t<dir>/usr/share/fonts</dir>|' "$A/etc/fonts/fonts.conf"
   gcc -O2 -Wall -Wextra -Werror -o "$A/usr/bin/generar-tomas" "$ROOT/native/runtime/generar-tomas.c" -lm
   SH=$(command -v mksh || command -v bash)
   echo "shell: $SH"

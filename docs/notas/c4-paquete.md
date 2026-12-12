@@ -97,4 +97,5 @@ pasa a `tools/make-wcs.py`, compartido con el paquete.
 - Sin ordenador: Termux, `tar xzf` en `~` y `sh probar.sh`.
 - Riesgos que solo se verán allí: linker64 y bionic reales, OpenMP estático, memoria
   (`setmem 0.5`), fuentes de /system/fonts, awk de Android. Antes de C5, C4b los prueba en la
-  nube con qemu-user y las bibliotecas de una imagen de sistema oficial.
+  nube con qemu-user y las bibliotecas de una imagen de sistema oficial (ver c4b-qemu.md:
+  3 fallos corregidos y 29 comprobaciones en vez de 21).

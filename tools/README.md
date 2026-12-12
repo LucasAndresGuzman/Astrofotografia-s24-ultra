@@ -6,3 +6,6 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   `probar.sh` y trae el informe a `./informe-galaxy/`.
 - `make-wcs.py`: FITS mínimo con WCS en M42 para probar `catsearch` (C3/C4).
 - `testdata.py escena`: escena de las tomas para `native/runtime/generar-tomas.c` (C4).
+- `test-qemu.sh` (C4b): ejecuta el paquete con qemu-user sobre el sistema real de Android 15
+  (imagen oficial del emulador; cargador, bionic, mksh, toybox y awk). Necesita root.
+- `lpunpack.py`: extrae particiones lógicas de una partición `super` de Android.

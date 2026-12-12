@@ -45,6 +45,9 @@ INI
 
 echo "== Configuración (registro: $LOG)"
 rm -rf "$B"
+# build/siril-src no es un repositorio: sin GIT_DIR, el "git show" de meson.build encuentra el
+# de este proyecto y la versión saldría con nuestro commit en vez del de Siril (visto en C4b).
+GIT_DIR=$(git -C "$ROOT/siril" rev-parse --absolute-git-dir) \
 meson setup "$B" "$SRC" \
   --cross-file "$ROOT/native/cross/ndk-r27d.ini" \
   --cross-file "$ROOT/native/cross/android-arm64-v8a.ini" \

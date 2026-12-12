@@ -14,6 +14,8 @@
 #                    $APPDIR/usr/share/locale. Sin APPDIR no encuentra catálogos ni scripts.
 #   HOME, XDG_*      glib deriva de ellas la configuración (siril.config), los repositorios de
 #                    scripts/SPCC y la carpeta inicial. En Android HOME suele ser "/" (no escribible).
+#   XDG_DATA_DIRS    sin ella glib y fontconfig usan /usr/local/share:/usr/share (en C4b,
+#                    fontconfig buscaba fuentes allí por <dir prefix="xdg">); así solo el paquete.
 #   TMPDIR           g_get_tmp_dir() lo usa para la carpeta de intercambio (swap_dir, undo) y
 #                    para wavelets; sin él glib cae en /tmp, que en Android no existe.
 #   FONTCONFIG_FILE  el fonts.conf compilado apunta a la ruta del prefijo de la nube; el del
@@ -26,6 +28,7 @@ export APPDIR="$SIRIL_PKG"
 export HOME="$SIRIL_DATA/home"
 export XDG_CONFIG_HOME="$SIRIL_DATA/config"
 export XDG_DATA_HOME="$SIRIL_DATA/share"
+export XDG_DATA_DIRS="$SIRIL_PKG/usr/share"
 export XDG_CACHE_HOME="$SIRIL_DATA/cache"
 export XDG_STATE_HOME="$SIRIL_DATA/state"
 export TMPDIR="$SIRIL_DATA/tmp"
