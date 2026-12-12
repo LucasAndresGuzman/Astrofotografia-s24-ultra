@@ -1,0 +1,70 @@
+GLib 2.82.5 en Emscripten (versión HTML, W4). Solo para wasm32.
+- meson.build: las comprobaciones de gcc/clang (tipo de size_t, avisos, __sync_swap) también
+  para el compilador "emscripten" (es clang). Sin esto gsize salía "unsigned int" y size_t es
+  "unsigned long" en wasm32: tipos incompatibles para clang.
+- gio: Emscripten no tiene res_query(); sin consultas DNS de registros (Siril no las usa).
+
+diff --git a/gio/gthreadedresolver.c b/gio/gthreadedresolver.c
+index 19c1f2f..651c58e 100644
+--- a/gio/gthreadedresolver.c
++++ b/gio/gthreadedresolver.c
+@@ -1275,7 +1275,12 @@ do_lookup_records (const gchar          *rrname,
+ {
+   GList *records;
+ 
+-#if defined(G_OS_UNIX)
++#if defined(__EMSCRIPTEN__)
++  /* Emscripten no tiene res_query(): sin consultas DNS de registros (Siril no las usa). */
++  records = NULL;
++  g_set_error_literal (error, G_RESOLVER_ERROR, G_RESOLVER_ERROR_INTERNAL,
++                       "DNS record lookups are not supported on Emscripten");
++#elif defined(G_OS_UNIX)
+   gint len = 512;
+   gint herr;
+   GByteArray *answer;
+diff --git a/gio/meson.build b/gio/meson.build
+index 1c9a369..6a0d1da 100644
+--- a/gio/meson.build
++++ b/gio/meson.build
+@@ -49,7 +49,9 @@ if host_system != 'windows'
+                            #include <netinet/in.h>
+                            #include <arpa/nameser.h>
+                         ''' + res_query_test
+-  if not cc.links(res_query_test_full, name : 'res_query()')
++  if host_system == 'emscripten'
++    # Emscripten no tiene res_query(); gthreadedresolver.c no lo usa allí
++  elif not cc.links(res_query_test_full, name : 'res_query()')
+     if cc.links(res_query_test_full, args : '-lresolv', name : 'res_query() in -lresolv')
+       network_libs += [ cc.find_library('resolv') ]
+       network_args += [ '-lresolv' ]
+diff --git a/meson.build b/meson.build
+index a998044..255380c 100644
+--- a/meson.build
++++ b/meson.build
+@@ -548,7 +548,7 @@ foreach m : struct_members
+ endforeach
+ 
+ # Compiler flags
+-if cc.get_id() == 'gcc' or cc.get_id() == 'clang'
++if cc.get_id() in ['gcc', 'clang', 'emscripten']  # emcc es clang
+   warning_common_args = [
+     '-Wduplicated-branches',
+     '-Wimplicit-fallthrough',
+@@ -1760,7 +1760,7 @@ g_sizet_compatibility = {
+ # Do separate checks for gcc/clang (and ignore other compilers for now), since
+ # we need to explicitly pass -Werror to the compilers.
+ # FIXME: https://github.com/mesonbuild/meson/issues/5399
+-if cc.get_id() == 'gcc' or cc.get_id() == 'clang'
++if cc.get_id() in ['gcc', 'clang', 'emscripten']  # emcc es clang
+   foreach type_name, size_compatibility : g_sizet_compatibility
+     g_sizet_compatibility += { type_name: size_compatibility and
+       cc.compiles(
+@@ -2058,7 +2058,7 @@ if cc.get_id() == 'msvc' or cc.get_id() == 'clang-cl' or cc.links(atomictest, na
+     glib_conf.set('__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4', true)
+   endif
+ 
+-  if cc.get_id() == 'gcc' or cc.get_id() == 'clang'
++  if cc.get_id() in ['gcc', 'clang', 'emscripten']  # emcc es clang
+     sync_swap_test = '''
+       int main() {
+         int atomic = 2;

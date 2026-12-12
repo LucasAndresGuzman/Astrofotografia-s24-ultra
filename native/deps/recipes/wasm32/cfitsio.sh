@@ -5,4 +5,4 @@
 ARGS+=(-DM_LIB=m)
 # Envoltorios Fortran (f77_wrap*.c): cfortran.h detecta "gcc en Linux" por __linux__, que
 # Emscripten no define. Se fija la misma convención que en Android (Siril no los usa).
-ARGS+=(-DCMAKE_C_FLAGS=-Dg77Fortran)
+CFLAGS_EXTRA="-Dg77Fortran"

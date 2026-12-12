@@ -1,0 +1,289 @@
+Más firmas de punteros a función que no cubre el parche 0002 (W4). Solo para wasm32.
+El parche 0002 no ve las funciones que se guardan como GFunc y luego se llaman como
+GCompareDataFunc (3 argumentos) aunque sean GCompareFunc (2): g_list/g_slist_insert_sorted y
+_sort, g_array_sort, g_ptr_array_sort y g_tree_new. Se pasan con un adaptador que recibe la
+función en user_data (vale igual en nativo). También strcmp en dos GTree de GIO y dos
+GClosureNotify de un solo argumento (gbinding.c, gdbusobjectmanagerclient.c).
+Encontrados con la prueba en Node y con tools/casts-wasm.py (avisos -Wcast-function-type).
+
+diff --git a/gio/gdbusobjectmanagerclient.c b/gio/gdbusobjectmanagerclient.c
+index 73b0584..cc446e7 100644
+--- a/gio/gdbusobjectmanagerclient.c
++++ b/gio/gdbusobjectmanagerclient.c
+@@ -1268,6 +1268,15 @@ weak_ref_free (GWeakRef *weak_ref)
+   g_free (weak_ref);
+ }
+ 
++/* WebAssembly: GClosureNotify recibe (data, closure); llamar a una función de un solo
++ * argumento con dos aborta. */
++static void
++weak_ref_closure_notify (gpointer  data,
++                         GClosure *closure)
++{
++  weak_ref_free (data);
++}
++
+ static void
+ on_get_managed_objects_finish (GObject      *source,
+                                GAsyncResult *result,
+@@ -1442,7 +1451,7 @@ initable_init (GInitable     *initable,
+                             "notify::g-name-owner",
+                             G_CALLBACK (on_notify_g_name_owner),
+                             weak_ref_new (G_OBJECT (manager)),
+-                            (GClosureNotify) weak_ref_free,
++                            weak_ref_closure_notify,
+                             G_CONNECT_DEFAULT);
+ 
+   manager->priv->signal_signal_id =
+@@ -1450,7 +1459,7 @@ initable_init (GInitable     *initable,
+                             "g-signal",
+                             G_CALLBACK (on_control_proxy_g_signal),
+                             weak_ref_new (G_OBJECT (manager)),
+-                            (GClosureNotify) weak_ref_free,
++                            weak_ref_closure_notify,
+                             G_CONNECT_DEFAULT);
+ 
+   manager->priv->name_owner = g_dbus_proxy_get_name_owner (manager->priv->control_proxy);
+diff --git a/gio/gkeyfilesettingsbackend.c b/gio/gkeyfilesettingsbackend.c
+index a86c4d9..aefb76a 100644
+--- a/gio/gkeyfilesettingsbackend.c
++++ b/gio/gkeyfilesettingsbackend.c
+@@ -528,6 +528,15 @@ keyfile_to_tree (GKeyfileSettingsBackend *kfsb,
+   g_strfreev (groups);
+ }
+ 
++/* WebAssembly: strcmp tiene 2 argumentos y GTree llama con 3 (aborta). */
++static gint
++keyfile_strcmp_data (gconstpointer a,
++                     gconstpointer b,
++                     gpointer      user_data)
++{
++  return strcmp (a, b);
++}
++
+ static void
+ g_keyfile_settings_backend_keyfile_reload (GKeyfileSettingsBackend *kfsb)
+ {
+@@ -546,7 +555,7 @@ g_keyfile_settings_backend_keyfile_reload (GKeyfileSettingsBackend *kfsb)
+       GKeyFile *keyfiles[2];
+       GTree *tree;
+ 
+-      tree = g_tree_new_full ((GCompareDataFunc) strcmp, NULL,
++      tree = g_tree_new_full (keyfile_strcmp_data, NULL,
+                               g_free, g_free);
+ 
+       keyfiles[0] = kfsb->keyfile;
+diff --git a/gio/gsettingsbackend.c b/gio/gsettingsbackend.c
+index d11d1fd..4255e97 100644
+--- a/gio/gsettingsbackend.c
++++ b/gio/gsettingsbackend.c
+@@ -966,10 +966,19 @@ g_settings_backend_variant_unref0 (gpointer data)
+  *
+  * Returns: a new #GTree
+  */
++/* WebAssembly: strcmp tiene 2 argumentos y GTree llama con 3 (aborta). */
++static gint
++settings_strcmp_data (gconstpointer a,
++                      gconstpointer b,
++                      gpointer      user_data)
++{
++  return strcmp (a, b);
++}
++
+ GTree *
+ g_settings_backend_create_tree (void)
+ {
+-  return g_tree_new_full ((GCompareDataFunc) strcmp, NULL,
++  return g_tree_new_full (settings_strcmp_data, NULL,
+                           g_free, g_settings_backend_variant_unref0);
+ }
+ 
+diff --git a/glib/garray.c b/glib/garray.c
+index f670993..65e9f51 100644
+--- a/glib/garray.c
++++ b/glib/garray.c
+@@ -903,6 +903,16 @@ g_array_remove_range (GArray *farray,
+   return farray;
+ }
+ 
++/* WebAssembly: llamar a un GCompareFunc (2 argumentos) como GCompareDataFunc (3) aborta
++ * ("function signature mismatch"). Este adaptador recibe la función en user_data. */
++static gint
++g_array_compare_adapter (gconstpointer a,
++                         gconstpointer b,
++                         gpointer      user_data)
++{
++  return ((GCompareFunc) user_data) (a, b);
++}
++
+ /**
+  * g_array_sort:
+  * @array: a #GArray
+@@ -928,8 +938,8 @@ g_array_sort (GArray       *farray,
+     g_sort_array (array->data,
+                   array->len,
+                   array->elt_size,
+-                  (GCompareDataFunc) compare_func,
+-                  NULL);
++                  g_array_compare_adapter,
++                  (gpointer) compare_func);
+ }
+ 
+ /**
+@@ -2416,8 +2426,8 @@ g_ptr_array_sort (GPtrArray    *array,
+     g_sort_array (array->pdata,
+                   array->len,
+                   sizeof (gpointer),
+-                  (GCompareDataFunc) compare_func,
+-                  NULL);
++                  g_array_compare_adapter,
++                  (gpointer) compare_func);
+ }
+ 
+ /* Please keep this doc-comment in sync with
+diff --git a/glib/glist.c b/glib/glist.c
+index d56ff7c..ba0284b 100644
+--- a/glib/glist.c
++++ b/glib/glist.c
+@@ -1010,6 +1010,16 @@ g_list_foreach (GList    *list,
+     }
+ }
+ 
++/* WebAssembly: llamar a un GCompareFunc (2 argumentos) como GCompareDataFunc (3) aborta
++ * ("function signature mismatch"). Este adaptador recibe la función en user_data. */
++static gint
++g_list_compare_adapter (gconstpointer a,
++                        gconstpointer b,
++                        gpointer      user_data)
++{
++  return ((GCompareFunc) user_data) (a, b);
++}
++
+ static GList*
+ g_list_insert_sorted_real (GList    *list,
+                            gpointer  data,
+@@ -1086,7 +1096,7 @@ g_list_insert_sorted (GList        *list,
+                       gpointer      data,
+                       GCompareFunc  func)
+ {
+-  return g_list_insert_sorted_real (list, data, (GFunc) func, NULL);
++  return g_list_insert_sorted_real (list, data, (GFunc) g_list_compare_adapter, (gpointer) func);
+ }
+ 
+ /**
+@@ -1217,7 +1227,7 @@ GList *
+ g_list_sort (GList        *list,
+              GCompareFunc  compare_func)
+ {
+-  return g_list_sort_real (list, (GFunc) compare_func, NULL);
++  return g_list_sort_real (list, (GFunc) g_list_compare_adapter, (gpointer) compare_func);
+ }
+ 
+ /**
+diff --git a/glib/gslist.c b/glib/gslist.c
+index 68c0e40..e705f6f 100644
+--- a/glib/gslist.c
++++ b/glib/gslist.c
+@@ -838,6 +838,16 @@ g_slist_foreach (GSList   *list,
+     }
+ }
+ 
++/* WebAssembly: llamar a un GCompareFunc (2 argumentos) como GCompareDataFunc (3) aborta
++ * ("function signature mismatch"). Este adaptador recibe la función en user_data. */
++static gint
++g_slist_compare_adapter (gconstpointer a,
++                         gconstpointer b,
++                         gpointer      user_data)
++{
++  return ((GCompareFunc) user_data) (a, b);
++}
++
+ static GSList*
+ g_slist_insert_sorted_real (GSList   *list,
+                             gpointer  data,
+@@ -910,7 +920,7 @@ g_slist_insert_sorted (GSList       *list,
+                        gpointer      data,
+                        GCompareFunc  func)
+ {
+-  return g_slist_insert_sorted_real (list, data, (GFunc) func, NULL);
++  return g_slist_insert_sorted_real (list, data, (GFunc) g_slist_compare_adapter, (gpointer) func);
+ }
+ 
+ /**
+@@ -1017,7 +1027,7 @@ GSList *
+ g_slist_sort (GSList       *list,
+               GCompareFunc  compare_func)
+ {
+-  return g_slist_sort_real (list, (GFunc) compare_func, NULL);
++  return g_slist_sort_real (list, (GFunc) g_slist_compare_adapter, (gpointer) compare_func);
+ }
+ 
+ /**
+diff --git a/glib/gtree.c b/glib/gtree.c
+index b8d3877..3435985 100644
+--- a/glib/gtree.c
++++ b/glib/gtree.c
+@@ -119,6 +119,16 @@ g_tree_node_new (gpointer key,
+   return node;
+ }
+ 
++/* WebAssembly: llamar a un GCompareFunc (2 argumentos) como GCompareDataFunc (3) aborta
++ * ("function signature mismatch"). Este adaptador recibe la función en user_data. */
++static gint
++g_tree_compare_adapter (gconstpointer a,
++                        gconstpointer b,
++                        gpointer      user_data)
++{
++  return ((GCompareFunc) user_data) (a, b);
++}
++
+ /**
+  * g_tree_new: (constructor)
+  * @key_compare_func: the function used to order the nodes in the #GTree.
+@@ -136,7 +146,7 @@ g_tree_new (GCompareFunc key_compare_func)
+ {
+   g_return_val_if_fail (key_compare_func != NULL, NULL);
+ 
+-  return g_tree_new_full ((GCompareDataFunc) key_compare_func, NULL,
++  return g_tree_new_full (g_tree_compare_adapter, (gpointer) key_compare_func,
+                           NULL, NULL);
+ }
+ 
+diff --git a/gobject/gbinding.c b/gobject/gbinding.c
+index 8c242e3..6b84cd3 100644
+--- a/gobject/gbinding.c
++++ b/gobject/gbinding.c
+@@ -178,6 +178,15 @@ binding_context_unref (BindingContext *context)
+   g_atomic_rc_box_release_full (context, (GDestroyNotify) binding_context_clear);
+ }
+ 
++/* WebAssembly: GClosureNotify recibe (data, closure); llamar a una función de un solo
++ * argumento con dos aborta. */
++static void
++binding_context_closure_notify (gpointer  data,
++                                GClosure *closure)
++{
++  binding_context_unref (data);
++}
++
+ /* Reference counting for the transform functions to ensure that they're always
+  * valid while making use of them in the property notify callbacks.
+  *
+@@ -826,7 +835,7 @@ g_binding_constructed (GObject *gobject)
+   source_property_detail = g_quark_from_string (binding->source_property);
+   source_notify_closure = g_cclosure_new (G_CALLBACK (on_source_notify),
+                                           binding_context_ref (binding->context),
+-                                          (GClosureNotify) binding_context_unref);
++                                          binding_context_closure_notify);
+   binding->source_notify = g_signal_connect_closure_by_id (source,
+                                                            gobject_notify_signal_id,
+                                                            source_property_detail,
+@@ -843,7 +852,7 @@ g_binding_constructed (GObject *gobject)
+       target_property_detail = g_quark_from_string (binding->target_property);
+       target_notify_closure = g_cclosure_new (G_CALLBACK (on_target_notify),
+                                               binding_context_ref (binding->context),
+-                                              (GClosureNotify) binding_context_unref);
++                                              binding_context_closure_notify);
+       binding->target_notify = g_signal_connect_closure_by_id (target,
+                                                                gobject_notify_signal_id,
+                                                                target_property_detail,

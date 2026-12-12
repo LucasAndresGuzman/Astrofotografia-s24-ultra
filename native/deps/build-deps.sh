@@ -16,11 +16,12 @@
 #   DEPENDS=(...)                 otras recetas que se compilan antes
 #   ARGS=(...)                    argumentos extra para configure / cmake / meson
 #   SRCDIR                        carpeta dentro del tarball (por defecto nombre-VERSION)
-#   CFLAGS_EXTRA                  opcional: banderas de compilación extra (solo autotools)
+#   CFLAGS_EXTRA                  opcional: banderas de compilación extra (autotools y CMake)
 #   TEST_PKG, TEST_C, TEST_LIBS   opcional: programa C que se enlaza contra el paquete
 #                                 (TEST_LIBS: bibliotecas o flags extra al enlazar)
 #   y funciones opcionales: recipe_patch (en el código fuente), recipe_post (tras instalar).
 #   Ajustes de un destino: recipes/<abi>/<receta>.sh se carga después de la receta base.
+#   Parches: patches/<receta>/*.patch (todos los destinos) y patches/<abi>/<receta>/*.patch.
 #
 # Directorios:
 #   native/deps/cache/             tarballs descargados (verificados con SHA-256)
@@ -71,6 +72,8 @@ case "$ABI" in
     CFLAGS_BASE="-O2 -fPIC"
     LDFLAGS_BASE="-Wl,-z,max-page-size=16384"
     CPP_LINK_EXTRA="'-static-libstdc++'"
+    CMAKE_FLAGS=""     # el toolchain del NDK ya pone las suyas
+    MESON_EXTRA=""
     ;;
   wasm32)
     source "$ROOT/tools/emsdk-env.sh"
@@ -85,9 +88,15 @@ case "$ABI" in
               -DCMAKE_CROSSCOMPILING_EMULATOR="$(command -v node)")
     MESON_CROSS=(--cross-file "$ROOT/native/cross/emsdk-7.0.5.ini"
                  --cross-file "$ROOT/native/cross/wasm32-emscripten.ini")
-    CFLAGS_BASE="-O2"
-    LDFLAGS_BASE=""
+    # Hilos POSIX reales (W4): Siril ejecuta los comandos en hilos de GLib y sin -pthread
+    # pthread_create falla (g_thread_new aborta). wasm-ld exige que TODOS los objetos se
+    # compilen con -pthread (atomics + bulk-memory), así que va en todas las recetas.
+    # En el navegador hará falta aislamiento entre orígenes (COOP/COEP), ver W11.
+    CFLAGS_BASE="-O2 -pthread"
+    LDFLAGS_BASE="-pthread"
     CPP_LINK_EXTRA=""
+    CMAKE_FLAGS="-pthread"
+    MESON_EXTRA="'-pthread'"
     ;;
   *) echo "ABI desconocida: $ABI (arm64-v8a o wasm32)" >&2; exit 2 ;;
 esac
@@ -98,8 +107,6 @@ mkdir -p "$CACHE" "$SRC" "$WORK" "$PREFIX" "$STAMPS"
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export PKG_CONFIG_PATH=""
 export PKG_CONFIG_SYSROOT_DIR=""
-CFLAGS_BASE="-O2 -fPIC"
-LDFLAGS_BASE="-Wl,-z,max-page-size=16384"
 
 # Tercer cross-file de Meson: le dice a pkg-config dónde está el prefijo.
 MESON_PREFIX_INI="$WORK/prefix.ini"
@@ -110,10 +117,10 @@ pfx = '$PREFIX'
 [built-in options]
 # Todo el prefijo es estático: que dependency() use "pkg-config --static" (Libs.private).
 prefer_static = true
-c_args = common_args + ['-I' + pfx / 'include']
-cpp_args = common_args + ['-I' + pfx / 'include']
-c_link_args = common_link_args + ['-L' + pfx / 'lib']
-cpp_link_args = common_link_args + ['-L' + pfx / 'lib'${CPP_LINK_EXTRA:+, $CPP_LINK_EXTRA}]
+c_args = common_args + ['-I' + pfx / 'include'${MESON_EXTRA:+, $MESON_EXTRA}]
+cpp_args = common_args + ['-I' + pfx / 'include'${MESON_EXTRA:+, $MESON_EXTRA}]
+c_link_args = common_link_args + ['-L' + pfx / 'lib'${MESON_EXTRA:+, $MESON_EXTRA}]
+cpp_link_args = common_link_args + ['-L' + pfx / 'lib'${CPP_LINK_EXTRA:+, $CPP_LINK_EXTRA}${MESON_EXTRA:+, $MESON_EXTRA}]
 
 [properties]
 pkg_config_libdir = [pfx / 'lib/pkgconfig', pfx / 'share/pkgconfig']
@@ -163,8 +170,12 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
   BUILD="${BUILD:-autotools}"
   SRCDIR="${SRCDIR:-$1-$VERSION}"
   # La huella incluye el ajuste del destino y los parches: cambiar cualquiera recompila
-  RECIPE_HASH="$(cat "$f" $([[ -f $ajuste ]] && echo "$ajuste") \
-    $(ls "$DEPS/patches/$1"/*.patch 2>/dev/null) | sha256sum | cut -c1-12)"
+  # y, en wasm32, las banderas comunes del destino (-pthread): cambiarlas recompila todo.
+  # En Android van vacías y la huella no cambia.
+  RECIPE_HASH="$( { cat "$f" $([[ -f $ajuste ]] && echo "$ajuste") \
+    $(ls "$DEPS/patches/$1"/*.patch "$DEPS/patches/$ABI/$1"/*.patch 2>/dev/null)
+    [[ -z $CMAKE_FLAGS$MESON_EXTRA ]] || echo "$CFLAGS_BASE|$LDFLAGS_BASE|$CMAKE_FLAGS|$MESON_EXTRA"
+    } | sha256sum | cut -c1-12)"
 }
 
 stamp_of() { echo "$STAMPS/$1-$VERSION-$RECIPE_HASH"; }
@@ -212,7 +223,8 @@ extract() {  # extrae limpio y aplica parches
   fi
   [[ -d $SRC/$SRCDIR ]] || die "$name: el tarball no contiene $SRCDIR"
   local p
-  for p in "$DEPS/patches/$name"/*.patch; do
+  # Primero los parches comunes y luego los del destino (patches/<abi>/<receta>/)
+  for p in "$DEPS/patches/$name"/*.patch "$DEPS/patches/$ABI/$name"/*.patch; do
     [[ -f $p ]] || continue
     log "$name: parche $(basename "$p")"
     patch -d "$SRC/$SRCDIR" -p1 --forward < "$p"
@@ -237,14 +249,19 @@ build_autotools() {
 }
 
 build_cmake() {
-  local s="$1" b="$2"
+  local s="$1" b="$2" f="$CMAKE_FLAGS ${CFLAGS_EXTRA:-}" cflags=()
+  # Opciones del destino y de la receta (CFLAGS_EXTRA); en Android normalmente ninguna
+  if [[ -n ${f// /} ]]; then
+    cflags=(-DCMAKE_C_FLAGS="$f" -DCMAKE_CXX_FLAGS="$f"
+            -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS_BASE")
+  fi
   "$CMAKE" -S "$s" -B "$b" -G Ninja \
     "${CMAKE_TC[@]}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
     -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
     -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-    "${ARGS[@]}" || return 1
+    "${cflags[@]}" "${ARGS[@]}" || return 1
   "$CMAKE" --build "$b" -j "$JOBS" || return 1
   "$CMAKE" --install "$b" || return 1
 }
@@ -284,7 +301,7 @@ verify() {  # comprueba que lo instalado es del destino y, si hay TEST_C, que en
     if [[ $ABI == wasm32 ]]; then
       # En wasm la prueba además se EJECUTA (con Node), no solo se enlaza
       # shellcheck disable=SC2046
-      "$CC" "$t.c" -o "$t.js" $(pkg-config --cflags --static "${TEST_PKG:-$name}") \
+      "$CC" $CFLAGS_BASE "$t.c" -o "$t.js" $LDFLAGS_BASE $(pkg-config --cflags --static "${TEST_PKG:-$name}") \
         $(pkg-config --libs --static "${TEST_PKG:-$name}") ${TEST_LIBS:-} \
         || die "$name: el programa de prueba no enlaza"
       (cd "$WORK/$name" && node "$t.js") || die "$name: el programa de prueba falla al ejecutarse en Node"

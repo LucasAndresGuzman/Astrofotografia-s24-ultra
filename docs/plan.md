@@ -70,7 +70,7 @@ Se verifica entera en la nube con Chromium sin interfaz (Playwright), sin depend
 | W8 | **Referencia en Node**<br>El pipeline de A4 con las 20 tomas (generar-tomas también en wasm). | Mismas métricas que en Linux, dentro de los límites. |
 | W9 | **Puente JavaScript**<br>Motor en un Web Worker, sistema de archivos del navegador (OPFS) y API de comandos con registro y progreso. | Prueba en Chromium: apila por la API. |
 | W10 | **Página mínima**<br>Elegir fotos, apilar, ver y descargar el resultado. Base de la interfaz común. | Prueba de extremo a extremo en Chromium con capturas. |
-| W11 | **Hilos y memoria**<br>pthreads de Emscripten, aislamiento entre orígenes (COOP/COEP), límites de memoria. | Tiempos y memoria medidos; usa varios núcleos. |
+| W11 | **Hilos y memoria**<br>Aislamiento entre orígenes (COOP/COEP) para los hilos en el navegador, límites de memoria. (Las dependencias ya se compilan con pthreads desde W4.) | Tiempos y memoria medidos; usa varios núcleos. |
 | W12 | **Publicación web** 👤<br>GitHub Pages con integración continua; prueba en el Chrome de tu Galaxy. | La página funciona en tu navegador. |
 
 ## Etapa D · Núcleo como biblioteca y puente JNI (Fase 1 del informe)
