@@ -1,4 +1,4 @@
-# Plan de trabajo: 75 bloques de 30 minutos
+# Plan de trabajo: 75 bloques de 30 minutos (+12 de la versión HTML)
 
 Versión publicada: https://claude.ai/artifact/KopNRC9mn8PgnnYEVMMzti
 
@@ -52,9 +52,34 @@ El motor de Siril, sin cambios de lógica, funcionando como programa de línea d
 > C2 terminó con siril-cli ya enlazado para ARM64 (el objetivo del antiguo C5), así que los
 > antiguos C3-C5 (parches de compilación) se sustituyeron por una sola revisión (C3).
 
+## Etapa W · Versión HTML: Siril en WebAssembly (añadida el 2026-12-12)
+
+El mismo motor compilado con Emscripten para el navegador (web, Chrome del Galaxy, PC). Se hace
+antes de C5. Decisión: **una sola interfaz HTML** para la web y para la app (ver etapas D y E).
+Se verifica entera en la nube con Chromium sin interfaz (Playwright), sin depender del teléfono.
+
+| Bloque | Trabajo | Hecho cuando |
+|---|---|---|
+| W1 | **Emscripten y cross-file**<br>emsdk con versión fija, cross-file de Meson para wasm32 y prueba mínima en C. | El programa de prueba corre en Node y en Chromium sin interfaz. |
+| W2 | **Recetas para wasm32**<br>build-deps.sh con ABI wasm32: zlib, libpng, libjpeg-turbo, libtiff, lcms2, yyjson. | Las bibliotecas en el prefijo wasm32 con su prueba mínima. |
+| W3 | **Ciencia: cfitsio, GSL y FFTW** | Las tres en el prefijo y su prueba pasa en Node. |
+| W4 | **glib** ⚠️<br>libffi (puerto wasm32), pcre2, proxy-libintl y glib. | gobject y gio enlazan; prueba mínima en Node. |
+| W5 | **LibRaw y OpenCV** ⚠️<br>OpenCV con su propio soporte de Emscripten (core, imgproc, calib3d, features2d). | Lee el DNG de prueba; Siril encontraría OpenCV. |
+| W6 | **Texto y gráficos**<br>pixman, freetype, cairo, fribidi, harfbuzz, expat, fontconfig y pango. | pangocairo dibuja un PNG con texto en Node. |
+| W7 | **Siril para wasm** ⚠️<br>Configurar y compilar siril-cli (sin OpenMP al principio); parches para el navegador. | siril-cli.wasm responde a --version en Node. |
+| W8 | **Referencia en Node**<br>El pipeline de A4 con las 20 tomas (generar-tomas también en wasm). | Mismas métricas que en Linux, dentro de los límites. |
+| W9 | **Puente JavaScript**<br>Motor en un Web Worker, sistema de archivos del navegador (OPFS) y API de comandos con registro y progreso. | Prueba en Chromium: apila por la API. |
+| W10 | **Página mínima**<br>Elegir fotos, apilar, ver y descargar el resultado. Base de la interfaz común. | Prueba de extremo a extremo en Chromium con capturas. |
+| W11 | **Hilos y memoria**<br>pthreads de Emscripten, aislamiento entre orígenes (COOP/COEP), límites de memoria. | Tiempos y memoria medidos; usa varios núcleos. |
+| W12 | **Publicación web** 👤<br>GitHub Pages con integración continua; prueba en el Chrome de tu Galaxy. | La página funciona en tu navegador. |
+
 ## Etapa D · Núcleo como biblioteca y puente JNI (Fase 1 del informe)
 
 Convertir el motor en libsiril.so y controlarlo desde Kotlin con el lenguaje de comandos de Siril.
+
+> Decisión del 2026-12-12: la interfaz es la HTML de la etapa W. La app la muestra en una
+> WebView y el puente JNI se expone a JavaScript con la misma API que el Web Worker de W9, así
+> la interfaz no sabe si el motor es nativo o wasm. D5-D9 se adaptan a eso.
 
 | Bloque | Trabajo | Hecho cuando |
 |---|---|---|
@@ -72,9 +97,13 @@ Convertir el motor en libsiril.so y controlarlo desde Kotlin con el lenguaje de 
 
 La primera versión usable: importar fotos, calibrar, alinear, apilar, estirar y exportar desde el teléfono.
 
+> Decisión del 2026-12-12: pantallas en HTML compartidas con la web (no Compose). Las capturas
+> automáticas se hacen con Playwright/Chromium en vez de Roborazzi; lo propio de Android
+> (selector de archivos, servicio en segundo plano, galería) va por el puente de la etapa D.
+
 | Bloque | Trabajo | Hecho cuando |
 |---|---|---|
-| E1 | **Arquitectura y tema**<br>Navegación Compose, Material 3 oscuro y tema rojo nocturno; capturas de pantalla automáticas en la JVM (Roborazzi). | Capturas de referencia generadas. |
+| E1 | **Arquitectura y tema**<br>Navegación de la interfaz HTML, tema oscuro y rojo nocturno; capturas automáticas con Playwright (móvil y escritorio). | Capturas de referencia generadas. |
 | E2 | **Modelo de proyecto**<br>Proyectos con carpetas lights, darks, flats y bias en almacenamiento interno. | Pruebas unitarias del repositorio de datos. |
 | E3 | **Pantalla de proyectos**<br>Lista, crear, renombrar y borrar. | Captura y prueba de interfaz pasan. |
 | E4 | **Importación de fotos**<br>Selector múltiple del sistema (SAF), copia con progreso, clasificación por tipo. | Importa 50 archivos en la prueba. |

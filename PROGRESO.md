@@ -44,6 +44,25 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | C5 Prueba en tu Galaxy 👤 | ⏳ | | (antes C7) |
 | C6 Correcciones del dispositivo | ⏳ | | (antes C8) |
 
+## Etapa W · Versión HTML (WebAssembly), antes de C5
+
+Decisiones del 2026-12-12: versión HTML ahora; una sola interfaz HTML para la web y la app.
+
+| Bloque | Estado | Fecha | Notas |
+|---|---|---|---|
+| W1 Emscripten y cross-file | ✅ | 2026-12-12 | emsdk 7.0.5, `native/cross/wasm32-emscripten.ini`, `tools/test-cross-wasm.sh`: el mismo programa da resultados idénticos en Node y en Chromium 158. Sondeos: OpenMP compila; wasm64 reserva 5 GB en Chromium. Ver `docs/notas/w1-emscripten.md` |
+| W2 Recetas para wasm32 | ⏳ | | |
+| W3 cfitsio, GSL y FFTW | ⏳ | | |
+| W4 glib | ⏳ | | |
+| W5 LibRaw y OpenCV | ⏳ | | |
+| W6 Texto y gráficos | ⏳ | | |
+| W7 Siril para wasm | ⏳ | | |
+| W8 Referencia en Node | ⏳ | | |
+| W9 Puente JavaScript | ⏳ | | |
+| W10 Página mínima | ⏳ | | |
+| W11 Hilos y memoria | ⏳ | | |
+| W12 Publicación web 👤 | ⏳ | | |
+
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
 ## Datos del proyecto
@@ -78,3 +97,5 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-11 · C3**: revisión de lo que solo falla al ejecutar. Siril usa la rama AppImage (`$APPDIR/usr/share/siril`) porque Android define `__linux__`; `/tmp` no existe → `TMPDIR`; tuberías con `-r/-w`. Nuevo `siril-env.sh` y `test-entorno.sh`; el build de Linux de referencia pasa a ser relocatable como el de Android. Propuesta opcional: probar el binario Android en la nube con qemu-user y bionic oficial.
 - **2026-12-12 · C4**: paquete de prueba. Para no llevar ~100 MB de tomas, se generan en el teléfono con `generar-tomas` (C, mismo modelo que testdata.py; cumple los límites de A4). `probar.sh` comprueba en el propio teléfono ruido (×6,77 en Linux) y alineación con awk; `push-and-run.sh` para adb y alternativa con Termux. Hallazgo: Siril intenta crear un venv de Python en cada arranque → siril-cli se lanza con PATH mínimo.
 - **2026-12-12 · C4b**: el paquete corre en la nube sobre el sistema real de Android 15 (qemu-user + binfmt, imagen oficial del emulador extraída sin montar). Encontrados y corregidos: parche 0006 (io_wave.c cortaba la ruta a 79 caracteres), XDG_DATA_DIRS hermético, comprobaciones de éxito por comando y de avisos de fuentes en probar.sh, versión de siril-cli. Diagnóstico: qemu no traduce faccessat (cairo no veía /system/fonts).
+- **2026-12-12 · Decisiones**: versión HTML ahora (etapa W, 12 bloques, antes de C5) y una sola interfaz HTML para la web y la app (WebView + motor nativo). Plan actualizado.
+- **2026-12-12 · W1**: Emscripten 7.0.5 y cross-file wasm32; prueba en Node y en Chromium sin interfaz con Playwright (`tools/navegador.mjs`). OpenMP compila con emcc y wasm64 funciona en Chromium: se evaluarán en W7 y W11.

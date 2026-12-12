@@ -12,3 +12,16 @@ meson setup build/x --cross-file native/cross/ndk-r27d.ini \
 ```
 
 Prueba: `tools/test-cross.sh` (compila `test/` y revisa el resultado con readelf).
+
+# Cross-files de Meson para WebAssembly (versión HTML, etapa W)
+
+- `emsdk-7.0.5.ini`: solo la ruta de emsdk (`/opt/emsdk`, ver `tools/setup-emsdk.sh`).
+- `wasm32-emscripten.ini`: emcc/em++, máquina destino wasm32, ejecución con Node.
+
+```bash
+source tools/emsdk-env.sh
+meson setup build/x --cross-file native/cross/emsdk-7.0.5.ini \
+                    --cross-file native/cross/wasm32-emscripten.ini
+```
+
+Prueba: `tools/test-cross-wasm.sh` (compila `test-wasm/` y lo ejecuta en Node y en Chromium).

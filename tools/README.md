@@ -9,3 +9,6 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `test-qemu.sh` (C4b): ejecuta el paquete con qemu-user sobre el sistema real de Android 15
   (imagen oficial del emulador; cargador, bionic, mksh, toybox y awk). Necesita root.
 - `lpunpack.py`: extrae particiones lógicas de una partición `super` de Android.
+- `setup-emsdk.sh`, `emsdk-env.sh` (W1): Emscripten 7.0.5 para la versión HTML.
+- `test-cross-wasm.sh` (W1): prueba del cross-file wasm32 en Node y en Chromium.
+- `navegador.mjs` (W1): abre una página en Chromium sin interfaz y devuelve su consola.
