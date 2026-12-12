@@ -19,7 +19,8 @@
 #   CFLAGS_EXTRA                  opcional: banderas de compilación extra (autotools y CMake)
 #   TEST_PKG, TEST_C, TEST_LIBS   opcional: programa C que se enlaza contra el paquete
 #                                 (TEST_LIBS: bibliotecas o flags extra al enlazar)
-#   y funciones opcionales: recipe_patch (en el código fuente), recipe_post (tras instalar).
+#   y funciones opcionales: recipe_patch (en el código fuente), recipe_post (tras instalar),
+#   recipe_test_run (solo wasm32: ejecuta la prueba a su manera; recibe la ruta del .js).
 #   Ajustes de un destino: recipes/<abi>/<receta>.sh se carga después de la receta base.
 #   Parches: patches/<receta>/*.patch (todos los destinos) y patches/<abi>/<receta>/*.patch.
 #
@@ -72,8 +73,10 @@ case "$ABI" in
     CFLAGS_BASE="-O2 -fPIC"
     LDFLAGS_BASE="-Wl,-z,max-page-size=16384"
     CPP_LINK_EXTRA="'-static-libstdc++'"
+    CXXFLAGS_BASE="$CFLAGS_BASE"
     CMAKE_FLAGS=""     # el toolchain del NDK ya pone las suyas
-    MESON_EXTRA=""
+    CMAKE_CXXFLAGS=""
+    MESON_EXTRA=""; MESON_CXX_EXTRA=""; MESON_LINK_EXTRA=""
     ;;
   wasm32)
     source "$ROOT/tools/emsdk-env.sh"
@@ -92,11 +95,20 @@ case "$ABI" in
     # pthread_create falla (g_thread_new aborta). wasm-ld exige que TODOS los objetos se
     # compilen con -pthread (atomics + bulk-memory), así que va en todas las recetas.
     # En el navegador hará falta aislamiento entre orígenes (COOP/COEP), ver W11.
-    CFLAGS_BASE="-O2 -pthread"
-    LDFLAGS_BASE="-pthread"
+    # Excepciones de C++ nativas de wasm (W5): por defecto Emscripten ignora las excepciones y
+    # un throw aborta. LibRaw las usa para errores de lectura y Siril captura las de OpenCV.
+    # Deben estar al compilar el C++ y al enlazar (Chrome 95+, Firefox 100+, Safari 15.2+).
+    # Con ellas setjmp/longjmp (libpng, libjpeg...) pasan también al modo nativo de wasm, y
+    # TODO el código C debe compilarse igual (-sSUPPORT_LONGJMP=wasm) o no enlaza.
+    CFLAGS_BASE="-O2 -pthread -sSUPPORT_LONGJMP=wasm"
+    CXXFLAGS_BASE="-O2 -pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm"
+    LDFLAGS_BASE="-pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm"
     CPP_LINK_EXTRA=""
-    CMAKE_FLAGS="-pthread"
-    MESON_EXTRA="'-pthread'"
+    CMAKE_FLAGS="-pthread -sSUPPORT_LONGJMP=wasm"
+    CMAKE_CXXFLAGS="-pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm"
+    MESON_EXTRA="'-pthread', '-sSUPPORT_LONGJMP=wasm'"
+    MESON_CXX_EXTRA="'-pthread', '-fwasm-exceptions', '-sSUPPORT_LONGJMP=wasm'"
+    MESON_LINK_EXTRA="'-pthread', '-fwasm-exceptions', '-sSUPPORT_LONGJMP=wasm'"
     ;;
   *) echo "ABI desconocida: $ABI (arm64-v8a o wasm32)" >&2; exit 2 ;;
 esac
@@ -118,9 +130,9 @@ pfx = '$PREFIX'
 # Todo el prefijo es estático: que dependency() use "pkg-config --static" (Libs.private).
 prefer_static = true
 c_args = common_args + ['-I' + pfx / 'include'${MESON_EXTRA:+, $MESON_EXTRA}]
-cpp_args = common_args + ['-I' + pfx / 'include'${MESON_EXTRA:+, $MESON_EXTRA}]
-c_link_args = common_link_args + ['-L' + pfx / 'lib'${MESON_EXTRA:+, $MESON_EXTRA}]
-cpp_link_args = common_link_args + ['-L' + pfx / 'lib'${CPP_LINK_EXTRA:+, $CPP_LINK_EXTRA}${MESON_EXTRA:+, $MESON_EXTRA}]
+cpp_args = common_args + ['-I' + pfx / 'include'${MESON_CXX_EXTRA:+, $MESON_CXX_EXTRA}]
+c_link_args = common_link_args + ['-L' + pfx / 'lib'${MESON_LINK_EXTRA:+, $MESON_LINK_EXTRA}]
+cpp_link_args = common_link_args + ['-L' + pfx / 'lib'${CPP_LINK_EXTRA:+, $CPP_LINK_EXTRA}${MESON_LINK_EXTRA:+, $MESON_LINK_EXTRA}]
 
 [properties]
 pkg_config_libdir = [pfx / 'lib/pkgconfig', pfx / 'share/pkgconfig']
@@ -152,7 +164,7 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
   [[ -f $f ]] || die "no existe la receta '$1' ($f)"
   unset VERSION URL SHA256 GIT_URL GIT_REF GIT_COMMIT BUILD SRCDIR TEST_PKG TEST_C TEST_LIBS CFLAGS_EXTRA
   DEPENDS=(); ARGS=()
-  unset -f recipe_patch recipe_post 2>/dev/null || true
+  unset -f recipe_patch recipe_post recipe_test_run 2>/dev/null || true
   # shellcheck source=/dev/null
   source "$f"
   # Ajustes por destino (p. ej. recipes/wasm32/libjpeg-turbo.sh): se cargan después de la
@@ -174,7 +186,8 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
   # En Android van vacías y la huella no cambia.
   RECIPE_HASH="$( { cat "$f" $([[ -f $ajuste ]] && echo "$ajuste") \
     $(ls "$DEPS/patches/$1"/*.patch "$DEPS/patches/$ABI/$1"/*.patch 2>/dev/null)
-    [[ -z $CMAKE_FLAGS$MESON_EXTRA ]] || echo "$CFLAGS_BASE|$LDFLAGS_BASE|$CMAKE_FLAGS|$MESON_EXTRA"
+    [[ -z $CMAKE_FLAGS$MESON_EXTRA ]] ||
+      echo "$CFLAGS_BASE|$CXXFLAGS_BASE|$LDFLAGS_BASE|$CMAKE_FLAGS|$CMAKE_CXXFLAGS|$MESON_EXTRA|$MESON_CXX_EXTRA|$MESON_LINK_EXTRA"
     } | sha256sum | cut -c1-12)"
 }
 
@@ -240,7 +253,7 @@ build_autotools() {
   fi
   ( cd "$b"
     CC="$CC" CXX="$CXX" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" NM="$NM" \
-    CFLAGS="$CFLAGS_BASE ${CFLAGS_EXTRA:-}" CXXFLAGS="$CFLAGS_BASE ${CFLAGS_EXTRA:-}" \
+    CFLAGS="$CFLAGS_BASE ${CFLAGS_EXTRA:-}" CXXFLAGS="$CXXFLAGS_BASE ${CFLAGS_EXTRA:-}" \
     CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib $LDFLAGS_BASE" \
     "$s/configure" --host="$HOST" --prefix="$PREFIX" \
       --enable-static --disable-shared "${ARGS[@]}" &&
@@ -249,10 +262,10 @@ build_autotools() {
 }
 
 build_cmake() {
-  local s="$1" b="$2" f="$CMAKE_FLAGS ${CFLAGS_EXTRA:-}" cflags=()
+  local s="$1" b="$2" f="$CMAKE_FLAGS ${CFLAGS_EXTRA:-}" fx="$CMAKE_CXXFLAGS ${CFLAGS_EXTRA:-}" cflags=()
   # Opciones del destino y de la receta (CFLAGS_EXTRA); en Android normalmente ninguna
   if [[ -n ${f// /} ]]; then
-    cflags=(-DCMAKE_C_FLAGS="$f" -DCMAKE_CXX_FLAGS="$f"
+    cflags=(-DCMAKE_C_FLAGS="$f" -DCMAKE_CXX_FLAGS="$fx"
             -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS_BASE")
   fi
   "$CMAKE" -S "$s" -B "$b" -G Ninja \
@@ -304,7 +317,12 @@ verify() {  # comprueba que lo instalado es del destino y, si hay TEST_C, que en
       "$CC" $CFLAGS_BASE "$t.c" -o "$t.js" $LDFLAGS_BASE $(pkg-config --cflags --static "${TEST_PKG:-$name}") \
         $(pkg-config --libs --static "${TEST_PKG:-$name}") ${TEST_LIBS:-} \
         || die "$name: el programa de prueba no enlaza"
-      (cd "$WORK/$name" && node "$t.js") || die "$name: el programa de prueba falla al ejecutarse en Node"
+      # recipe_test_run (opcional): prueba propia en $WORK/<receta> (p. ej. con archivos)
+      if declare -F recipe_test_run >/dev/null; then
+        (cd "$WORK/$name" && recipe_test_run "$t.js") || die "$name: la prueba falla en Node"
+      else
+        (cd "$WORK/$name" && node "$t.js") || die "$name: el programa de prueba falla al ejecutarse en Node"
+      fi
       echo "  prueba enlazada y ejecutada en Node: ok ($(pkg-config --modversion "${TEST_PKG:-$name}"))"
     else
       # shellcheck disable=SC2046

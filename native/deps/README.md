@@ -27,8 +27,11 @@ native/deps/build-deps.sh -a wasm32 libtiff lcms2 ...
 - La prueba de cada receta se enlaza y además se ejecuta con Node.
 - Parches de un destino: `patches/wasm32/<receta>/*.patch`, después de los comunes (p. ej. los
   tres de glib para Emscripten).
-- Todo se compila con `-pthread` (hilos reales; Siril los necesita). wasm-ld exige que todos
-  los objetos lo lleven. Esas banderas entran en la huella: cambiarlas recompila todo wasm32.
+- Todo se compila con `-pthread` (hilos reales; Siril los necesita) y el C++ con
+  `-fwasm-exceptions` (si no, un `throw` aborta), con lo que setjmp/longjmp también van en
+  modo wasm (`-sSUPPORT_LONGJMP=wasm` en todo). wasm-ld exige que todos los objetos coincidan.
+  Esas banderas entran en la huella: cambiarlas recompila todo wasm32.
+- `recipe_test_run` (solo wasm32): prueba propia, p. ej. LibRaw lee un DNG con `-sNODERAWFS=1`.
 - `tools/casts-wasm.py registro.log`: de los avisos `-Wcast-function-type` de clang, lista los
   casts de punteros a función que abortan en wasm (distinto número de argumentos o de tipos
   wasm). No ve los que pasan por `void (*)(void)` o se guardan como `GFunc`: esos solo los

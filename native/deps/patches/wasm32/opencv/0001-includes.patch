@@ -1,0 +1,26 @@
+OpenCV 4.11.0 con Emscripten (W5). Solo para wasm32.
+La libc++ de Emscripten (LLVM 24) ya no incluye cabeceras de forma indirecta y faltan dos:
+- system.cpp: cv::terminate() usa std::terminate, pero <exception> solo se incluye con
+  CV_ERROR_SET_TERMINATE_HANDLER, que no está en Emscripten.
+- stereo_geom.cpp: std::back_inserter necesita <iterator>.
+
+--- a/modules/calib3d/src/stereo_geom.cpp
++++ b/modules/calib3d/src/stereo_geom.cpp
+@@ -3,6 +3,7 @@
+ // of this distribution and at http://opencv.org/license.html
+ 
+ #include "precomp.hpp"
++#include <iterator>  // std::back_inserter; la libc++ de Emscripten no lo trae por otro lado
+ 
+ namespace cv {
+ 
+--- a/modules/core/src/system.cpp
++++ b/modules/core/src/system.cpp
+@@ -128,6 +128,7 @@
+ #include <exception>      // std::set_terminate
+ #include <cstdlib>        // std::abort
+ #endif
++#include <exception>      // std::terminate (cv::terminate); con Emscripten no llega por otro lado
+ 
+ #if defined __ANDROID__ || defined __unix__ || defined __FreeBSD__ || defined __OpenBSD__ || defined __HAIKU__ || defined __Fuchsia__ || defined __QNX__
+ #  include <unistd.h>

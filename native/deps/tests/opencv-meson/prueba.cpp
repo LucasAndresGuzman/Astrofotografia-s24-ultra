@@ -1,5 +1,7 @@
 // Homografía con RANSAC, transformación afín parcial, warpPerspective y un warper de
 // stitching: lo que usa el registro de Siril. Devuelve 0 si la homografía recuperada es buena.
+// También comprueba que una cv::Exception se puede capturar (Siril lo hace; en wasm exige
+// compilar con excepciones nativas).
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 #include <opencv2/calib3d.hpp>
@@ -19,5 +21,12 @@ int main() {
     cv::detail::SphericalWarper w(1000.f);
     cv::Mat K = cv::Mat::eye(3, 3, CV_32F), R = cv::Mat::eye(3, 3, CV_32F);
     cv::Point2f p = w.warpPoint(cv::Point2f(10, 10), K, R);
-    return (!H.empty() && !A.empty() && cv::norm(H - H0) < 1e-3 && p.x == p.x) ? 0 : 1;
+    bool capturada = false;
+    try {
+        cv::Mat m(2, 2, CV_32F, cv::Scalar(1)), n(3, 3, CV_32F, cv::Scalar(1));
+        cv::Mat r = m * n;                                  // tamaños incompatibles: lanza
+    } catch (const cv::Exception &) {
+        capturada = true;
+    }
+    return (!H.empty() && !A.empty() && cv::norm(H - H0) < 1e-3 && p.x == p.x && capturada) ? 0 : 1;
 }
