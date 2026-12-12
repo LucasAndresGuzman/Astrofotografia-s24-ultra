@@ -12,3 +12,16 @@ native/deps/build-deps.sh -f lcms2              # forzar recompilación
 - Se instala en `prefix/arm64-v8a/` como **bibliotecas estáticas con -fPIC**, que luego se
   enlazan dentro de un único `libsiril.so`.
 - `cache/`, `src/` y `prefix/` no se suben a git; los registros quedan en `build/deps/arm64-v8a/`.
+
+## WebAssembly (versión HTML, etapa W)
+
+```bash
+source tools/emsdk-env.sh          # opcional: build-deps.sh lo carga solo
+native/deps/build-deps.sh -a wasm32 libtiff lcms2 ...
+```
+
+- Prefijo: `native/deps/prefix/wasm32`. zlib se compila con la receta `zlib.sh` (en Android
+  es la del sistema).
+- Ajustes de un destino: `recipes/wasm32/<receta>.sh` se carga después de la receta base
+  (p. ej. `WITH_SIMD=OFF` en libjpeg-turbo) sin cambiar la huella de las recetas de Android.
+- La prueba de cada receta se enlaza y además se ejecuta con Node.
