@@ -8,6 +8,7 @@ del apilado con números.
 
 Uso:
   tools/testdata.py generate SALIDA [--n 20] [--seed 42]
+  tools/testdata.py escena ESCENA.txt META.json [--n 20] [--seed 42]   (para generar-tomas.c)
   tools/testdata.py metrics VERDAD.fits TOMA_REF.fits APILADO.fits [--json salida.json]
                     [--meta meta.json] [--seq light_.seq] [--preview vista.png]
 
@@ -119,6 +120,24 @@ def generate(out, n, seed):
     json.dump(meta, open(f"{out}/meta.json", "w"), indent=1)
     print(f"{n} tomas en {out}/lights, verdad en {out}/truth.fits")
 
+def escena(txt_p, meta_p, n, seed):
+    """Escena para native/runtime/generar-tomas.c (C4): las tomas se generan en el teléfono.
+    Mismo modelo que generate(); el ruido lo pone el programa en C con su propio generador."""
+    rng = np.random.default_rng(seed)
+    stars, hot = make_scene(rng)
+    frames = [(0.0, 0.0, 0.0)] + [(round(rng.uniform(-35, 35), 2), round(rng.uniform(-25, 25), 2),
+                                   round(rng.uniform(-1.2, 1.2), 3)) for _ in range(n - 1)]
+    lines = [f"{W} {H} 0.04 {seed}", str(len(stars))]
+    lines += [f"{s['x']!r} {s['y']!r} {s['f']!r} {s['s']!r} {s['t']!r}" for s in stars]
+    lines += [str(len(hot))] + [f"{x} {y}" for x, y in hot]
+    lines += [str(n)] + [f"{dx} {dy} {math.radians(r)!r}" for dx, dy, r in frames]
+    open(txt_p, "w").write("\n".join(lines) + "\n")
+    meta = {"seed": seed, "n": n, "size": [W, H], "noise_sigma": 0.04, "hot_pixels": hot,
+            "frames": [{"file": f"light_{k+1:03d}.fits", "dx": dx, "dy": dy, "rot_deg": r}
+                       for k, (dx, dy, r) in enumerate(frames)]}
+    json.dump(meta, open(meta_p, "w"), indent=1)
+    print(f"escena de {n} tomas en {txt_p}, movimientos en {meta_p}")
+
 # ---------------------------------------------------------------- métricas
 def fit_rms(img, truth):
     """Error RMS tras ajustar img ≈ a·truth + b por canal (el apilado normaliza)."""
@@ -185,12 +204,16 @@ if __name__ == "__main__":
     sp = ap.add_subparsers(dest="cmd", required=True)
     g = sp.add_parser("generate"); g.add_argument("out"); g.add_argument("--n", type=int, default=20)
     g.add_argument("--seed", type=int, default=42)
+    e = sp.add_parser("escena"); e.add_argument("txt"); e.add_argument("meta")
+    e.add_argument("--n", type=int, default=20); e.add_argument("--seed", type=int, default=42)
     mm = sp.add_parser("metrics"); mm.add_argument("truth"); mm.add_argument("ref"); mm.add_argument("stack")
     mm.add_argument("--json"); mm.add_argument("--meta"); mm.add_argument("--seq")
     mm.add_argument("--preview")
     a = ap.parse_args()
     if a.cmd == "generate":
         generate(a.out, a.n, a.seed)
+    elif a.cmd == "escena":
+        escena(a.txt, a.meta, a.n, a.seed)
     else:
         hot = json.load(open(a.meta))["hot_pixels"] if a.meta else None
         m = metrics(a.truth, a.ref, a.stack, None, hot)

@@ -26,21 +26,7 @@ cp -r "$P/inst/usr/local/share/siril" "$P/paquete/usr/share/"
 python3 "$ROOT/tools/make-dng.py" "$P/trabajo/prueba.dng" >/dev/null
 # FITS mínimo con WCS centrado en M42: catsearch busca primero en los catálogos locales
 # ($APPDIR/usr/share/siril/catalogue), así que obliga a leer los datos del paquete.
-python3 - "$P/trabajo/wcs.fit" <<'PY'
-import sys, numpy as np
-h = {"SIMPLE": True, "BITPIX": 16, "NAXIS": 2, "NAXIS1": 64, "NAXIS2": 64,
-     "BZERO": 32768, "BSCALE": 1, "CTYPE1": "'RA---TAN'", "CTYPE2": "'DEC--TAN'",
-     "CRVAL1": 83.8221, "CRVAL2": -5.3911, "CRPIX1": 32.5, "CRPIX2": 32.5,
-     "CD1_1": -0.001, "CD1_2": 0.0, "CD2_1": 0.0, "CD2_2": 0.001, "EQUINOX": 2000.0}
-def card(k, v):
-    v = "T" if v is True else str(v)
-    return f"{k:<8}= {v:>20}".ljust(80)
-txt = "".join(card(k, v) for k, v in h.items()) + "END".ljust(80)
-txt = txt.ljust(-(-len(txt) // 2880) * 2880)
-datos = (np.full((64, 64), 1000, np.int32) - 32768).astype(">i2").tobytes()
-datos = datos.ljust(-(-len(datos) // 2880) * 2880, b"\0")
-open(sys.argv[1], "wb").write(txt.encode() + datos)
-PY
+python3 "$ROOT/tools/make-wcs.py" "$P/trabajo/wcs.fit"
 
 cat >"$P/trabajo/prueba.ssf" <<'EOF'
 requires 1.3.0

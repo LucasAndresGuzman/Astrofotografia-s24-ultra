@@ -1,0 +1,16 @@
+# Prueba 2 (C4): el pipeline de referencia (data/reference/pipeline.ssf) con las 20 tomas
+# que genera generar-tomas en lights/. Al final mide el ruido de fondo de una toma y del
+# apilado: probar.sh compara los dos valores.
+requires 1.3.0
+setmem 0.5
+cd lights
+convert light -out=../process
+cd ../process
+register light
+stack r_light rej 3 3 -norm=addscale -output_norm -32b -out=../result
+cd ..
+load lights/light_001
+bgnoise
+load result
+bgnoise
+close

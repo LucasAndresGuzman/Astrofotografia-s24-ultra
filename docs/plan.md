@@ -45,6 +45,7 @@ El motor de Siril, sin cambios de lógica, funcionando como programa de línea d
 | C2 | **Primer intento de compilación** ⚠️<br>Configurar Siril con el cross-file y recoger todos los errores. | Lista de errores clasificada. |
 | C3 | **Revisión para la ejecución** (replanificado tras C2)<br>Rutas (HOME, XDG, TMPDIR), datos de share/siril, memoria y CPU en OS_utils, locales. | Lista de ajustes aplicados o anotados para C4. |
 | C4 | **Paquete de prueba**<br>Empaquetar binario y datos; script push-and-run.sh para adb. | Archivo .tar listo y verificado con readelf. |
+| C4b | **Prueba con qemu-user** (añadido)<br>Ejecutar el paquete de Android en la nube con qemu-user y el linker64/bionic de una imagen de sistema oficial. | probar.sh pasa (o los fallos quedan localizados) antes de C5. |
 | C5 | **Prueba en tu Galaxy** 👤<br>Tú ejecutas el script (o me conectas tu ordenador) con 20 fotos. | siril-cli apila en el teléfono. Hito: fase 0 completa. |
 | C6 | **Correcciones del dispositivo**<br>Arreglar lo que falle en el teléfono real. | El script de referencia termina sin errores en el Galaxy. |
 

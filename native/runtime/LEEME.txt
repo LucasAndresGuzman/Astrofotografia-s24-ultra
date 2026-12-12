@@ -1,0 +1,34 @@
+Siril para Android — paquete de prueba (arm64-v8a, Android 10 o posterior)
+=========================================================================
+
+Contenido
+  usr/bin/siril-cli       Siril sin interfaz gráfica, compilado para ARM64
+  usr/bin/generar-tomas   crea las 20 tomas sintéticas de la prueba de apilado
+  usr/share/siril         datos de Siril (catálogos, scripts)
+  usr/share/doc           licencias y FUENTES.txt (dónde está el código fuente)
+  etc/fonts/fonts.conf    fuentes de /system/fonts para los gráficos
+  siril-env.sh            variables de entorno que necesita siril-cli en Android
+  probar.sh               las pruebas: deja el informe en datos/informe/
+  pruebas/                scripts de Siril y datos pequeños de las pruebas
+
+Opción A: desde un ordenador con adb (recomendada)
+  tools/push-and-run.sh siril-android-arm64.tar.gz
+  Copia el paquete a /data/local/tmp/siril, ejecuta probar.sh y trae el informe a
+  ./informe-galaxy/.
+
+Opción B: en el propio teléfono con Termux
+  cd ~
+  tar xzf /sdcard/Download/siril-android-arm64.tar.gz
+  cd siril
+  sh probar.sh
+  (Termux necesita permiso de almacenamiento para leer Descargas: termux-setup-storage.)
+
+Usar siril-cli a mano
+  cd /data/local/tmp/siril            (o ~/siril en Termux)
+  SIRIL_PKG=$PWD . ./siril-env.sh
+  siril-cli -d CARPETA -s script.ssf
+
+Espacio: la prueba de apilado ocupa ~700 MB mientras dura; probar.sh lo borra al terminar
+(salvo con --conservar).
+
+Licencia: GPL-3.0-or-later. Licencias de cada componente en usr/share/doc/licencias/.

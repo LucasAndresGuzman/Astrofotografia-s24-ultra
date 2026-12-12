@@ -1,0 +1,17 @@
+# Prueba 3 (C4): bibliotecas que el apilado no usa o usa poco, sobre el resultado del apilado.
+#   fftd: FFTW · wavelet/wrecons: ondículas (escriben en TMPDIR) · rotate/resample: OpenCV
+#   subsky: GSL · profile: gráfico con cairo, pango y fontconfig (fuentes de /system/fonts)
+requires 1.3.0
+setmem 0.5
+load entrada
+fftd modulo fase
+load entrada
+wavelet 4 2
+wrecons 1 1 1 1
+rotate 12
+resample 0.5
+subsky 1
+unsharp 2 0.5
+profile -from=50,200 -to=550,200 -filename=perfil "-title=Perfil de prueba"
+savetif funciones
+close
