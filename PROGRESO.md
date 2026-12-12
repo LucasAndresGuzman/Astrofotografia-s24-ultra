@@ -52,7 +52,7 @@ Decisiones del 2026-12-12: versión HTML ahora; una sola interfaz HTML para la w
 |---|---|---|---|
 | W1 Emscripten y cross-file | ✅ | 2026-12-12 | emsdk 7.0.5, `native/cross/wasm32-emscripten.ini`, `tools/test-cross-wasm.sh`: el mismo programa da resultados idénticos en Node y en Chromium 158. Sondeos: OpenMP compila; wasm64 reserva 5 GB en Chromium. Ver `docs/notas/w1-emscripten.md` |
 | W2 Recetas para wasm32 | ✅ | 2026-12-12 | `build-deps.sh -a wasm32` (ajustes por destino en `recipes/wasm32/`): zlib (receta nueva), libpng, libjpeg-turbo (sin SIMD), libtiff, lcms2 y yyjson; cada prueba se **ejecuta** en Node. Encontrado un fallo en la prueba de yyjson (longitud incluía el nulo), corregido también para Android. Ver `docs/notas/w2-recetas-wasm.md` |
-| W3 cfitsio, GSL y FFTW | ⏳ | | |
+| W3 cfitsio, GSL y FFTW | ✅ | 2026-12-12 | GSL 2.8 sin cambios. cfitsio: `M_LIB=m`, `-Dg77Fortran` y parche de orden de bytes para wasm; prueba nueva que escribe y relee FITS en memoria. FFTW con SIMD128; parche para que no tome `CLOCK_SGI_CYCLE` como contador de ciclos (`FFTW_MEASURE` no terminaba). Sin contador, MEASURE planifica como ESTIMATE, igual que en Android. Ver `docs/notas/w3-ciencia-wasm.md` |
 | W4 glib | ⏳ | | |
 | W5 LibRaw y OpenCV | ⏳ | | |
 | W6 Texto y gráficos | ⏳ | | |
@@ -100,3 +100,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-12 · Decisiones**: versión HTML ahora (etapa W, 12 bloques, antes de C5) y una sola interfaz HTML para la web y la app (WebView + motor nativo). Plan actualizado.
 - **2026-12-12 · W1**: Emscripten 7.0.5 y cross-file wasm32; prueba en Node y en Chromium sin interfaz con Playwright (`tools/navegador.mjs`). OpenMP compila con emcc y wasm64 funciona en Chromium: se evaluarán en W7 y W11.
 - **2026-12-12 · W2**: recetas para wasm32 con las mismas recetas de Android; 6 bibliotecas con su prueba ejecutada en Node. Ejecutar las pruebas destapó un error en la de yyjson que en Android pasaba desapercibido (allí solo se enlazaba); comprobadas además las pruebas ARM64 con qemu.
+- **2026-12-12 · W3**: cfitsio, GSL y FFTW para wasm32 con su prueba ejecutada en Node. Dos fallos que solo se ven al ejecutar: cfitsio no conocía el orden de bytes de wasm y FFTW se quedaba midiendo para siempre con un reloj que no avanzaba. Parches en `native/deps/patches/` (ahora entran en la huella); cfitsio y fftw3f recompiladas para Android, pruebas ARM64 OK con qemu.

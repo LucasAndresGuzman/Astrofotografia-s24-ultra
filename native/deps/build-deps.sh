@@ -16,6 +16,7 @@
 #   DEPENDS=(...)                 otras recetas que se compilan antes
 #   ARGS=(...)                    argumentos extra para configure / cmake / meson
 #   SRCDIR                        carpeta dentro del tarball (por defecto nombre-VERSION)
+#   CFLAGS_EXTRA                  opcional: banderas de compilación extra (solo autotools)
 #   TEST_PKG, TEST_C, TEST_LIBS   opcional: programa C que se enlaza contra el paquete
 #                                 (TEST_LIBS: bibliotecas o flags extra al enlazar)
 #   y funciones opcionales: recipe_patch (en el código fuente), recipe_post (tras instalar).
@@ -142,7 +143,7 @@ die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 load_recipe() {  # carga la receta $1 en un entorno limpio
   local f="$DEPS/recipes/$1.sh"
   [[ -f $f ]] || die "no existe la receta '$1' ($f)"
-  unset VERSION URL SHA256 GIT_URL GIT_REF GIT_COMMIT BUILD SRCDIR TEST_PKG TEST_C TEST_LIBS
+  unset VERSION URL SHA256 GIT_URL GIT_REF GIT_COMMIT BUILD SRCDIR TEST_PKG TEST_C TEST_LIBS CFLAGS_EXTRA
   DEPENDS=(); ARGS=()
   unset -f recipe_patch recipe_post 2>/dev/null || true
   # shellcheck source=/dev/null
@@ -161,7 +162,9 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
   fi
   BUILD="${BUILD:-autotools}"
   SRCDIR="${SRCDIR:-$1-$VERSION}"
-  RECIPE_HASH="$(cat "$f" $([[ -f $ajuste ]] && echo "$ajuste") | sha256sum | cut -c1-12)"
+  # La huella incluye el ajuste del destino y los parches: cambiar cualquiera recompila
+  RECIPE_HASH="$(cat "$f" $([[ -f $ajuste ]] && echo "$ajuste") \
+    $(ls "$DEPS/patches/$1"/*.patch 2>/dev/null) | sha256sum | cut -c1-12)"
 }
 
 stamp_of() { echo "$STAMPS/$1-$VERSION-$RECIPE_HASH"; }
@@ -225,7 +228,7 @@ build_autotools() {
   fi
   ( cd "$b"
     CC="$CC" CXX="$CXX" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" NM="$NM" \
-    CFLAGS="$CFLAGS_BASE" CXXFLAGS="$CFLAGS_BASE" \
+    CFLAGS="$CFLAGS_BASE ${CFLAGS_EXTRA:-}" CXXFLAGS="$CFLAGS_BASE ${CFLAGS_EXTRA:-}" \
     CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib $LDFLAGS_BASE" \
     "$s/configure" --host="$HOST" --prefix="$PREFIX" \
       --enable-static --disable-shared "${ARGS[@]}" &&

@@ -1,0 +1,22 @@
+WebAssembly no estaba en la lista de máquinas de fitsio2.h: caía en el caso por defecto
+(big endian, BYTESWAPPED FALSE) y cfitsio avisaba al arrancar "Byteswapping is not being
+done correctly". wasm es little endian; long de 32 bits en wasm32 y 64 en wasm64 (W3).
+
+--- a/fitsio2.h
++++ b/fitsio2.h
+@@ -103,6 +103,15 @@
+ #define BYTESWAPPED TRUE
+ #define LONGSIZE 64   
+ 
++#elif defined(__wasm__)        /* WebAssembly (Emscripten, WASI): little endian */
++
++#define BYTESWAPPED TRUE
++#  if defined(__wasm64__)
++#    define LONGSIZE 64
++#  else
++#    define LONGSIZE 32
++#  endif
++
+ #elif defined(_SX)             /* Nec SuperUx */
+ 
+ #define BYTESWAPPED FALSE
