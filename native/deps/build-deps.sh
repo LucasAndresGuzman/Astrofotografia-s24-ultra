@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Compila dependencias para Android con el NDK, desde recetas en native/deps/recipes/.
+# Compila dependencias para Android con el NDK (o para WebAssembly con Emscripten), desde
+# recetas en native/deps/recipes/.
 #
 #   native/deps/build-deps.sh [opciones] receta...
+#     -a, --abi X   destino: arm64-v8a (por defecto, Android) o wasm32 (versión HTML, W2)
 #     -f, --force   recompila aunque ya esté instalada (solo las nombradas)
 #     -l, --list    lista recetas y su estado
 #     -j N          trabajos en paralelo (por defecto: nproc)
@@ -17,6 +19,7 @@
 #   TEST_PKG, TEST_C, TEST_LIBS   opcional: programa C que se enlaza contra el paquete
 #                                 (TEST_LIBS: bibliotecas o flags extra al enlazar)
 #   y funciones opcionales: recipe_patch (en el código fuente), recipe_post (tras instalar).
+#   Ajustes de un destino: recipes/<abi>/<receta>.sh se carga después de la receta base.
 #
 # Directorios:
 #   native/deps/cache/             tarballs descargados (verificados con SHA-256)
@@ -27,21 +30,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DEPS="$ROOT/native/deps"
-source "$ROOT/tools/android-env.sh"
 
-ABI=arm64-v8a
-TRIPLE=aarch64-linux-android
-CACHE="$DEPS/cache"; SRC="$DEPS/src"
-WORK="$ROOT/build/deps/$ABI"
-PREFIX="$DEPS/prefix/$ABI"
-STAMPS="$PREFIX/.stamps"
+ABI=${ABI:-arm64-v8a}
 JOBS="$(nproc)"
-CMAKE="$ANDROID_HOME/cmake/3.31.6/bin/cmake"
-TC="$ANDROID_TOOLCHAIN/bin"
-
 FORCE=0; LIST=0; WANT=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    -a|--abi) ABI="$2"; shift ;;
     -f|--force) FORCE=1 ;;
     -l|--list) LIST=1 ;;
     -j) JOBS="$2"; shift ;;
@@ -51,6 +46,50 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+CACHE="$DEPS/cache"; SRC="$DEPS/src"
+WORK="$ROOT/build/deps/$ABI"
+PREFIX="$DEPS/prefix/$ABI"
+STAMPS="$PREFIX/.stamps"
+
+# --- herramientas de cada destino ------------------------------------------
+case "$ABI" in
+  arm64-v8a)
+    source "$ROOT/tools/android-env.sh"
+    TRIPLE=aarch64-linux-android
+    HOST="$TRIPLE"
+    TC="$ANDROID_TOOLCHAIN/bin"
+    CC="$TC/$TRIPLE$ANDROID_API-clang"; CXX="$TC/$TRIPLE$ANDROID_API-clang++"
+    AR="$TC/llvm-ar"; RANLIB="$TC/llvm-ranlib"; STRIP="$TC/llvm-strip"; NM="$TC/llvm-nm"
+    CMAKE="$ANDROID_HOME/cmake/3.31.6/bin/cmake"
+    CMAKE_TC=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+              -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$ANDROID_API"
+              -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON)
+    MESON_CROSS=(--cross-file "$ROOT/native/cross/ndk-r27d.ini"
+                 --cross-file "$ROOT/native/cross/android-arm64-v8a.ini")
+    CFLAGS_BASE="-O2 -fPIC"
+    LDFLAGS_BASE="-Wl,-z,max-page-size=16384"
+    CPP_LINK_EXTRA="'-static-libstdc++'"
+    ;;
+  wasm32)
+    source "$ROOT/tools/emsdk-env.sh"
+    HOST=wasm32-unknown-emscripten
+    TC="$EMSDK/upstream/bin"
+    EM="$EMSDK/upstream/emscripten"
+    CC="$EM/emcc"; CXX="$EM/em++"; AR="$EM/emar"; RANLIB="$EM/emranlib"
+    STRIP="$TC/llvm-strip"; NM="$TC/llvm-nm"
+    CMAKE="$(command -v cmake)"
+    [[ -x /opt/android-sdk/cmake/3.31.6/bin/cmake ]] && CMAKE=/opt/android-sdk/cmake/3.31.6/bin/cmake
+    CMAKE_TC=(-DCMAKE_TOOLCHAIN_FILE="$EM/cmake/Modules/Platform/Emscripten.cmake"
+              -DCMAKE_CROSSCOMPILING_EMULATOR="$(command -v node)")
+    MESON_CROSS=(--cross-file "$ROOT/native/cross/emsdk-7.0.5.ini"
+                 --cross-file "$ROOT/native/cross/wasm32-emscripten.ini")
+    CFLAGS_BASE="-O2"
+    LDFLAGS_BASE=""
+    CPP_LINK_EXTRA=""
+    ;;
+  *) echo "ABI desconocida: $ABI (arm64-v8a o wasm32)" >&2; exit 2 ;;
+esac
 
 mkdir -p "$CACHE" "$SRC" "$WORK" "$PREFIX" "$STAMPS"
 
@@ -73,23 +112,29 @@ prefer_static = true
 c_args = common_args + ['-I' + pfx / 'include']
 cpp_args = common_args + ['-I' + pfx / 'include']
 c_link_args = common_link_args + ['-L' + pfx / 'lib']
-cpp_link_args = common_link_args + ['-L' + pfx / 'lib', '-static-libstdc++']
+cpp_link_args = common_link_args + ['-L' + pfx / 'lib'${CPP_LINK_EXTRA:+, $CPP_LINK_EXTRA}]
 
 [properties]
 pkg_config_libdir = [pfx / 'lib/pkgconfig', pfx / 'share/pkgconfig']
 INI
 
-# zlib viene con Android (libz.so del NDK, API estable) pero sin .pc: se describe aquí
-# para que los .pc que la piden (libpng16, libtiff-4...) se resuelvan.
-ZLIB_H="$ANDROID_TOOLCHAIN/sysroot/usr/include/zlib.h"
-mkdir -p "$PREFIX/lib/pkgconfig"
-cat > "$PREFIX/lib/pkgconfig/zlib.pc" <<PC
+# zlib: en Android viene con el sistema (libz.so del NDK, API estable) pero sin .pc: se
+# describe aquí para que los .pc que la piden (libpng16, libtiff-4...) se resuelvan.
+# En wasm32 se compila con la receta zlib (instala su propio zlib.pc) antes que las demás.
+BASE=()
+if [[ $ABI == wasm32 ]]; then
+  BASE=(zlib)
+else
+  ZLIB_H="$ANDROID_TOOLCHAIN/sysroot/usr/include/zlib.h"
+  mkdir -p "$PREFIX/lib/pkgconfig"
+  cat > "$PREFIX/lib/pkgconfig/zlib.pc" <<PC
 Name: zlib
 Description: zlib del sistema Android (NDK)
 Version: $(sed -n 's/^#define ZLIB_VERSION "\(.*\)"/\1/p' "$ZLIB_H")
 Libs: -lz
 Cflags:
 PC
+fi
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -102,6 +147,11 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
   unset -f recipe_patch recipe_post 2>/dev/null || true
   # shellcheck source=/dev/null
   source "$f"
+  # Ajustes por destino (p. ej. recipes/wasm32/libjpeg-turbo.sh): se cargan después de la
+  # receta base y entran en su huella, sin cambiar la de los demás destinos.
+  local ajuste="$DEPS/recipes/$ABI/$1.sh"
+  # shellcheck source=/dev/null
+  [[ -f $ajuste ]] && source "$ajuste"
   : "${VERSION:?$1: falta VERSION}"
   if [[ -n ${GIT_URL:-} ]]; then
     : "${GIT_REF:?$1: falta GIT_REF}" "${GIT_COMMIT:?$1: falta GIT_COMMIT}"
@@ -111,7 +161,7 @@ load_recipe() {  # carga la receta $1 en un entorno limpio
   fi
   BUILD="${BUILD:-autotools}"
   SRCDIR="${SRCDIR:-$1-$VERSION}"
-  RECIPE_HASH="$(cat "$f" | sha256sum | cut -c1-12)"
+  RECIPE_HASH="$(cat "$f" $([[ -f $ajuste ]] && echo "$ajuste") | sha256sum | cut -c1-12)"
 }
 
 stamp_of() { echo "$STAMPS/$1-$VERSION-$RECIPE_HASH"; }
@@ -169,12 +219,15 @@ extract() {  # extrae limpio y aplica parches
 
 build_autotools() {
   local s="$1" b="$2"
+  # config.sub antiguos no conocen "emscripten": se usa el del sistema (autotools-dev), que sí
+  if [[ $ABI == wasm32 ]] && ! "$s/config.sub" "$HOST" >/dev/null 2>&1; then
+    cp /usr/share/misc/config.sub "$s/config.sub" || return 1
+  fi
   ( cd "$b"
-    CC="$TC/$TRIPLE$ANDROID_API-clang" CXX="$TC/$TRIPLE$ANDROID_API-clang++" \
-    AR="$TC/llvm-ar" RANLIB="$TC/llvm-ranlib" STRIP="$TC/llvm-strip" NM="$TC/llvm-nm" \
+    CC="$CC" CXX="$CXX" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" NM="$NM" \
     CFLAGS="$CFLAGS_BASE" CXXFLAGS="$CFLAGS_BASE" \
     CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib $LDFLAGS_BASE" \
-    "$s/configure" --host="$TRIPLE" --prefix="$PREFIX" \
+    "$s/configure" --host="$HOST" --prefix="$PREFIX" \
       --enable-static --disable-shared "${ARGS[@]}" &&
     make -j"$JOBS" &&
     make install )
@@ -183,9 +236,7 @@ build_autotools() {
 build_cmake() {
   local s="$1" b="$2"
   "$CMAKE" -S "$s" -B "$b" -G Ninja \
-    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$ANDROID_API" \
-    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+    "${CMAKE_TC[@]}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
     -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
@@ -198,8 +249,7 @@ build_cmake() {
 build_meson() {
   local s="$1" b="$2"
   meson setup "$b" "$s" \
-    --cross-file "$ROOT/native/cross/ndk-r27d.ini" \
-    --cross-file "$ROOT/native/cross/android-arm64-v8a.ini" \
+    "${MESON_CROSS[@]}" \
     --cross-file "$MESON_PREFIX_INI" \
     --prefix="$PREFIX" --libdir=lib --buildtype=release \
     --default-library=static "${ARGS[@]}" || return 1
@@ -207,27 +257,44 @@ build_meson() {
   ninja -C "$b" install || return 1
 }
 
-verify() {  # comprueba que lo instalado es ARM64 y, si hay TEST_C, que enlaza
+es_del_destino() {  # ¿el .a/.so $1 es del destino? (en un .a basta con el primer objeto)
+  if [[ $ABI == wasm32 ]]; then
+    # objetos WebAssembly: empiezan por "\0asm"
+    local m; m="$("$TC/llvm-ar" t "$1" 2>/dev/null | grep -m1 '\.o$' || true)"
+    [[ -n $m ]] && [[ $("$TC/llvm-ar" p "$1" "$m" | head -c4 | od -An -tx1 | tr -d ' ') == 0061736d ]]
+  else
+    # sin tubería a grep -q: con pipefail, el SIGPIPE daría un falso fallo
+    local h; h="$("$TC/llvm-readelf" -h "$1" 2>/dev/null || true)"
+    grep -q "Machine:.*AArch64" <<<"$h" && ! grep "Machine:" <<<"$h" | grep -vq AArch64
+  fi
+}
+
+verify() {  # comprueba que lo instalado es del destino y, si hay TEST_C, que enlaza
   local name="$1" stamp="$2" a bad=0
   while read -r a; do
-    # en un .a basta con mirar el primer objeto
-    # sin tubería a grep -q: con pipefail, el SIGPIPE daría un falso fallo
-    local h; h="$("$TC/llvm-readelf" -h "$a" 2>/dev/null || true)"
-    if ! grep -q "Machine:.*AArch64" <<<"$h" || grep "Machine:" <<<"$h" | grep -vq AArch64; then
-      echo "  no es AArch64: $a"; bad=1
-    fi
+    es_del_destino "$a" || { echo "  no es $ABI: $a"; bad=1; }
   done < <(find "$PREFIX/lib" -maxdepth 1 \( -name '*.a' -o -name '*.so' \) -newer "$STAMPS/.inicio")
-  [[ $bad -eq 0 ]] || die "$name: hay bibliotecas que no son ARM64"
+  [[ $bad -eq 0 ]] || die "$name: hay bibliotecas que no son $ABI"
   if [[ -n ${TEST_C:-} ]]; then
     local t="$WORK/$name/prueba"
     printf '%s\n' "$TEST_C" > "$t.c"
-    # shellcheck disable=SC2046
-    "$TC/$TRIPLE$ANDROID_API-clang" -fPIE -pie "$t.c" -o "$t" $LDFLAGS_BASE \
-      $(pkg-config --cflags --static "${TEST_PKG:-$name}") \
-      $(pkg-config --libs --static "${TEST_PKG:-$name}") ${TEST_LIBS:-} \
-      || die "$name: el programa de prueba no enlaza"
-    grep -q "Machine:.*AArch64" <<<"$("$TC/llvm-readelf" -h "$t")" || die "$name: la prueba no es ARM64"
-    echo "  prueba de enlace: ok ($(pkg-config --modversion "${TEST_PKG:-$name}"))"
+    if [[ $ABI == wasm32 ]]; then
+      # En wasm la prueba además se EJECUTA (con Node), no solo se enlaza
+      # shellcheck disable=SC2046
+      "$CC" "$t.c" -o "$t.js" $(pkg-config --cflags --static "${TEST_PKG:-$name}") \
+        $(pkg-config --libs --static "${TEST_PKG:-$name}") ${TEST_LIBS:-} \
+        || die "$name: el programa de prueba no enlaza"
+      (cd "$WORK/$name" && node "$t.js") || die "$name: el programa de prueba falla al ejecutarse en Node"
+      echo "  prueba enlazada y ejecutada en Node: ok ($(pkg-config --modversion "${TEST_PKG:-$name}"))"
+    else
+      # shellcheck disable=SC2046
+      "$CC" -fPIE -pie "$t.c" -o "$t" $LDFLAGS_BASE \
+        $(pkg-config --cflags --static "${TEST_PKG:-$name}") \
+        $(pkg-config --libs --static "${TEST_PKG:-$name}") ${TEST_LIBS:-} \
+        || die "$name: el programa de prueba no enlaza"
+      grep -q "Machine:.*AArch64" <<<"$("$TC/llvm-readelf" -h "$t")" || die "$name: la prueba no es ARM64"
+      echo "  prueba de enlace: ok ($(pkg-config --modversion "${TEST_PKG:-$name}"))"
+    fi
   fi
 }
 
@@ -274,5 +341,6 @@ if [[ $LIST -eq 1 ]]; then
 fi
 
 [[ ${#WANT[@]} -gt 0 ]] || die "indicá al menos una receta (o --list)"
+for n in "${BASE[@]}"; do [[ " ${WANT[*]} " == *" $n "* ]] || build_one "$n" 0; done
 for n in "${WANT[@]}"; do build_one "$n" "$FORCE"; done
-log "prefijo: $PREFIX"
+log "prefijo ($ABI): $PREFIX"
