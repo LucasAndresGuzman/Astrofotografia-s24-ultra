@@ -42,15 +42,19 @@ jobs:
           tools/setup-emsdk.sh
 
       # Bibliotecas del sistema de Emscripten ya compiladas (hilos, OpenMP, excepciones…)
+      # (restore y save por separado: así se guardan aunque falle un paso posterior)
       - name: Caché de Emscripten
-        uses: actions/cache@v4
+        id: emcache
+        uses: actions/cache/restore@v4
         with:
           path: /opt/emsdk/upstream/emscripten/cache
-          key: emcache-${{ hashFiles('tools/setup-emsdk.sh') }}-${{ hashFiles('native/cross/**') }}
+          key: emcache-${{ hashFiles('tools/setup-emsdk.sh', 'native/cross/**', 'native/deps/recipes/**', 'tools/build-siril-*.sh') }}
+          restore-keys: emcache-
 
       # Dependencias wasm32: la clave cambia con cualquier receta, parche o cross-file
       - name: Caché de las dependencias wasm32
-        uses: actions/cache@v4
+        id: deps
+        uses: actions/cache/restore@v4
         with:
           path: native/deps/prefix/wasm32
           key: deps-wasm32-${{ hashFiles('native/deps/build-deps.sh', 'native/deps/recipes/**', 'native/deps/patches/**', 'native/cross/**', 'tools/setup-emsdk.sh') }}
@@ -58,10 +62,24 @@ jobs:
       - name: Dependencias wasm32
         run: native/deps/build-deps.sh -a wasm32 $(ls native/deps/recipes/*.sh | xargs -n1 basename | sed 's/\.sh$//')
 
+      - name: Guardar la caché de las dependencias
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: native/deps/prefix/wasm32
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+
       - name: Siril para wasm y motor web
         run: |
           tools/build-siril-wasm.sh
           tools/build-siril-web.sh
+
+      - name: Guardar la caché de Emscripten
+        if: steps.emcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /opt/emsdk/upstream/emscripten/cache
+          key: ${{ steps.emcache.outputs.cache-primary-key }}
 
       - name: Referencia en Node (W8)
         run: tools/run-reference-wasm.sh
@@ -102,6 +120,7 @@ jobs:
           path: |
             build/prueba-pagina/movil/*.png
             build/prueba-pagina/escritorio/*.png
+            build/prueba-pagina/servidor.log
             build/prueba-pagina/*/metrics.json
           if-no-files-found: ignore
 

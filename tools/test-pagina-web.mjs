@@ -42,6 +42,7 @@ function comprobar(cond, texto) {
 
 const navegador = await chromium.launch();
 let rc = 0;
+let paginaActual = null, dirActual = null;
 try {
   for (const [nombre, opciones] of Object.entries(VISTAS)) {
     console.log(`== ${nombre} (${opciones.viewport.width}×${opciones.viewport.height})`);
@@ -49,6 +50,7 @@ try {
     fs.mkdirSync(dir, { recursive: true });
     const ctx = await navegador.newContext({ ...opciones, acceptDownloads: true });
     const pagina = await ctx.newPage();
+    paginaActual = pagina; dirActual = dir;
     const errores = [];
     pagina.on('pageerror', (e) => errores.push(e.message));
     pagina.on('console', (m) => {
@@ -149,6 +151,22 @@ try {
 } catch (e) {
   console.log(e.message);
   rc = 1;
+  // estado de la página al fallar: captura, aviso, progreso, etapas y final del registro
+  if (paginaActual) {
+    try {
+      await paginaActual.screenshot({ path: path.join(dirActual, 'fallo.png'), fullPage: true });
+      const estado = await paginaActual.evaluate(() => ({
+        aviso: document.getElementById('aviso')?.textContent,
+        progreso: document.getElementById('texto-progreso')?.textContent,
+        etapas: [...document.querySelectorAll('#etapas li')].map((li) => `${li.dataset.etapa}=${li.dataset.estado ?? '-'}`).join(' '),
+        registro: (document.getElementById('registro')?.textContent ?? '').split('\n').slice(-40).join('\n'),
+      }));
+      console.log(`  aviso: ${estado.aviso}\n  progreso: ${estado.progreso}\n  etapas: ${estado.etapas}`);
+      console.log('  últimas líneas del registro de Siril:\n' + estado.registro.replace(/^/gm, '    '));
+    } catch (e2) {
+      console.log(`  (no se pudo leer el estado de la página: ${e2.message})`);
+    }
+  }
 } finally {
   await navegador.close();
 }
