@@ -107,7 +107,9 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Prueba del sitio como en GitHub Pages (W12)
-        run: SITIO=1 tools/test-pagina-web.sh
+        run: |
+          df -h / /tmp
+          SITIO=1 tools/test-pagina-web.sh
 
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio

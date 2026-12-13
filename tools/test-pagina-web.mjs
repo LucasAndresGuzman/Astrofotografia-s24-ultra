@@ -35,6 +35,12 @@ const contenidoOpfs = (pagina) => pagina.evaluate(async () => {
   return r;
 });
 
+// cuota y uso del almacenamiento del origen (OPFS), en MB
+const almacenamiento = (pagina) => pagina.evaluate(async () => {
+  const e = await navigator.storage.estimate();
+  return `cuota ${(e.quota / 1e6).toFixed(0)} MB, uso ${(e.usage / 1e6).toFixed(0)} MB`;
+});
+
 function comprobar(cond, texto) {
   if (!cond) throw new Error(`FALLO: ${texto}`);
   console.log(`  OK   ${texto}`);
@@ -64,6 +70,7 @@ try {
     await pagina.waitForSelector('#estado-motor[data-estado="listo"]', { timeout: 60_000 });
     comprobar(true, `motor listo en ${Date.now() - t0} ms (${await pagina.textContent('#version')})`);
     comprobar(await pagina.evaluate(() => crossOriginIsolated), 'página aislada (crossOriginIsolated)');
+    console.log(`  info almacenamiento: ${await almacenamiento(pagina)}`);
     comprobar(await pagina.isDisabled('#apilar'), 'Apilar desactivado sin fotos');
     await captura('1-inicio.png');
 
@@ -163,6 +170,7 @@ try {
         registro: (document.getElementById('registro')?.textContent ?? '').split('\n').slice(-40).join('\n'),
       }));
       console.log(`  aviso: ${estado.aviso}\n  progreso: ${estado.progreso}\n  etapas: ${estado.etapas}`);
+      console.log(`  almacenamiento: ${await almacenamiento(paginaActual)}`);
       console.log('  últimas líneas del registro de Siril:\n' + estado.registro.replace(/^/gm, '    '));
     } catch (e2) {
       console.log(`  (no se pudo leer el estado de la página: ${e2.message})`);
