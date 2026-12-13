@@ -41,3 +41,5 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `futex-troceado.sh` (W11): compila un `emscripten_futex_wait` que espera en trozos de
   200 ms, para que los hilos bloqueados se puedan pausar al depurar. Se enlaza con
   `ENLACE_EXTRA=build/depuracion/futex-troceado.o DEPURAR=1 tools/build-siril-web.sh`.
+- `medir-opfs.sh` + `medir-opfs.c` (W11b): microprueba de E/S de WasmFS en memoria y en OPFS
+  (Chromium): coste por operación según el tamaño del bloque y efecto del búfer de stdio.

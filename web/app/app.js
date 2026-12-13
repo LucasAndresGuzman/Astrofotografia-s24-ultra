@@ -159,6 +159,8 @@ async function apilar() {
     etapa('vista', 'activa');
     await ejecutar('vista', 'close');
     await ejecutar('vista', `cd ${c}`);
+    // las tomas convertidas y alineadas ya no hacen falta: fuera, que ocupan varias veces las fotos
+    await motor.borrar('process').catch(() => {});
     const carga = await ejecutar('vista', 'load result');
     const dim = carga.registro.map((e) => /(\d+)x(\d+) pixels/.exec(e.texto)).find(Boolean);
     const [ancho, alto] = dim ? [Number(dim[1]), Number(dim[2])] : [0, 0];
@@ -232,8 +234,17 @@ async function arrancar() {
   enlazar();
   actualizarBotones();
   try {
-    const almacenamiento = new URLSearchParams(location.search).get('almacenamiento') ?? 'memoria';
-    motor = await obtenerMotor({ almacenamiento });
+    // OPFS por defecto (W11b): las fotos y los intermedios quedan en el disco del navegador y
+    // no en la memoria de wasm, que en el móvil es lo que se acaba. Si el navegador no tiene
+    // OPFS (p. ej. navegación privada), en memoria. ?almacenamiento=memoria|opfs lo fuerza.
+    const pedido = new URLSearchParams(location.search).get('almacenamiento');
+    try {
+      motor = await obtenerMotor({ almacenamiento: pedido ?? 'opfs' });
+    } catch (e) {
+      if (pedido) throw e;
+      console.warn(`OPFS no disponible (${e.message}): archivos en memoria`);
+      motor = await obtenerMotor({ almacenamiento: 'memoria' });
+    }
     motor.alRegistro = registrar;
     motor.alProgreso = (e) => { if (ocupado) progreso(e.fraccion, e.texto); };
     $('version').textContent = motor.version.replace(/^unreleased /, '');

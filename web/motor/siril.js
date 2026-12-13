@@ -20,18 +20,52 @@ export class MotorSiril {
   /**
    * @param {object} [op]
    * @param {'memoria'|'opfs'} [op.almacenamiento] dónde viven los archivos (por defecto memoria)
-   * @param {string} [op.carpeta] carpeta de trabajo (en OPFS, dentro de /opfs)
+   * @param {string} [op.carpeta] carpeta de trabajo (en OPFS, dentro de /opfs). En OPFS y sin
+   *   carpeta, cada pestaña usa una carpeta de sesión propia (ver #sesionOpfs).
    * @param {string|URL} [op.urlWorker] motor-worker.js
    * @param {string|URL} [op.urlMotor] siril-motor.js (relativa al worker)
    */
   static async crear(op = {}) {
+    const almacenamiento = op.almacenamiento ?? 'memoria';
+    let carpeta = op.carpeta, soltar = null;
+    if (almacenamiento === 'opfs' && carpeta === undefined) ({ carpeta, soltar } = await MotorSiril.#sesionOpfs());
     const m = new MotorSiril(op.urlWorker ?? new URL('./motor-worker.js', import.meta.url));
-    const info = await m.#pedir({ op: 'iniciar', almacenamiento: op.almacenamiento ?? 'memoria',
-                                  carpeta: op.carpeta, urlMotor: op.urlMotor && String(op.urlMotor) });
-    m.version = info.version;
-    m.carpeta = info.carpeta;
-    m.almacenamiento = info.almacenamiento;
+    m.#soltar = soltar;
+    try {
+      const info = await m.#pedir({ op: 'iniciar', almacenamiento, carpeta,
+                                    urlMotor: op.urlMotor && String(op.urlMotor) });
+      m.version = info.version;
+      m.carpeta = info.carpeta;
+      m.almacenamiento = info.almacenamiento;
+    } catch (e) {
+      m.cerrar();
+      throw e;
+    }
     return m;
+  }
+
+  /**
+   * Carpeta de sesión en OPFS (W11b). OPFS es del origen, no de la pestaña: dos pestañas con la
+   * misma carpeta se pisarían. Cada motor usa "sesion-…" y la marca como suya con un candado
+   * (Web Locks) que dura lo que la pestaña. Al arrancar se borran las sesiones cuyo candado está
+   * libre: son de pestañas cerradas, y así lo que dejaron no ocupa el disco del móvil.
+   */
+  static async #sesionOpfs() {
+    const raiz = await navigator.storage.getDirectory();
+    const viejas = [];
+    for await (const [nombre, h] of raiz.entries())
+      if (h.kind === 'directory' && nombre.startsWith('sesion-')) viejas.push(nombre);
+    for (const nombre of viejas)
+      await navigator.locks.request(`siril-${nombre}`, { ifAvailable: true }, async (candado) => {
+        if (candado) await raiz.removeEntry(nombre, { recursive: true }).catch(() => {});
+      });
+    const carpeta = `sesion-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    let soltar;
+    await new Promise((tengo) => navigator.locks.request(`siril-${carpeta}`, () => {
+      tengo();
+      return new Promise((r) => { soltar = r; });
+    }));
+    return { carpeta, soltar };
   }
 
   /** @type {(e:{texto:string,color?:string})=>void} */ alRegistro = null;
@@ -40,6 +74,7 @@ export class MotorSiril {
   /** @type {(e:{texto:string,error?:boolean})=>void} */ alSalida = null;
 
   #worker;
+  #soltar = null;
   #siguiente = 1;
   #pendientes = new Map();
 
@@ -114,5 +149,10 @@ export class MotorSiril {
   borrar(ruta) { return this.#pedir({ op: 'borrar', ruta }); }
 
   /** Termina el worker (y el motor con él). */
-  cerrar() { this.#worker.terminate(); }
+  /** Termina el motor. En una sesión de OPFS suelta su candado: el siguiente arranque la borra. */
+  cerrar() {
+    this.#worker.terminate();
+    this.#soltar?.();
+    this.#soltar = null;
+  }
 }

@@ -17,3 +17,9 @@ node tools/servidor-web.mjs /app/=web/app /motor/=web/motor:build/siril-web
 ```
 
 Pruebas: `tools/test-siril-web.sh` (API, W9) y `tools/test-pagina-web.sh` (página, W10).
+
+Almacenamiento (W11b): la página trabaja en OPFS, el disco privado del navegador, y si no
+está disponible, en memoria. `?almacenamiento=memoria|opfs` lo fuerza.
+- En OPFS cada pestaña usa su carpeta `sesion-…`, marcada con un candado (Web Locks).
+- Al arrancar se borran las carpetas de pestañas ya cerradas.
+- Al terminar de apilar se borran los intermedios (`process/`).

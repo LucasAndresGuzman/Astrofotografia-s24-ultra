@@ -26,7 +26,8 @@ native/deps/build-deps.sh -a wasm32 libtiff lcms2 ...
   (p. ej. `WITH_SIMD=OFF` en libjpeg-turbo) sin cambiar la huella de las recetas de Android.
 - La prueba de cada receta se enlaza y además se ejecuta con Node.
 - Parches de un destino: `patches/wasm32/<receta>/*.patch`, después de los comunes (p. ej. los
-  cuatro de glib y el de pango para Emscripten).
+  de glib y el de pango para Emscripten, y el de cfitsio que da a cada archivo un
+  búfer stdio de 1 MB para que OPFS no vaya a operaciones de 2880 bytes, W11b).
 - Todo se compila con `-pthread` (hilos reales; Siril los necesita) y el C++ con
   `-fwasm-exceptions` (si no, un `throw` aborta), con lo que setjmp/longjmp también van en
   modo wasm (`-sSUPPORT_LONGJMP=wasm` en todo). wasm-ld exige que todos los objetos coincidan.

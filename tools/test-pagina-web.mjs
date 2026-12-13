@@ -3,7 +3,9 @@
 // Uso (lo llama tools/test-pagina-web.sh): node tools/test-pagina-web.mjs URL CARPETA_TOMAS SALIDA
 //   Para cada vista (móvil y escritorio): abre la página, elige las tomas, apila, comprueba la
 //   vista previa, descarga el FITS y el PNG y guarda capturas en SALIDA/<vista>/. En escritorio
-//   además cancela un apilado a mitad y vuelve a apilar. Sale con 1 al primer fallo.
+//   además cancela un apilado a mitad y vuelve a apilar. Desde W11b la página trabaja en OPFS:
+//   se comprueba qué deja en el disco del navegador y que al recargar se borra la sesión vieja.
+//   Sale con 1 al primer fallo.
 import { createRequire } from 'module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +20,19 @@ const VISTAS = {
   movil: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   escritorio: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 },
 };
+
+// carpetas de primer nivel del OPFS de la página y su contenido
+const contenidoOpfs = (pagina) => pagina.evaluate(async () => {
+  const raiz = await navigator.storage.getDirectory();
+  const r = {};
+  for await (const [n, h] of raiz.entries()) {
+    if (h.kind !== 'directory') continue;
+    r[n] = [];
+    for await (const [m] of h.entries()) r[n].push(m);
+    r[n].sort();
+  }
+  return r;
+});
 
 function comprobar(cond, texto) {
   if (!cond) throw new Error(`FALLO: ${texto}`);
@@ -35,7 +50,9 @@ try {
     const pagina = await ctx.newPage();
     const errores = [];
     pagina.on('pageerror', (e) => errores.push(e.message));
-    pagina.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+    pagina.on('console', (m) => {
+      if (m.type() === 'error' || m.text().includes('OPFS no disponible')) errores.push(m.text());
+    });
     const captura = (n) => pagina.screenshot({ path: path.join(dir, n), fullPage: true });
 
     const t0 = Date.now();
@@ -104,6 +121,18 @@ try {
       comprobar(descarga.suggestedFilename() === archivo, `descarga ${archivo}`);
       await descarga.saveAs(path.join(dir, archivo));
     }
+    // OPFS: una sola carpeta de sesión, con las fotos y los resultados pero sin los intermedios
+    const sesiones = Object.entries(await contenidoOpfs(pagina)).filter(([n]) => n.startsWith('sesion-'));
+    comprobar(sesiones.length === 1, `OPFS: ${sesiones.length} carpeta de sesión (${sesiones.map(([n]) => n)})`);
+    const [sesion, archivos] = sesiones[0];
+    comprobar(archivos.includes('lights') && archivos.includes('result.fit') && !archivos.includes('process'),
+      `OPFS: la sesión tiene ${archivos.join(', ')} (sin process)`);
+    // al recargar, la sesión anterior queda libre y el arranque la borra
+    await pagina.reload();
+    await pagina.waitForSelector('#estado-motor[data-estado="listo"]', { timeout: 60_000 });
+    const tras = Object.keys(await contenidoOpfs(pagina)).filter((n) => n.startsWith('sesion-'));
+    comprobar(tras.length === 1 && tras[0] !== sesion, `recargar: sesión vieja borrada, nueva ${tras[0]}`);
+
     comprobar(errores.length === 0, `sin errores en la consola${errores.length ? ': ' + errores.join(' | ') : ''}`);
     await ctx.close();
   }

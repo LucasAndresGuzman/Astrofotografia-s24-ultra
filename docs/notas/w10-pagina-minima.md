@@ -23,7 +23,8 @@ para móvil primero.
 El registro completo de Siril está en un desplegable. `web/app/motor.js` es el único punto
 que sabe de dónde sale el motor. En el navegador es `MotorSiril` (W9). En la app Android, el
 WebView expondrá `globalThis.SirilNativo` con la misma API. `?almacenamiento=opfs` usa OPFS
-en vez de memoria; no hay opción visible mientras OPFS sea lento (W11).
+en vez de memoria; no hay opción visible mientras OPFS sea lento (W11). Desde W11b OPFS es
+el almacenamiento por defecto (ver `w11b-opfs-rapido.md`).
 
 ## Prueba
 

@@ -1,0 +1,99 @@
+En el navegador (WasmFS con OPFS) cada read/write al sistema de archivos cuesta ~300-600 us
+fijos, porque se pasa al hilo de OPFS y vuelve. cfitsio lee y escribe en registros de 2880
+bytes a través de stdio, cuyo búfer en musl es de 1 KB: copiar o escribir una imagen de 11 MB
+eran miles de operaciones (convert tardaba 138 s con 20 tomas). El controlador de archivos
+abre cada FILE con un búfer propio de 1 MB, que agrupa las operaciones secuenciales (W11b).
+Además vacía el búfer antes de ftruncate. Solo para Emscripten.
+
+--- a/drvrfile.c
++++ b/drvrfile.c
+@@ -48,10 +48,35 @@
+     FILE *fileptr;
+     LONGLONG currentpos;
+     int last_io_op;
++#ifdef __EMSCRIPTEN__
++    char *vbuf;      /* búfer stdio propio (ver file_vbuf) */
++#endif
+ } diskdriver;
+ 
+ static diskdriver handleTable[NMAXFILES]; /* allocate diskfile handle tables */
+ 
++#ifdef __EMSCRIPTEN__
++/* En el navegador, cada read/write que llega al sistema de archivos OPFS de WasmFS se pasa a
++   un hilo de OPFS y vuelve: unos 300-600 us por operación, sea del tamaño que sea. cfitsio lee
++   y escribe en registros de 2880 bytes y el búfer de stdio de musl es de 1 KB, así que una
++   imagen de 11 MB eran miles de operaciones. Con un búfer de 1 MB por archivo abierto, las
++   lecturas y escrituras secuenciales se agrupan (W11b). */
++#define FILE_VBUF_SIZE (1 << 20)
++static void file_vbuf(int handle)
++{
++    FILE *f = handleTable[handle].fileptr;
++    char *b;
++
++    handleTable[handle].vbuf = 0;
++    if (!f || !(b = malloc(FILE_VBUF_SIZE)))
++        return;
++    if (setvbuf(f, b, _IOFBF, FILE_VBUF_SIZE))
++        free(b);
++    else
++        handleTable[handle].vbuf = b;
++}
++#endif
++
+ /*--------------------------------------------------------------------------*/
+ int file_init(void)
+ {
+@@ -163,6 +188,9 @@
+     handleTable[*handle].fileptr = diskfile;
+     handleTable[*handle].currentpos = 0;
+     handleTable[*handle].last_io_op = IO_SEEK;
++#ifdef __EMSCRIPTEN__
++    file_vbuf(*handle);
++#endif
+ 
+     return(status);
+ }
+@@ -583,6 +611,9 @@
+     handleTable[ii].fileptr = diskfile;
+     handleTable[ii].currentpos = 0;
+     handleTable[ii].last_io_op = IO_SEEK;
++#ifdef __EMSCRIPTEN__
++    file_vbuf(ii);
++#endif
+ 
+     return(0);
+ }
+@@ -597,6 +628,11 @@
+     int fdesc;
+     int status;
+ 
++#ifdef __EMSCRIPTEN__
++    /* que no quede en el búfer nada que se escriba luego más allá del corte */
++    if (fflush(handleTable[handle].fileptr))
++        return(WRITE_ERROR);
++#endif
+     fdesc = fileno(handleTable[handle].fileptr);
+     status = ftruncate(fdesc, (OFF_T) filesize);
+ 
+@@ -689,10 +725,21 @@
+ */
+ {
+     
++#ifdef __EMSCRIPTEN__
++    int err = fclose(handleTable[handle].fileptr);
++
++    /* fclose vacía el búfer antes de cerrar; después ya se puede liberar */
++    free(handleTable[handle].vbuf);
++    handleTable[handle].vbuf = 0;
++    handleTable[handle].fileptr = 0;
++    if (err)
++        return(FILE_NOT_CLOSED);
++#else
+     if (fclose(handleTable[handle].fileptr) )
+         return(FILE_NOT_CLOSED);
+ 
+     handleTable[handle].fileptr = 0;
++#endif
+     return(0);
+ }
+ /*--------------------------------------------------------------------------*/
