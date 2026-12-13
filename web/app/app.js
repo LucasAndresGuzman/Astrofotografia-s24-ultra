@@ -194,7 +194,13 @@ async function apilar() {
       aviso('Apilado cancelado.');
     } else {
       const detalle = (e.registro ?? []).slice(-6).map((r) => r.texto).join('\n');
-      aviso(`${e.message}.${detalle ? '\n' + detalle : ''}`);
+      // en OPFS, un fallo de escritura casi siempre es falta de espacio: el navegador limita
+      // mucho más el almacenamiento en modo incógnito (allí va en memoria)
+      const espacio = motor.almacenamiento === 'opfs' &&
+        (e.registro ?? []).some((r) => /Error writing|I\/O error|Error opening file/.test(r.texto));
+      aviso(`${e.message}.${detalle ? '\n' + detalle : ''}` + (espacio
+        ? '\n\nParece que el navegador no deja escribir más: en modo incógnito el espacio es muy ' +
+          'limitado. Prueba en una ventana normal o libera espacio en el teléfono.' : ''));
     }
     $('progreso').hidden = true;  // el aviso ya dice qué pasó
   } finally {

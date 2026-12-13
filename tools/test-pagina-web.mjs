@@ -9,6 +9,7 @@
 //   Sale con 1 al primer fallo.
 import { createRequire } from 'module';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -47,7 +48,18 @@ function comprobar(cond, texto) {
 }
 
 // CHROMIUM=ruta: otro Chrome (p. ej. Chrome for Testing de otra versión, W12)
-const navegador = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+const ejecutable = process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {};
+// Perfil persistente por vista, como el Chrome normal del móvil: OPFS en disco. Los contextos
+// normales de Playwright son de incógnito, con OPFS en memoria y un límite real mucho menor
+// que la cuota que anuncian (en CI, con 7 GB de RAM, QuotaExceededError al alinear; W12).
+// INCOGNITO=1 vuelve a ese modo.
+const incognito = process.env.INCOGNITO === '1';
+const navegador = incognito ? await chromium.launch(ejecutable) : null;
+async function abrirContexto(opciones) {
+  if (incognito) return navegador.newContext(opciones);
+  const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-prueba-'));
+  return chromium.launchPersistentContext(perfil, { ...ejecutable, ...opciones });
+}
 let rc = 0;
 let paginaActual = null, dirActual = null, consolaActual = [];
 try {
@@ -55,7 +67,7 @@ try {
     console.log(`== ${nombre} (${opciones.viewport.width}×${opciones.viewport.height})`);
     const dir = path.join(salida, nombre);
     fs.mkdirSync(dir, { recursive: true });
-    const ctx = await navegador.newContext({ ...opciones, acceptDownloads: true });
+    const ctx = await abrirContexto({ ...opciones, acceptDownloads: true });
     const pagina = await ctx.newPage();
     paginaActual = pagina; dirActual = dir;
     const errores = [];
@@ -184,6 +196,6 @@ try {
     }
   }
 } finally {
-  await navegador.close();
+  await navegador?.close();
 }
 process.exit(rc);

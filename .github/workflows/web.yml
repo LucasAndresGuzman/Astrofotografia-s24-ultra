@@ -89,7 +89,7 @@ jobs:
       - name: Siril para wasm y motor web
         run: |
           tools/build-siril-wasm.sh
-          ENLACE_EXTRA=-sASSERTIONS=1 tools/build-siril-web.sh   # DIAGNÓSTICO TEMPORAL
+          tools/build-siril-web.sh
 
       - name: Guardar la caché de Emscripten
         if: steps.emcache.outputs.cache-hit != 'true'
