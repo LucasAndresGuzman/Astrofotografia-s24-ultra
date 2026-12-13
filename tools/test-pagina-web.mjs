@@ -155,6 +155,8 @@ try {
     const tras = Object.keys(await contenidoOpfs(pagina)).filter((n) => n.startsWith('sesion-'));
     comprobar(tras.length === 1 && tras[0] !== sesion, `recargar: sesión vieja borrada, nueva ${tras[0]}`);
 
+    const avisos = consola.filter((l) => l.startsWith('warning:'));
+    for (const a of new Set(avisos.map((l) => l.split('\n')[0]))) console.log(`  info ${a}`);
     comprobar(errores.length === 0, `sin errores en la consola${errores.length ? ': ' + errores.join(' | ') : ''}`);
     await ctx.close();
   }

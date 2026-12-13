@@ -60,8 +60,10 @@ function recoger() {
 async function iniciar(msg) {
   const { default: crearMotorSiril } = await import(msg.urlMotor ?? './siril-motor.js');
   M = await crearMotorSiril({
-    print: (t) => postMessage({ evento: { tipo: 'salida', texto: t } }),
-    printErr: (t) => postMessage({ evento: { tipo: 'salida', texto: t, error: true } }),
+    // Emscripten a veces pasa varios argumentos (p. ej. "unexpected error:", la excepción y su
+    // pila desde el backend de OPFS): se juntan todos
+    print: (...a) => postMessage({ evento: { tipo: 'salida', texto: a.map(String).join(' ') } }),
+    printErr: (...a) => postMessage({ evento: { tipo: 'salida', texto: a.map(String).join(' '), error: true } }),
   });
   api = {
     iniciar: M.cwrap('siril_puente_iniciar', 'number', ['string']),
