@@ -72,6 +72,10 @@ button {
 button.primario { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); font-weight: 600; }
 button:disabled { opacity: .4; cursor: not-allowed; }
 button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+button.enlace {
+  min-height: 0; padding: 10px 0; border: 0; border-radius: 4px; color: var(--acento);
+  text-decoration: underline; text-underline-offset: 3px;
+}
 
 .etapas { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .etapas li {

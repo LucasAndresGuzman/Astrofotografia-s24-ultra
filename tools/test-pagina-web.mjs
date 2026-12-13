@@ -1,6 +1,7 @@
 // test-pagina-web.mjs — prueba de extremo a extremo de la página de apilado (W10) en Chromium.
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Uso (lo llama tools/test-pagina-web.sh): node tools/test-pagina-web.mjs URL CARPETA_TOMAS SALIDA
+// Uso (lo llama tools/test-pagina-web.sh): node tools/test-pagina-web.mjs URL CARPETA_TOMAS SALIDA [--ejemplo-movil]
+//   --ejemplo-movil (W12): en la vista móvil usa el botón de tomas de ejemplo en vez del selector.
 //   Para cada vista (móvil y escritorio): abre la página, elige las tomas, apila, comprueba la
 //   vista previa, descarga el FITS y el PNG y guarda capturas en SALIDA/<vista>/. En escritorio
 //   además cancela un apilado a mitad y vuelve a apilar. Desde W11b la página trabaja en OPFS:
@@ -12,7 +13,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const [url, carpetaTomas, salida] = process.argv.slice(2);
+const [url, carpetaTomas, salida, modo] = process.argv.slice(2);
 const tomas = fs.readdirSync(carpetaTomas).filter((n) => /\.fits?$/.test(n)).sort()
   .map((n) => path.join(carpetaTomas, n));
 
@@ -59,10 +60,18 @@ try {
     await pagina.goto(url);
     await pagina.waitForSelector('#estado-motor[data-estado="listo"]', { timeout: 60_000 });
     comprobar(true, `motor listo en ${Date.now() - t0} ms (${await pagina.textContent('#version')})`);
+    comprobar(await pagina.evaluate(() => crossOriginIsolated), 'página aislada (crossOriginIsolated)');
     comprobar(await pagina.isDisabled('#apilar'), 'Apilar desactivado sin fotos');
     await captura('1-inicio.png');
 
-    await pagina.setInputFiles('#fotos', tomas);
+    if (nombre === 'movil' && modo === '--ejemplo-movil') {
+      const te = Date.now();
+      await pagina.click('#ejemplo');
+      await pagina.waitForFunction(() => !document.getElementById('apilar').disabled, null, { timeout: 120_000 });
+      comprobar(true, `tomas de ejemplo generadas y cargadas en ${((Date.now() - te) / 1000).toFixed(1)} s`);
+    } else {
+      await pagina.setInputFiles('#fotos', tomas);
+    }
     await pagina.waitForFunction(() => !document.getElementById('apilar').disabled, null, { timeout: 60_000 });
     const resumen = await pagina.textContent('#resumen-fotos');
     comprobar(resumen.startsWith(`${tomas.length} fotos`), `fotos cargadas: "${resumen}"`);

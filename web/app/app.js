@@ -1,6 +1,8 @@
 // app.js — página mínima de apilado (bloque W10): elegir fotos, apilar, ver y descargar.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { obtenerMotor } from './motor.js';
+import { asegurarAislamiento } from './aislamiento.js';
+import { tomasDeEjemplo } from './ejemplo.js';
 
 const $ = (id) => document.getElementById(id);
 const EXTENSIONES = /\.(fits?|fts|dng|cr[23]|nef|arw|orf|rw2|raf|pef|tiff?|png|jpe?g)$/i;
@@ -24,6 +26,7 @@ function estadoMotor(estado, texto) {
 function actualizarBotones() {
   $('apilar').disabled = !motor || ocupado || subiendo || fotos.length < 2;
   $('fotos').disabled = !motor || ocupado || subiendo;
+  $('ejemplo').disabled = !motor || ocupado || subiendo;
   $('cancelar').hidden = !ocupado;
   estadoMotor(...(!motor ? [$('estado-motor').dataset.estado, $('estado-motor').textContent]
     : ocupado || subiendo ? ['ocupado', subiendo ? 'Cargando fotos…' : 'Trabajando…'] : ['listo', 'Motor listo']));
@@ -224,15 +227,37 @@ function enlazar() {
     zona.classList.remove('encima');
     if (motor && !ocupado && !subiendo) elegir(e.dataTransfer.files);
   });
+  $('ejemplo').addEventListener('click', ejemplo);
   $('apilar').addEventListener('click', apilar);
   $('cancelar').addEventListener('click', () => { cancelando = true; motor.cancelar(); });
   $('bajar-fits').addEventListener('click', () => bajar('result.fit', 'apilado.fit', 'image/fits'));
   $('bajar-png').addEventListener('click', () => bajar('resultado-estirado.png', 'apilado-estirado.png', 'image/png'));
 }
 
+async function ejemplo() {
+  subiendo = true;
+  actualizarBotones();
+  aviso(null);
+  let archivos;
+  try {
+    archivos = await tomasDeEjemplo(progreso);
+  } catch (e) {
+    aviso(`No se pudieron generar las tomas de ejemplo: ${e.message}`);
+    $('progreso').hidden = true;
+    return;
+  } finally {
+    subiendo = false;
+    actualizarBotones();
+  }
+  await elegir(archivos);
+}
+
 async function arrancar() {
   enlazar();
   actualizarBotones();
+  // en GitHub Pages, el service worker pone el aislamiento que necesitan los hilos (W12);
+  // si hace falta, recarga la página y no vuelve
+  await asegurarAislamiento();
   try {
     // OPFS por defecto (W11b): las fotos y los intermedios quedan en el disco del navegador y
     // no en la memoria de wasm, que en el móvil es lo que se acaba. Si el navegador no tiene
@@ -248,6 +273,9 @@ async function arrancar() {
     motor.alRegistro = registrar;
     motor.alProgreso = (e) => { if (ocupado) progreso(e.fraccion, e.texto); };
     $('version').textContent = motor.version.replace(/^unreleased /, '');
+    // versión publicada del sitio (la pone tools/montar-web.sh), para los informes de prueba
+    const web = document.querySelector('meta[name="version-web"]')?.content;
+    if (web) $('version').textContent += ` · web ${web}`;
     estadoMotor('listo', 'Motor listo');
   } catch (e) {
     estadoMotor('error', 'Motor no disponible');

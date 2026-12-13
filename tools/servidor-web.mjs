@@ -1,24 +1,27 @@
 // servidor-web.mjs — servidor estático local para probar la versión web (etapa W).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//   node tools/servidor-web.mjs [--puerto 8090] [--subidas CARPETA] PREFIJO=CARPETA[:CARPETA…] …
+//   node tools/servidor-web.mjs [--puerto 8090] [--subidas CARPETA] [--sin-aislamiento] PREFIJO=CARPETA[:CARPETA…] …
 //
 // Sirve cada PREFIJO desde sus carpetas (la primera que tenga el archivo), con las cabeceras
 // COOP/COEP que el navegador exige para SharedArrayBuffer (los hilos de wasm). Una carpeta
 // devuelve su index.html o, si no tiene, la lista de archivos en JSON. Con --subidas,
 // PUT /subida/NOMBRE guarda el cuerpo en CARPETA/NOMBRE (así devuelven las pruebas sus
 // resultados).
+// --sin-aislamiento: sin COOP/COEP/CORP, como GitHub Pages (W12: el aislamiento lo pone el
+// service worker de la página).
 // Escribe "escuchando en http://…" cuando está listo.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
-let puerto = 8090, subidas = null;
+let puerto = 8090, subidas = null, aislamiento = true;
 const montajes = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--puerto') puerto = Number(args[++i]);
   else if (args[i] === '--subidas') subidas = path.resolve(args[++i]);
+  else if (args[i] === '--sin-aislamiento') aislamiento = false;
   else {
     const [prefijo, dirs] = args[i].split('=');
     montajes.push({ prefijo, dirs: dirs.split(':').map((d) => path.resolve(d)) });
@@ -31,8 +34,9 @@ const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.svg': 'image/svg+xml', '.ssf': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 
 function cabeceras(extra = {}) {
-  return { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
-           'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-store', ...extra };
+  const coi = aislamiento ? { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
+                              'Cross-Origin-Resource-Policy': 'same-origin' } : {};
+  return { ...coi, 'Cache-Control': 'no-store', ...extra };
 }
 
 function buscar(url) {

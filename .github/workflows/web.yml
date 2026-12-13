@@ -1,0 +1,120 @@
+# Versión HTML (bloque W12): compila Siril para WebAssembly, prueba la página como la serviría
+# GitHub Pages y la publica. La publicación solo se hace si Pages está activado en el
+# repositorio con origen "GitHub Actions" (Settings → Pages); si no, el sitio queda como
+# artefacto descargable de la ejecución.
+name: Web (WebAssembly y GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  construir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publicar: ${{ steps.pages.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Submódulos internos de Siril
+        run: git -C siril submodule update --init --depth 1 subprojects/librtprocess subprojects/yyjson
+
+      - name: Herramientas del sistema
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq meson ninja-build pkg-config \
+            gperf autoconf automake libtool libglib2.0-dev-bin python3-packaging python3-numpy python3-pil
+
+      - name: Emscripten (versión fija, tools/setup-emsdk.sh)
+        run: |
+          sudo mkdir -p /opt/emsdk && sudo chown "$USER" /opt/emsdk
+          tools/setup-emsdk.sh
+
+      # Bibliotecas del sistema de Emscripten ya compiladas (hilos, OpenMP, excepciones…)
+      - name: Caché de Emscripten
+        uses: actions/cache@v4
+        with:
+          path: /opt/emsdk/upstream/emscripten/cache
+          key: emcache-${{ hashFiles('tools/setup-emsdk.sh') }}-${{ hashFiles('native/cross/**') }}
+
+      # Dependencias wasm32: la clave cambia con cualquier receta, parche o cross-file
+      - name: Caché de las dependencias wasm32
+        uses: actions/cache@v4
+        with:
+          path: native/deps/prefix/wasm32
+          key: deps-wasm32-${{ hashFiles('native/deps/build-deps.sh', 'native/deps/recipes/**', 'native/deps/patches/**', 'native/cross/**', 'tools/setup-emsdk.sh') }}
+
+      - name: Dependencias wasm32
+        run: native/deps/build-deps.sh -a wasm32 $(ls native/deps/recipes/*.sh | xargs -n1 basename | sed 's/\.sh$//')
+
+      - name: Siril para wasm y motor web
+        run: |
+          tools/build-siril-wasm.sh
+          tools/build-siril-web.sh
+
+      - name: Referencia en Node (W8)
+        run: tools/run-reference-wasm.sh
+
+      - name: Playwright y Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+
+      - name: Prueba del sitio como en GitHub Pages (W12)
+        run: SITIO=1 tools/test-pagina-web.sh
+
+      - name: Sitio publicable
+        run: tools/montar-web.sh build/sitio
+
+      - name: ¿Está activado GitHub Pages?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null | grep -qx workflow; then
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages no está activado con origen \"GitHub Actions\": el sitio queda como artefacto." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Artefacto de Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/sitio
+
+      - name: Capturas de la prueba
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-sitio
+          path: |
+            build/prueba-pagina/movil/*.png
+            build/prueba-pagina/escritorio/*.png
+            build/prueba-pagina/*/metrics.json
+          if-no-files-found: ignore
+
+  publicar:
+    needs: construir
+    if: github.ref == 'refs/heads/main' && needs.construir.outputs.publicar == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}app/
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

@@ -2,7 +2,10 @@
 # Prueba W10: la página de apilado (web/app) de extremo a extremo en Chromium, en vista móvil
 # y de escritorio, con capturas en build/prueba-pagina/<vista>/. Mide el FITS descargado con
 # los límites de data/reference/limits.json y comprueba el PNG.
-#   tools/test-pagina-web.sh
+#   [SITIO=1] tools/test-pagina-web.sh
+# SITIO=1 (W12): prueba el sitio publicable (tools/montar-web.sh) como lo serviría GitHub
+# Pages: bajo /Astrofotografia-s24-ultra/ y sin cabeceras COOP/COEP (las pone el service
+# worker); en móvil usa las tomas de ejemplo de la página, que deben dar el mismo FITS.
 # Necesita tools/build-siril-web.sh y las tomas de tools/run-reference-wasm.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,13 +16,21 @@ O="$ROOT/build/prueba-pagina"
 
 PUERTO=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 rm -rf "$O"; mkdir -p "$O"
-node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" \
-  /app/="$ROOT/web/app" /motor/="$ROOT/web/motor:$ROOT/build/siril-web" > "$O/servidor.log" 2>&1 &
+if [[ ${SITIO:-0} == 1 ]]; then
+  "$ROOT/tools/montar-web.sh" "$O/sitio"
+  RAIZ=/Astrofotografia-s24-ultra/
+  node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" --sin-aislamiento "$RAIZ=$O/sitio" > "$O/servidor.log" 2>&1 &
+  URL="http://127.0.0.1:$PUERTO$RAIZ"; MODO=--ejemplo-movil
+else
+  node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" \
+    /app/="$ROOT/web/app" /motor/="$ROOT/web/motor:$ROOT/build/siril-web" > "$O/servidor.log" 2>&1 &
+  URL="http://127.0.0.1:$PUERTO/app/"; MODO=
+fi
 SERVIDOR=$!
 trap 'kill $SERVIDOR 2>/dev/null' EXIT
 for _ in $(seq 50); do grep -q escuchando "$O/servidor.log" && break; sleep 0.1; done
 
-node "$ROOT/tools/test-pagina-web.mjs" "http://127.0.0.1:$PUERTO/app/" "$W/wasm/lights" "$O"
+node "$ROOT/tools/test-pagina-web.mjs" "$URL" "$W/wasm/lights" "$O" $MODO
 
 for vista in movil escritorio; do
   D="$O/$vista"
@@ -52,4 +63,4 @@ print("  métricas del FITS idénticas a W8" if not dif else f"  distintas de W8
 sys.exit(0 if ok else 1)
 PY
 done
-echo "W10 OK"
+[[ ${SITIO:-0} == 1 ]] && echo "W12 OK (sitio como en GitHub Pages)" || echo "W10 OK"

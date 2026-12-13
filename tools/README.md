@@ -43,3 +43,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   `ENLACE_EXTRA=build/depuracion/futex-troceado.o DEPURAR=1 tools/build-siril-web.sh`.
 - `medir-opfs.sh` + `medir-opfs.c` (W11b): microprueba de E/S de WasmFS en memoria y en OPFS
   (Chromium): coste por operación según el tamaño del bloque y efecto del búfer de stdio.
+- `montar-web.sh` (W12): monta el sitio publicable en `build/sitio`: app, motor, service worker
+  de aislamiento, generador de tomas de ejemplo y `version.json`. Lo publica
+  `.github/workflows/web.yml`.
+- `SITIO=1 test-pagina-web.sh` (W12): prueba ese sitio como lo serviría GitHub Pages, bajo
+  `/Astrofotografia-s24-ultra/` y sin cabeceras COOP/COEP (`servidor-web.mjs
+  --sin-aislamiento`). En móvil usa las tomas de ejemplo.
