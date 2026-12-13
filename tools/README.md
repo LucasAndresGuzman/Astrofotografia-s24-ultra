@@ -48,4 +48,6 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   `.github/workflows/web.yml`.
 - `SITIO=1 test-pagina-web.sh` (W12): prueba ese sitio como lo serviría GitHub Pages, bajo
   `/Astrofotografia-s24-ultra/` y sin cabeceras COOP/COEP (`servidor-web.mjs
-  --sin-aislamiento`). En móvil usa las tomas de ejemplo.
+  --sin-aislamiento`). En móvil usa las tomas de ejemplo. La prueba de la página usa un perfil
+  persistente (OPFS en disco); `INCOGNITO=1` para el modo incógnito y `CHROMIUM=ruta` para
+  otro Chrome.

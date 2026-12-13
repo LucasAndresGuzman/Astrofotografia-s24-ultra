@@ -91,9 +91,53 @@ En cada push a `main` (y a mano):
 
 También guarda las capturas y las métricas de la prueba.
 
+## Lo que destapó la CI (compilar desde cero en otra máquina)
+
+1. **lcms2:** la URL de la receta apuntaba a una etiqueta inexistente (`lcms2.2.16`). Aquí no
+   se notaba porque el archivo estaba en la caché local. Corregida, y comprobadas todas las
+   URL de las recetas (todas responden).
+2. **Servidor de cfitsio caído:** heasarc.gsfc.nasa.gov no respondía desde GitHub. Ahora:
+   - las fuentes descargadas van a una caché propia, que se guarda aunque falle el trabajo;
+   - `curl` tiene un tiempo de conexión corto (30 s);
+   - las cachés de dependencias y de Emscripten también se guardan con `restore`/`save`
+     separados.
+3. **`QuotaExceededError` en OPFS** al alinear: el fallo más interesante.
+   - **Contexto:** los contextos de Playwright son de **incógnito**. Ahí OPFS va en memoria,
+     con un límite real muy por debajo de la cuota que anuncia `navigator.storage.estimate()`
+     (11 GB).
+   - **Por qué solo en CI:** el runner de un repositorio privado tiene 2 núcleos y 7 GB de RAM.
+     Allí fallaba con unos 460 MB escritos; aquí, con 15 GB, no.
+   - **Cómo se encontró:** hizo falta que el motor pasara a la página todo el stderr (antes
+     solo el primer argumento) y compilar con aserciones.
+   - **Cambio en la prueba:** usa un **perfil persistente**, como el Chrome normal (OPFS en
+     disco). `INCOGNITO=1` vuelve al modo anterior.
+   - **Bonus:** en disco OPFS es más rápido; la página apila en 9–11 s, frente a 15–18 s.
+   - **Cambio en la página:** si falla una escritura en OPFS, sugiere salir del modo incógnito
+     o liberar espacio.
+4. **Diagnóstico:** al fallar, la prueba guarda `fallo.png` e imprime:
+   - el aviso, el progreso y las etapas;
+   - la cuota y el uso del almacenamiento;
+   - los avisos y errores de la consola;
+   - el final del registro de Siril.
+
+   `CHROMIUM=ruta` prueba con otro Chrome. Probado Chrome for Testing 160 (el de CI), bajado de
+   storage.googleapis.com.
+
+Resultado de la CI: **verde** en unos 8 min con cachés y ~25 min desde cero.
+- W8 OK en Node.
+- W12 OK: tomas de ejemplo en 3,0 s, apilado en 10,4 y 9,0 s, métricas idénticas a W8.
+- Publicar queda "skipped" hasta que se active Pages.
+
 ## Pendiente (👤)
 
 - **GitHub Pages:** el repositorio es privado. Pages en un repositorio privado necesita un
   plan de pago de GitHub, o hacer público el repositorio. Desde la sesión no se puede activar.
-- **Prueba en el Galaxy:** ver la lista de comprobación en el mensaje del bloque y en
-  PROGRESO.md.
+- **Prueba en el Galaxy** (Chrome normal, no incógnito), en
+  `https://lucasandresguzman.github.io/Astrofotografia-s24-ultra/`:
+  1. Abrir la página: tras una recarga automática, "Motor listo" (sin aviso de aislamiento).
+  2. "Probar con 20 tomas de ejemplo" → Apilar: "20 de 20 fotos alineadas", vista con
+     estrellas. Anotar el tiempo.
+  3. Descargar el FITS y el PNG.
+  4. Opcional: unas cuantas fotos RAW/DNG propias del cielo nocturno (con estrellas).
+  5. Informe: tiempo, lo que salga en el pie ("· web <commit>") y, si algo falla, captura y
+     el "Registro de Siril".
