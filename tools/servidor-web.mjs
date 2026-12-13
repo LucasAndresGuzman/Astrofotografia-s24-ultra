@@ -4,9 +4,10 @@
 //   node tools/servidor-web.mjs [--puerto 8090] [--subidas CARPETA] PREFIJO=CARPETA[:CARPETA…] …
 //
 // Sirve cada PREFIJO desde sus carpetas (la primera que tenga el archivo), con las cabeceras
-// COOP/COEP que el navegador exige para SharedArrayBuffer (los hilos de wasm). Una ruta que
-// acaba en "/" devuelve la lista de archivos en JSON. Con --subidas, PUT /subida/NOMBRE guarda
-// el cuerpo en CARPETA/NOMBRE (las pruebas devuelven así sus resultados).
+// COOP/COEP que el navegador exige para SharedArrayBuffer (los hilos de wasm). Una carpeta
+// devuelve su index.html o, si no tiene, la lista de archivos en JSON. Con --subidas,
+// PUT /subida/NOMBRE guarda el cuerpo en CARPETA/NOMBRE (así devuelven las pruebas sus
+// resultados).
 // Escribe "escuchando en http://…" cuando está listo.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -60,8 +61,12 @@ http.createServer((req, res) => {
     });
     return;
   }
-  const p = buscar(url);
+  let p = buscar(url);
   if (!p) return res.writeHead(404, cabeceras()).end('no encontrado');
+  if (fs.statSync(p).isDirectory() && fs.existsSync(path.join(p, 'index.html'))) {
+    if (!url.endsWith('/')) return res.writeHead(301, cabeceras({ Location: url + '/' })).end();
+    p = path.join(p, 'index.html');
+  }
   if (fs.statSync(p).isDirectory()) {
     const lista = fs.readdirSync(p).sort().map((n) => ({ nombre: n, tam: fs.statSync(path.join(p, n)).size }));
     return res.writeHead(200, cabeceras({ 'Content-Type': 'application/json' })).end(JSON.stringify(lista));

@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- Siril · apilado — página mínima (bloque W10), base de la interfaz común web/app.
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0e14">
+<title>Siril · apilado</title>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="cabecera">
+  <h1>Siril <span>apilado</span></h1>
+  <span id="estado-motor" class="chip" data-estado="cargando">Cargando motor…</span>
+</header>
+
+<main>
+  <section class="tarjeta" aria-labelledby="t-fotos">
+    <h2 id="t-fotos"><span class="paso">1</span> Fotos</h2>
+    <label id="zona-fotos" class="zona">
+      <input id="fotos" type="file" multiple
+             accept=".fit,.fits,.fts,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.tif,.tiff,.png,.jpg,.jpeg">
+      <strong>Elegir fotos</strong>
+      <span>o soltarlas aquí · FITS, RAW/DNG, TIFF…</span>
+    </label>
+    <p id="resumen-fotos" class="nota" hidden></p>
+    <details id="lista-fotos" hidden><summary>Ver lista</summary><ol></ol></details>
+    <label class="opcion">
+      <input id="debayer" type="checkbox">
+      <span>Revelar color (debayer) <small>— para fotos RAW/DNG en color</small></span>
+    </label>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-apilar">
+    <h2 id="t-apilar"><span class="paso">2</span> Apilar</h2>
+    <div class="botones">
+      <button id="apilar" class="primario" disabled>Apilar</button>
+      <button id="cancelar" hidden>Cancelar</button>
+    </div>
+    <ol id="etapas" class="etapas" hidden>
+      <li data-etapa="convertir">Convertir</li>
+      <li data-etapa="alinear">Alinear</li>
+      <li data-etapa="apilar">Apilar</li>
+      <li data-etapa="vista">Vista</li>
+    </ol>
+    <div id="progreso" class="progreso" hidden>
+      <div class="barra"><div id="barra"></div></div>
+      <span id="texto-progreso"></span>
+    </div>
+    <p id="aviso" class="aviso" role="alert" hidden></p>
+  </section>
+
+  <section id="resultado" class="tarjeta" aria-labelledby="t-resultado" hidden>
+    <h2 id="t-resultado"><span class="paso">3</span> Resultado</h2>
+    <figure>
+      <img id="vista" alt="Resultado del apilado, estirado para verlo">
+      <figcaption id="datos-resultado"></figcaption>
+    </figure>
+    <div class="botones">
+      <button id="bajar-fits" class="primario">Descargar FITS</button>
+      <button id="bajar-png">Descargar PNG estirado</button>
+    </div>
+    <p class="nota">El FITS es el apilado lineal de 32 bits, para seguir procesándolo. El PNG
+      (16 bits) lleva un estirado automático, para verlo o compartirlo.</p>
+  </section>
+
+  <details class="tarjeta registro">
+    <summary>Registro de Siril</summary>
+    <pre id="registro"></pre>
+  </details>
+</main>
+
+<footer class="pie">
+  <span id="version"></span> · <a href="https://siril.org">Siril</a> · GPL-3.0-or-later
+</footer>
+</body>
+</html>

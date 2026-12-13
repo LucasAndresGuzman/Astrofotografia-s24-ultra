@@ -28,3 +28,6 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   `PUT /subida/…` para las pruebas.
 - `test-siril-web.sh` (W9): apila el conjunto de referencia en Chromium por la API
   `web/motor/siril.js`, en memoria y en OPFS, y mide el resultado.
+- `test-pagina-web.sh` + `test-pagina-web.mjs` (W10): la página `web/app` de extremo a extremo
+  en Chromium (móvil y escritorio): elegir, apilar, cancelar, vista previa, descargas y
+  capturas en `build/prueba-pagina/`.

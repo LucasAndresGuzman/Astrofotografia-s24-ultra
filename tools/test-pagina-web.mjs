@@ -1,0 +1,117 @@
+// test-pagina-web.mjs — prueba de extremo a extremo de la página de apilado (W10) en Chromium.
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Uso (lo llama tools/test-pagina-web.sh): node tools/test-pagina-web.mjs URL CARPETA_TOMAS SALIDA
+//   Para cada vista (móvil y escritorio): abre la página, elige las tomas, apila, comprueba la
+//   vista previa, descarga el FITS y el PNG y guarda capturas en SALIDA/<vista>/. En escritorio
+//   además cancela un apilado a mitad y vuelve a apilar. Sale con 1 al primer fallo.
+import { createRequire } from 'module';
+import fs from 'node:fs';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const [url, carpetaTomas, salida] = process.argv.slice(2);
+const tomas = fs.readdirSync(carpetaTomas).filter((n) => /\.fits?$/.test(n)).sort()
+  .map((n) => path.join(carpetaTomas, n));
+
+const VISTAS = {
+  movil: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  escritorio: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 },
+};
+
+function comprobar(cond, texto) {
+  if (!cond) throw new Error(`FALLO: ${texto}`);
+  console.log(`  OK   ${texto}`);
+}
+
+const navegador = await chromium.launch();
+let rc = 0;
+try {
+  for (const [nombre, opciones] of Object.entries(VISTAS)) {
+    console.log(`== ${nombre} (${opciones.viewport.width}×${opciones.viewport.height})`);
+    const dir = path.join(salida, nombre);
+    fs.mkdirSync(dir, { recursive: true });
+    const ctx = await navegador.newContext({ ...opciones, acceptDownloads: true });
+    const pagina = await ctx.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    pagina.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+    const captura = (n) => pagina.screenshot({ path: path.join(dir, n), fullPage: true });
+
+    const t0 = Date.now();
+    await pagina.goto(url);
+    await pagina.waitForSelector('#estado-motor[data-estado="listo"]', { timeout: 60_000 });
+    comprobar(true, `motor listo en ${Date.now() - t0} ms (${await pagina.textContent('#version')})`);
+    comprobar(await pagina.isDisabled('#apilar'), 'Apilar desactivado sin fotos');
+    await captura('1-inicio.png');
+
+    await pagina.setInputFiles('#fotos', tomas);
+    await pagina.waitForFunction(() => !document.getElementById('apilar').disabled, null, { timeout: 60_000 });
+    const resumen = await pagina.textContent('#resumen-fotos');
+    comprobar(resumen.startsWith(`${tomas.length} fotos`), `fotos cargadas: "${resumen}"`);
+    comprobar(!(await pagina.isChecked('#debayer')), 'debayer desmarcado para FITS');
+    await captura('2-fotos.png');
+
+    if (nombre === 'escritorio') {
+      // cancelar durante la alineación y volver a apilar
+      await pagina.click('#apilar');
+      await pagina.waitForSelector('#etapas [data-etapa="alinear"][data-estado="activa"]', { timeout: 60_000 });
+      await pagina.waitForTimeout(500);
+      await pagina.click('#cancelar');
+      await pagina.waitForFunction(() => !document.getElementById('apilar').disabled, null, { timeout: 60_000 });
+      const aviso = await pagina.textContent('#aviso');
+      comprobar(aviso.includes('cancelado'), `cancelar: "${aviso}"`);
+      comprobar(await pagina.isHidden('#resultado'), 'sin resultado tras cancelar');
+      await captura('3-cancelado.png');
+    }
+
+    const t1 = Date.now();
+    await pagina.click('#apilar');
+    await pagina.waitForSelector('#etapas [data-etapa="apilar"][data-estado="activa"]', { timeout: 120_000 });
+    await pagina.waitForTimeout(1500);
+    await captura('4-apilando.png');
+    await pagina.waitForSelector('#resultado:not([hidden])', { timeout: 300_000 });
+    comprobar(true, `apilado en ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+    const datos = await pagina.textContent('#datos-resultado');
+    comprobar(datos.includes(`${tomas.length} de ${tomas.length} fotos alineadas`), `datos: "${datos}"`);
+
+    // la vista previa: tamaño y que no sea una imagen plana
+    const vista = await pagina.evaluate(() => {
+      const img = document.getElementById('vista');
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let s = 0, s2 = 0, brillantes = 0;
+      const n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        s += v; s2 += v * v;
+        if (v > 200) brillantes++;
+      }
+      const media = s / n;
+      return { ancho: c.width, alto: c.height, media, sigma: Math.sqrt(s2 / n - media * media), brillantes };
+    });
+    comprobar(vista.ancho > 0 && vista.alto > 0, `vista previa ${vista.ancho}×${vista.alto}`);
+    comprobar(vista.media > 20 && vista.media < 120,
+      `fondo estirado: media ${vista.media.toFixed(1)}, sigma ${vista.sigma.toFixed(1)}`);
+    comprobar(vista.brillantes > 50, `estrellas visibles: ${vista.brillantes} píxeles > 200`);
+    await captura('5-resultado.png');
+
+    for (const [boton, archivo] of [['#bajar-fits', 'apilado.fit'], ['#bajar-png', 'apilado-estirado.png']]) {
+      const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.click(boton)]);
+      comprobar(descarga.suggestedFilename() === archivo, `descarga ${archivo}`);
+      await descarga.saveAs(path.join(dir, archivo));
+    }
+    comprobar(errores.length === 0, `sin errores en la consola${errores.length ? ': ' + errores.join(' | ') : ''}`);
+    await ctx.close();
+  }
+  console.log('FIN OK');
+} catch (e) {
+  console.log(e.message);
+  rc = 1;
+} finally {
+  await navegador.close();
+}
+process.exit(rc);

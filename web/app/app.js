@@ -1,0 +1,249 @@
+// app.js — página mínima de apilado (bloque W10): elegir fotos, apilar, ver y descargar.
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { obtenerMotor } from './motor.js';
+
+const $ = (id) => document.getElementById(id);
+const EXTENSIONES = /\.(fits?|fts|dng|cr[23]|nef|arw|orf|rw2|raf|pef|tiff?|png|jpe?g)$/i;
+const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
+const MAX_VISTA = 2048;  // lado mayor de la vista previa, en píxeles
+
+let motor = null;
+let fotos = [];          // nombres ya escritos en lights/
+let subiendo = false;
+let ocupado = false;
+let cancelando = false;   // el usuario pulsó Cancelar
+
+// ── Estado general ──────────────────────────────────────────────────────────
+
+function estadoMotor(estado, texto) {
+  const chip = $('estado-motor');
+  chip.dataset.estado = estado;
+  chip.textContent = texto;
+}
+
+function actualizarBotones() {
+  $('apilar').disabled = !motor || ocupado || subiendo || fotos.length < 2;
+  $('fotos').disabled = !motor || ocupado || subiendo;
+  $('cancelar').hidden = !ocupado;
+  estadoMotor(...(!motor ? [$('estado-motor').dataset.estado, $('estado-motor').textContent]
+    : ocupado || subiendo ? ['ocupado', subiendo ? 'Cargando fotos…' : 'Trabajando…'] : ['listo', 'Motor listo']));
+}
+
+function aviso(texto) {
+  $('aviso').hidden = !texto;
+  $('aviso').textContent = texto ?? '';
+}
+
+// ── Registro y progreso ─────────────────────────────────────────────────────
+
+const MAX_LINEAS = 3000;
+function registrar(e) {
+  const pre = $('registro');
+  const linea = document.createElement('span');
+  if (e.color) linea.className = e.color;
+  linea.textContent = e.texto + '\n';
+  pre.append(linea);
+  while (pre.childNodes.length > MAX_LINEAS) pre.firstChild.remove();
+  pre.scrollTop = pre.scrollHeight;
+}
+
+let textoProgreso = '';
+function progreso(fraccion, texto) {
+  $('progreso').hidden = false;
+  if (texto) textoProgreso = texto.trim();
+  const barra = $('barra').parentElement;
+  barra.classList.toggle('indeterminada', fraccion < 0);
+  if (fraccion >= 0) $('barra').style.width = `${Math.round(fraccion * 100)}%`;
+  $('texto-progreso').textContent =
+    `${textoProgreso}${fraccion >= 0 ? ` · ${Math.round(fraccion * 100)} %` : ''}`;
+}
+
+function etapa(nombre, estado) {
+  const li = document.querySelector(`#etapas [data-etapa="${nombre}"]`);
+  if (li) li.dataset.estado = estado;
+}
+
+// ── 1. Fotos ────────────────────────────────────────────────────────────────
+
+function nombreSeguro(nombre, usados) {
+  let n = nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_');
+  for (let i = 2; usados.has(n.toLowerCase()); i++) n = `${i}_${n}`;
+  usados.add(n.toLowerCase());
+  return n;
+}
+
+async function elegir(archivos) {
+  const validos = [...archivos].filter((f) => EXTENSIONES.test(f.name))
+                               .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  if (!validos.length) { aviso('Ninguno de esos archivos es una foto que Siril pueda leer.'); return; }
+  aviso(null);
+  $('resultado').hidden = true;
+  subiendo = true;
+  fotos = [];
+  actualizarBotones();
+  try {
+    await motor.borrar('lights').catch(() => {});
+    const usados = new Set();
+    let bytes = 0;
+    for (const [i, f] of validos.entries()) {
+      progreso(i / validos.length, `Cargando fotos ${i + 1}/${validos.length}`);
+      const nombre = nombreSeguro(f.name, usados);
+      await motor.escribir(`lights/${nombre}`, f);
+      fotos.push(nombre);
+      bytes += f.size;
+    }
+    progreso(1, `${validos.length} fotos cargadas`);
+    $('debayer').checked = validos.some((f) => RAW.test(f.name));
+    $('resumen-fotos').hidden = false;
+    $('resumen-fotos').textContent = `${fotos.length} fotos · ${(bytes / 1e6).toFixed(1)} MB` +
+      (fotos.length < 2 ? ' — hacen falta al menos 2 para apilar' : '');
+    $('lista-fotos').hidden = false;
+    $('lista-fotos').querySelector('ol').replaceChildren(...validos.map((f) => {
+      const li = document.createElement('li');
+      li.textContent = f.name;
+      return li;
+    }));
+  } catch (e) {
+    fotos = [];
+    aviso(`No se pudieron cargar las fotos: ${e.message}`);
+  } finally {
+    subiendo = false;
+    actualizarBotones();
+  }
+}
+
+// ── 2. Apilar ───────────────────────────────────────────────────────────────
+
+async function ejecutar(nombreEtapa, linea) {
+  const r = await motor.ejecutar(linea);
+  if (r.estado !== 'ok') {
+    etapa(nombreEtapa, 'fallo');
+    const err = new Error(r.estado === 'cancelado' || cancelando
+      ? 'cancelado' : `Siril no pudo ejecutar "${linea}"`);
+    err.registro = r.registro;
+    throw err;
+  }
+  return r;
+}
+
+async function apilar() {
+  ocupado = true;
+  cancelando = false;
+  aviso(null);
+  $('resultado').hidden = true;
+  $('etapas').hidden = false;
+  for (const li of document.querySelectorAll('#etapas li')) delete li.dataset.estado;
+  actualizarBotones();
+  const t0 = performance.now();
+  const c = motor.carpeta;
+  try {
+    for (const r of ['process', 'result.fit', 'resultado-estirado.png', 'vista.jpg'])
+      await motor.borrar(r).catch(() => {});
+
+    etapa('convertir', 'activa');
+    await ejecutar('convertir', `cd ${c}/lights`);
+    await ejecutar('convertir', `convert light${$('debayer').checked ? ' -debayer' : ''} -out=../process`);
+    await ejecutar('convertir', 'cd ../process');
+    etapa('convertir', 'hecha');
+
+    etapa('alinear', 'activa');
+    const reg = await ejecutar('alinear', 'register light');
+    const m = reg.registro.map((e) => /Total: (\d+) failed, (\d+) registered/.exec(e.texto)).find(Boolean);
+    const alineadas = m ? Number(m[2]) : null;
+    etapa('alinear', 'hecha');
+
+    etapa('apilar', 'activa');
+    await ejecutar('apilar', 'stack r_light rej 3 3 -norm=addscale -output_norm -32b -out=../result');
+    etapa('apilar', 'hecha');
+
+    etapa('vista', 'activa');
+    await ejecutar('vista', 'close');
+    await ejecutar('vista', `cd ${c}`);
+    const carga = await ejecutar('vista', 'load result');
+    const dim = carga.registro.map((e) => /(\d+)x(\d+) pixels/.exec(e.texto)).find(Boolean);
+    const [ancho, alto] = dim ? [Number(dim[1]), Number(dim[2])] : [0, 0];
+    await ejecutar('vista', 'autostretch');
+    await ejecutar('vista', 'savepng resultado-estirado');
+    if (Math.max(ancho, alto) > MAX_VISTA) await ejecutar('vista', `resample -maxdim=${MAX_VISTA}`);
+    await ejecutar('vista', 'savejpg vista 90');
+    const jpg = await motor.leer('vista.jpg');
+    const img = $('vista');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(new Blob([jpg], { type: 'image/jpeg' }));
+    await img.decode();
+    etapa('vista', 'hecha');
+
+    const s = ((performance.now() - t0) / 1000).toFixed(1);
+    $('datos-resultado').textContent = [
+      ancho ? `${ancho}×${alto} px` : null,
+      alineadas !== null ? `${alineadas} de ${fotos.length} fotos alineadas` : `${fotos.length} fotos`,
+      `${s} s`,
+    ].filter(Boolean).join(' · ');
+    $('resultado').hidden = false;
+    progreso(1, 'Apilado terminado');
+    $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    if (e.message === 'cancelado') {
+      // cancelar no es un fallo: la etapa interrumpida vuelve a quedar pendiente
+      for (const li of document.querySelectorAll('#etapas li[data-estado="fallo"]')) delete li.dataset.estado;
+      aviso('Apilado cancelado.');
+    } else {
+      const detalle = (e.registro ?? []).slice(-6).map((r) => r.texto).join('\n');
+      aviso(`${e.message}.${detalle ? '\n' + detalle : ''}`);
+    }
+    $('progreso').hidden = true;  // el aviso ya dice qué pasó
+  } finally {
+    ocupado = false;
+    actualizarBotones();
+  }
+}
+
+// ── 3. Descargas ────────────────────────────────────────────────────────────
+
+async function bajar(ruta, nombre, tipo) {
+  const datos = await motor.leer(ruta);
+  const url = URL.createObjectURL(new Blob([datos], { type: tipo }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: nombre });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// ── Arranque ────────────────────────────────────────────────────────────────
+
+function enlazar() {
+  $('fotos').addEventListener('change', (e) => { elegir(e.target.files); e.target.value = ''; });
+  const zona = $('zona-fotos');
+  zona.addEventListener('dragover', (e) => { e.preventDefault(); zona.classList.add('encima'); });
+  zona.addEventListener('dragleave', () => zona.classList.remove('encima'));
+  zona.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zona.classList.remove('encima');
+    if (motor && !ocupado && !subiendo) elegir(e.dataTransfer.files);
+  });
+  $('apilar').addEventListener('click', apilar);
+  $('cancelar').addEventListener('click', () => { cancelando = true; motor.cancelar(); });
+  $('bajar-fits').addEventListener('click', () => bajar('result.fit', 'apilado.fit', 'image/fits'));
+  $('bajar-png').addEventListener('click', () => bajar('resultado-estirado.png', 'apilado-estirado.png', 'image/png'));
+}
+
+async function arrancar() {
+  enlazar();
+  actualizarBotones();
+  try {
+    const almacenamiento = new URLSearchParams(location.search).get('almacenamiento') ?? 'memoria';
+    motor = await obtenerMotor({ almacenamiento });
+    motor.alRegistro = registrar;
+    motor.alProgreso = (e) => { if (ocupado) progreso(e.fraccion, e.texto); };
+    $('version').textContent = motor.version.replace(/^unreleased /, '');
+    estadoMotor('listo', 'Motor listo');
+  } catch (e) {
+    estadoMotor('error', 'Motor no disponible');
+    aviso(`No se pudo arrancar el motor de Siril: ${e.message}` +
+      (globalThis.crossOriginIsolated ? '' : '\nEl navegador no permite hilos en esta página (falta aislamiento COOP/COEP).'));
+  }
+  actualizarBotones();
+}
+
+arrancar();
