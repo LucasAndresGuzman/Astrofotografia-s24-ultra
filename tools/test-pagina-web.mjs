@@ -49,7 +49,7 @@ function comprobar(cond, texto) {
 // CHROMIUM=ruta: otro Chrome (p. ej. Chrome for Testing de otra versión, W12)
 const navegador = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 let rc = 0;
-let paginaActual = null, dirActual = null;
+let paginaActual = null, dirActual = null, erroresActual = [];
 try {
   for (const [nombre, opciones] of Object.entries(VISTAS)) {
     console.log(`== ${nombre} (${opciones.viewport.width}×${opciones.viewport.height})`);
@@ -59,6 +59,7 @@ try {
     const pagina = await ctx.newPage();
     paginaActual = pagina; dirActual = dir;
     const errores = [];
+    erroresActual = errores;
     pagina.on('pageerror', (e) => errores.push(e.message));
     pagina.on('console', (m) => {
       if (m.type() === 'error' || m.text().includes('OPFS no disponible')) errores.push(m.text());
@@ -171,6 +172,8 @@ try {
       }));
       console.log(`  aviso: ${estado.aviso}\n  progreso: ${estado.progreso}\n  etapas: ${estado.etapas}`);
       console.log(`  almacenamiento: ${await almacenamiento(paginaActual)}`);
+      if (erroresActual.length)
+        console.log('  errores de la consola:\n' + erroresActual.slice(-20).join('\n').replace(/^/gm, '    '));
       console.log('  últimas líneas del registro de Siril:\n' + estado.registro.replace(/^/gm, '    '));
     } catch (e2) {
       console.log(`  (no se pudo leer el estado de la página: ${e2.message})`);
