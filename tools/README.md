@@ -19,3 +19,5 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `build-siril-wasm.sh` (W7): compila siril-cli para WebAssembly (`build/siril-wasm`).
 - `test-siril-wasm.sh` (W7): `--version` y un script de humo en Node; si está el Siril
   nativo de Linux, compara.
+- `run-reference-wasm.sh` (W8): pipeline de referencia de A4 en Node (generar-tomas y
+  siril-cli en wasm), métricas frente a los límites y frente a Siril de Linux.
