@@ -21,3 +21,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   nativo de Linux, compara.
 - `run-reference-wasm.sh` (W8): pipeline de referencia de A4 en Node (generar-tomas y
   siril-cli en wasm), métricas frente a los límites y frente a Siril de Linux.
+- `build-siril-web.sh` (W9): motor web `build/siril-web/siril-motor.{js,wasm}` (libsiril.a +
+  `native/puente/siril_puente.c`, módulo ES con WasmFS/OPFS). `DEPURAR=1` añade nombres de
+  función a las trazas.
+- `servidor-web.mjs` (W9): servidor estático local con COOP/COEP (hilos de wasm) y subidas
+  `PUT /subida/…` para las pruebas.
+- `test-siril-web.sh` (W9): apila el conjunto de referencia en Chromium por la API
+  `web/motor/siril.js`, en memoria y en OPFS, y mide el resultado.

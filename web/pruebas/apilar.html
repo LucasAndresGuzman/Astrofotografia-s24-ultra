@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- apilar.html — prueba W9: apila el conjunto de referencia a través de la API del motor.
+     SPDX-License-Identifier: GPL-3.0-or-later
+     La sirve tools/test-siril-web.sh: /motor/ (API + motor), /datos/ (tomas), /referencia/
+     (pipeline.ssf). ?almacenamiento=opfs|memoria. Escribe "FIN OK" o "FALLO" en la consola. -->
+<meta charset="utf-8">
+<title>Prueba W9 · apilar por la API</title>
+<pre id="salida"></pre>
+<script type="module">
+import { MotorSiril } from '/motor/siril.js';
+
+const pre = document.getElementById('salida');
+const log = (t) => { console.log(t); pre.textContent += t + '\n'; };
+const parametros = new URLSearchParams(location.search);
+const almacenamiento = parametros.get('almacenamiento') ?? 'opfs';
+
+async function subir(nombre, bytes) {
+  const r = await fetch('/subida/' + nombre, { method: 'PUT', body: bytes });
+  if (!r.ok) throw new Error(`subida de ${nombre}: ${r.status}`);
+}
+
+async function opfsArchivo(...partes) {
+  // mira el archivo con la API del navegador, sin pasar por el motor
+  let d = await navigator.storage.getDirectory();
+  for (const p of partes.slice(0, -1)) d = await d.getDirectoryHandle(p);
+  return (await d.getFileHandle(partes.at(-1))).getFile();
+}
+
+try {
+  log(`crossOriginIsolated=${crossOriginIsolated} núcleos=${navigator.hardwareConcurrency} almacenamiento=${almacenamiento}`);
+  if (almacenamiento === 'opfs') {
+    // empezar limpio: borrar la carpeta de una ejecución anterior
+    const raiz = await navigator.storage.getDirectory();
+    await raiz.removeEntry('prueba-w9', { recursive: true }).catch(() => {});
+  }
+  const t0 = performance.now();
+  const motor = await MotorSiril.crear({ almacenamiento, carpeta: 'prueba-w9' });
+  log(`motor: ${motor.version} en ${motor.carpeta} (${motor.almacenamiento}), ${Math.round(performance.now() - t0)} ms`);
+
+  let ultimo = '';
+  motor.alProgreso = (e) => {
+    const t = `${e.texto ?? ultimo} ${e.fraccion >= 0 ? Math.round(e.fraccion * 100) + ' %' : ''}`;
+    if (e.texto) ultimo = e.texto;
+    if (e.fraccion === 1 || e.texto) log('  progreso: ' + t);
+  };
+  motor.alRegistro = (e) => { if (/error|fail/i.test(e.texto)) log('  registro: ' + e.texto); };
+
+  // 1. subir las tomas
+  const lista = (await (await fetch('/datos/')).json()).filter((a) => a.nombre.endsWith('.fits'));
+  for (const a of lista) {
+    await motor.escribir(`lights/${a.nombre}`, await (await fetch('/datos/' + a.nombre)).arrayBuffer());
+  }
+  const enMotor = await motor.listar('lights');
+  log(`tomas escritas: ${enMotor.length} (${enMotor.reduce((s, a) => s + a.tam, 0)} bytes)`);
+  if (enMotor.length !== lista.length) throw new Error('faltan tomas');
+
+  // 2. el pipeline de referencia, comando a comando
+  const script = await (await fetch('/referencia/pipeline.ssf')).text();
+  const t1 = performance.now();
+  const r = await motor.script(script);
+  for (const c of r.comandos) log(`  ${c.estado.padEnd(9)} ${String(c.ms).padStart(6)} ms  ${c.linea}`);
+  if (r.estado !== 'ok') {
+    const ult = r.comandos.at(-1);
+    for (const e of ult.registro) log('    ' + e.texto);
+    throw new Error(`el script terminó en "${ult.linea}" con estado ${r.estado}`);
+  }
+  log(`apilado en ${((performance.now() - t1) / 1000).toFixed(1)} s`);
+
+  // 3. resultado: leer por la API y subirlo para medirlo
+  const resultado = await motor.leer('result.fit');
+  log(`result.fit: ${resultado.length} bytes`);
+  await subir('result.fit', resultado);
+  await subir('light_.seq', await motor.leer('process/light_.seq'));
+
+  // 4. en OPFS, el archivo tiene que estar en el disco del navegador
+  if (almacenamiento === 'opfs') {
+    const f = await opfsArchivo('prueba-w9', 'result.fit');
+    log(`OPFS (API del navegador): prueba-w9/result.fit ${f.size} bytes`);
+    if (f.size !== resultado.length) throw new Error('OPFS no coincide con lo leído por el motor');
+    const est = await navigator.storage.estimate();
+    log(`almacenamiento usado por el origen: ${(est.usage / 1e6).toFixed(1)} MB`);
+  }
+
+  // 5. cancelación: un comando largo cancelado debe acabar como "error" o "cancelado" y
+  //    el motor seguir respondiendo
+  const largo = motor.ejecutar('register r_light');  // no se espera aquí
+  const enCola = motor.ejecutar('stat');
+  await new Promise((r) => setTimeout(r, 300));
+  await motor.cancelar();
+  const [rl, rc] = await Promise.all([largo, enCola]);
+  log(`cancelar: "register" → ${rl.estado}, "stat" en cola → ${rc.estado}`);
+  const despues = await motor.ejecutar('cd ..');
+  if (despues.estado !== 'ok' || rc.estado !== 'cancelado') throw new Error('el motor no quedó bien tras cancelar');
+  log('el motor sigue respondiendo tras cancelar');
+
+  motor.cerrar();
+  log('FIN OK');
+} catch (e) {
+  log('FALLO: ' + (e.stack ?? e));
+}
+</script>
