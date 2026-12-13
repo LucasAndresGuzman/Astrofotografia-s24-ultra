@@ -8,7 +8,8 @@ BUILD=meson
 ARGS=(-Da64-neon=enabled -Dneon=disabled -Darm-simd=disabled -Dopenmp=disabled
       -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled)
 TEST_PKG=pixman-1
-TEST_C='#include <pixman.h>
+TEST_C='#include <stddef.h>
+#include <pixman.h>
 int main(void){ pixman_image_t *i = pixman_image_create_bits(PIXMAN_a8r8g8b8, 16, 16, NULL, 0);
   pixman_color_t c = {0xffff, 0, 0, 0xffff}; pixman_image_t *s = pixman_image_create_solid_fill(&c);
   pixman_image_composite32(PIXMAN_OP_SRC, s, NULL, i, 0, 0, 0, 0, 0, 0, 16, 16);

@@ -19,7 +19,9 @@ ARGS=(-Dtests=false -Dinstalled_tests=false -Dintrospection=disabled
 TEST_PKG="gio-unix-2.0 gobject-2.0"
 # Prueba: GRegex (pcre2), un hilo real, una señal con el marshaller genérico (llama a la
 # función a través de libffi), escribir y leer un archivo con GIO y el formato de gsize
-# (en wasm32 gsize debe ser el mismo tipo que size_t).
+# (en wasm32 gsize debe ser el mismo tipo que size_t). También las funciones de GLib que llaman
+# a un GDestroyNotify o GWeakNotify por dentro (*_free_full, weak pointers): en wasm fallaban
+# si la firma no coincide exactamente (parche wasm32/glib/0004, W6).
 TEST_C='#include <gio/gio.h>
 #include <gio/gunixinputstream.h>
 #include <string.h>
@@ -41,5 +43,11 @@ int main(void){
   g_file_delete(f, NULL, NULL);
   gchar *s = g_strdup_printf("%" G_GSIZE_FORMAT, (gsize)sizeof(size_t));
   ok = ok && sizeof(gsize) == sizeof(size_t) && s[0] != 0;
-  g_free(s); g_free(c); g_object_unref(f); g_object_unref(o);
+  g_free(s); g_free(c); g_object_unref(f);
+  GList *l = g_list_append(g_list_append(NULL, g_strdup("a")), g_strdup("b"));
+  g_list_free_full(l, g_free);
+  GSList *sl = g_slist_prepend(NULL, g_strdup("c")); g_slist_free_full(sl, g_free);
+  GQueue *q = g_queue_new(); g_queue_push_tail(q, g_strdup("d")); g_queue_free_full(q, g_free);
+  gpointer debil = o; g_object_add_weak_pointer(o, &debil);
+  g_object_unref(o); ok = ok && debil == NULL;
   return ok ? 0 : 1; }'

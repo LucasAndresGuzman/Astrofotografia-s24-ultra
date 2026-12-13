@@ -82,7 +82,14 @@ por destino (`patches/<abi>/<receta>/`), así Android no cambia.
 Compilando glib con `-Wcast-function-type`, clang da 99 avisos distintos; la mayoría solo
 cambian el tipo de puntero, que en wasm da igual. El script se queda con los que cambian el
 número de argumentos o sus tipos wasm (i32/i64/f32/f64): en glib quedan 6, los seis
-corregidos en 0003. No ve los casts que pasan por `void (*)(void)`
+corregidos en 0003.
+
+> **Corrección (W6):** el script ignoraba los avisos que clang escribe con `(aka ...)`, que
+> son la mayoría. Corregido, en glib salen 113 casts; los que se pueden ejecutar fuera de
+> D-Bus (entre ellos `g_list_free_full`, que fallaba) se arreglan en el parche 0004. Ver
+> `docs/notas/w6-texto-graficos-wasm.md`.
+
+No ve los casts que pasan por `void (*)(void)`
 (`G_CALLBACK`, `G_SOURCE_FUNC`) ni las funciones guardadas como `GFunc`: esos solo los destapa
 ejecutar.
 
@@ -92,7 +99,8 @@ ejecutar.
   fallo en wasm. Los más probables:
   - `(GClosureNotify) g_free` en `g_signal_connect_data`.
   - `g_list_foreach (l, (GFunc) g_free, NULL)` (debe usarse `g_list_free_full`).
-  - `iface_init` de un argumento con `G_IMPLEMENT_INTERFACE`: ahora es error de compilación.
+  - `iface_init` de un argumento con `G_IMPLEMENT_INTERFACE`. (Se creía que con 0002 era
+    error de compilación; no lo es, el macro sigue haciendo el cast. Corrección de W6.)
   - Manejadores de señal con menos argumentos que la señal.
 
   Plan: pasar `tools/casts-wasm.py` por el registro de compilación de cada uno y corregir

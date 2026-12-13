@@ -1,0 +1,196 @@
+pango en wasm: firmas de punteros a función (propio)
+
+En WebAssembly una llamada indirecta debe coincidir exactamente con la firma de la
+función. Casos encontrados con tools/casts-wasm.py (avisos -Wcast-function-type de clang):
+
+- iface_init de un solo argumento en G_IMPLEMENT_INTERFACE (GInterfaceInitFunc recibe
+  dos): fonts.c, pango-fontmap.c, pangofc-fontmap.c (2), pangocairo-fcfont.c y
+  pangocairo-fcfontmap.c.
+- g_list/g_slist_foreach con una función de liberar de un argumento como GFunc: se
+  cambia por g_list/g_slist_free_full (pango-context.c, pango-item.c, pango-markup.c,
+  pangocairo-font.c, pangofc-font.c). Requiere el parche wasm32/glib/0004.
+- pango_attribute_copy como GCopyFunc en pango_attr_list_copy (pango-attributes.c).
+
+Válido también en nativo; solo se aplica en wasm32 para no cambiar la compilación Android.
+
+diff --git a/pango/fonts.c b/pango/fonts.c
+index ea1b671..1cda0db 100644
+--- a/pango/fonts.c
++++ b/pango/fonts.c
+@@ -2656,7 +2656,7 @@ pango_font_family_get_item (GListModel *list,
+ }
+ 
+ static void
+-pango_font_family_list_model_init (GListModelInterface *iface)
++pango_font_family_list_model_init (GListModelInterface *iface, gpointer iface_data)
+ {
+   iface->get_item_type = pango_font_family_get_item_type;
+   iface->get_n_items = pango_font_family_get_n_items;
+diff --git a/pango/pango-attributes.c b/pango/pango-attributes.c
+index 6ae1eb0..74b1605 100644
+--- a/pango/pango-attributes.c
++++ b/pango/pango-attributes.c
+@@ -1949,6 +1949,14 @@ pango_attr_list_unref (PangoAttrList *list)
+  *   which should be freed with [method@Pango.AttrList.unref].
+  *   Returns %NULL if @list was %NULL.
+  */
++/* wasm: GCopyFunc recibe dos argumentos y pango_attribute_copy uno */
++static gpointer
++attribute_copy_func (gconstpointer src,
++                     gpointer      data)
++{
++  return pango_attribute_copy (src);
++}
++
+ PangoAttrList *
+ pango_attr_list_copy (PangoAttrList *list)
+ {
+@@ -1961,7 +1969,7 @@ pango_attr_list_copy (PangoAttrList *list)
+   if (!list->attributes || list->attributes->len == 0)
+     return new;
+ 
+-  new->attributes = g_ptr_array_copy (list->attributes, (GCopyFunc)pango_attribute_copy, NULL);
++  new->attributes = g_ptr_array_copy (list->attributes, attribute_copy_func, NULL);
+ 
+   return new;
+ }
+diff --git a/pango/pango-context.c b/pango/pango-context.c
+index cbc4f17..da47afa 100644
+--- a/pango/pango-context.c
++++ b/pango/pango-context.c
+@@ -722,8 +722,7 @@ pango_context_get_metrics (PangoContext               *context,
+ 
+   update_metrics_from_items (metrics, language, sample_str, text_len, items);
+ 
+-  g_list_foreach (items, (GFunc)pango_item_free, NULL);
+-  g_list_free (items);
++  g_list_free_full (items, (GDestroyNotify)pango_item_free);
+ 
+   g_object_unref (current_fonts);
+ 
+diff --git a/pango/pango-fontmap.c b/pango/pango-fontmap.c
+index a07cffd..d8085c1 100644
+--- a/pango/pango-fontmap.c
++++ b/pango/pango-fontmap.c
+@@ -52,7 +52,7 @@ static gboolean pango_font_map_real_add_font_file (PangoFontMap  *fontmap,
+ 
+ static guint pango_font_map_get_n_items (GListModel *list);
+ 
+-static void pango_font_map_list_model_init (GListModelInterface *iface);
++static void pango_font_map_list_model_init (GListModelInterface *iface, gpointer iface_data);
+ 
+ typedef struct {
+   guint n_families;
+@@ -667,7 +667,7 @@ pango_font_map_get_item (GListModel *list,
+ }
+ 
+ static void
+-pango_font_map_list_model_init (GListModelInterface *iface)
++pango_font_map_list_model_init (GListModelInterface *iface, gpointer iface_data)
+ {
+   iface->get_item_type = pango_font_map_get_item_type;
+   iface->get_n_items = pango_font_map_get_n_items;
+diff --git a/pango/pango-item.c b/pango/pango-item.c
+index 6077988..751e873 100644
+--- a/pango/pango-item.c
++++ b/pango/pango-item.c
+@@ -101,8 +101,7 @@ pango_item_free (PangoItem *item)
+ 
+   if (item->analysis.extra_attrs)
+     {
+-      g_slist_foreach (item->analysis.extra_attrs, (GFunc)pango_attribute_destroy, NULL);
+-      g_slist_free (item->analysis.extra_attrs);
++      g_slist_free_full (item->analysis.extra_attrs, (GDestroyNotify)pango_attribute_destroy);
+     }
+ 
+   if (item->analysis.lang_engine)
+diff --git a/pango/pango-markup.c b/pango/pango-markup.c
+index 9a3bde5..998a921 100644
+--- a/pango/pango-markup.c
++++ b/pango/pango-markup.c
+@@ -193,8 +193,7 @@ scale_factor (int scale_level, double base)
+ static void
+ open_tag_free (OpenTag *ot)
+ {
+-  g_slist_foreach (ot->attrs, (GFunc) pango_attribute_destroy, NULL);
+-  g_slist_free (ot->attrs);
++  g_slist_free_full (ot->attrs, (GDestroyNotify) pango_attribute_destroy);
+   g_slice_free (OpenTag, ot);
+ }
+ 
+diff --git a/pango/pangocairo-fcfont.c b/pango/pangocairo-fcfont.c
+index 935b855..03c9cd5 100644
+--- a/pango/pangocairo-fcfont.c
++++ b/pango/pangocairo-fcfont.c
+@@ -96,7 +96,7 @@ pango_cairo_fc_font_create_base_metrics_for_context (PangoCairoFont *cfont,
+ }
+ 
+ static void
+-cairo_font_iface_init (PangoCairoFontIface *iface)
++cairo_font_iface_init (PangoCairoFontIface *iface, gpointer iface_data)
+ {
+   iface->create_font_face = pango_cairo_fc_font_create_font_face;
+   iface->create_base_metrics_for_context = pango_cairo_fc_font_create_base_metrics_for_context;
+diff --git a/pango/pangocairo-fcfontmap.c b/pango/pangocairo-fcfontmap.c
+index aa19353..35a62c5 100644
+--- a/pango/pangocairo-fcfontmap.c
++++ b/pango/pangocairo-fcfontmap.c
+@@ -88,7 +88,7 @@ pango_cairo_fc_font_map_get_font_type (PangoCairoFontMap *cfontmap G_GNUC_UNUSED
+ }
+ 
+ static void
+-cairo_font_map_iface_init (PangoCairoFontMapIface *iface)
++cairo_font_map_iface_init (PangoCairoFontMapIface *iface, gpointer iface_data)
+ {
+   iface->set_resolution = pango_cairo_fc_font_map_set_resolution;
+   iface->get_resolution = pango_cairo_fc_font_map_get_resolution_cairo;
+diff --git a/pango/pangocairo-font.c b/pango/pangocairo-font.c
+index 5015c54..8969310 100644
+--- a/pango/pangocairo-font.c
++++ b/pango/pangocairo-font.c
+@@ -638,8 +638,7 @@ _pango_cairo_font_private_finalize (PangoCairoFontPrivate *cf_priv)
+     g_free (cf_priv->glyph_extents_cache);
+   cf_priv->glyph_extents_cache = NULL;
+ 
+-  g_slist_foreach (cf_priv->metrics_by_lang, (GFunc)free_metrics_info, NULL);
+-  g_slist_free (cf_priv->metrics_by_lang);
++  g_slist_free_full (cf_priv->metrics_by_lang, (GDestroyNotify)free_metrics_info);
+   cf_priv->metrics_by_lang = NULL;
+ }
+ 
+diff --git a/pango/pangofc-font.c b/pango/pangofc-font.c
+index 6b0b42c..1d07c7b 100644
+--- a/pango/pangofc-font.c
++++ b/pango/pangofc-font.c
+@@ -167,8 +167,7 @@ pango_fc_font_finalize (GObject *object)
+   PangoFcFontPrivate *priv = fcfont->priv;
+   PangoFontMap *fontmap;
+ 
+-  g_slist_foreach (fcfont->metrics_by_lang, (GFunc)free_metrics_info, NULL);
+-  g_slist_free (fcfont->metrics_by_lang);
++  g_slist_free_full (fcfont->metrics_by_lang, (GDestroyNotify)free_metrics_info);
+ 
+   fontmap = fcfont->fontmap;
+   if (fontmap)
+diff --git a/pango/pangofc-fontmap.c b/pango/pangofc-fontmap.c
+index 47aced0..6e9efbb 100644
+--- a/pango/pangofc-fontmap.c
++++ b/pango/pangofc-fontmap.c
+@@ -1510,7 +1510,7 @@ pango_fc_font_map_get_item (GListModel *list,
+ }
+ 
+ static void
+-pango_fc_font_map_list_model_init (GListModelInterface *iface)
++pango_fc_font_map_list_model_init (GListModelInterface *iface, gpointer iface_data)
+ {
+   iface->get_item_type = pango_fc_font_map_get_item_type;
+   iface->get_n_items = pango_fc_font_map_get_n_items;
+@@ -3531,7 +3531,7 @@ pango_fc_family_get_item (GListModel *list,
+ }
+ 
+ static void
+-pango_fc_family_list_model_init (GListModelInterface *iface)
++pango_fc_family_list_model_init (GListModelInterface *iface, gpointer iface_data)
+ {
+   iface->get_item_type = pango_fc_family_get_item_type;
+   iface->get_n_items = pango_fc_family_get_n_items;

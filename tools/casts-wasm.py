@@ -53,10 +53,12 @@ def parse(t):
     if not m: return None
     return wasm(m.group(1)), [wasm(p) for p in split_params(m.group(2))]
 
-rx = re.compile(r"^(\S+?):(\d+):\d+: warning: cast from '([^']*)' to '([^']*)'")
+rx = re.compile(r"^(\S+?):(\d+):\d+: warning: cast from '([^']*)'(?: \(aka '[^']*'\))? "
+                r"to '([^']*)'")
+ansi = re.compile(r'\x1b\[[0-9;]*m')
 vistos, malos = set(), []
 for linea in open(sys.argv[1], errors='replace'):
-    m = rx.match(linea)
+    m = rx.match(ansi.sub('', linea))
     if not m: continue
     f, n, a, b = m.groups()
     clave = (f.split('/../')[-1].replace('../', ''), n, a, b)

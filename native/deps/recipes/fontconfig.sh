@@ -10,6 +10,7 @@ BUILD=meson
 DEPENDS=(freetype expat)
 ARGS=(-Ddefault-fonts-dirs=/system/fonts -Dcache-build=disabled
       -Dtools=disabled -Dtests=disabled -Ddoc=disabled -Dnls=disabled -Diconv=disabled)
-TEST_C='#include <fontconfig/fontconfig.h>
+TEST_C='#include <stddef.h>
+#include <fontconfig/fontconfig.h>
 int main(void){ FcPattern *p = FcNameParse((const FcChar8 *)"Sans:bold");
   int ok = p != NULL; FcPatternDestroy(p); return ok && FcGetVersion() >= 21500 ? 0 : 1; }'

@@ -340,6 +340,10 @@ declare -A DONE=()
 build_one() {
   local name="$1" force="$2"
   [[ -n ${DONE[$name]:-} ]] && return
+  # En Android zlib es la del sistema (arriba): la receta zlib solo vale para wasm32
+  if [[ $name == zlib && $ABI != wasm32 ]]; then
+    log "zlib: en $ABI se usa la del sistema (receta omitida)"; DONE[$name]=1; return
+  fi
   load_recipe "$name"
   local deps=("${DEPENDS[@]}") d
   for d in "${deps[@]}"; do build_one "$d" 0; done

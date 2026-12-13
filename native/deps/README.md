@@ -21,18 +21,22 @@ native/deps/build-deps.sh -a wasm32 libtiff lcms2 ...
 ```
 
 - Prefijo: `native/deps/prefix/wasm32`. zlib se compila con la receta `zlib.sh` (en Android
-  es la del sistema).
+  es la del sistema y `build-deps.sh` omite esa receta).
 - Ajustes de un destino: `recipes/wasm32/<receta>.sh` se carga después de la receta base
   (p. ej. `WITH_SIMD=OFF` en libjpeg-turbo) sin cambiar la huella de las recetas de Android.
 - La prueba de cada receta se enlaza y además se ejecuta con Node.
 - Parches de un destino: `patches/wasm32/<receta>/*.patch`, después de los comunes (p. ej. los
-  tres de glib para Emscripten).
+  cuatro de glib y el de pango para Emscripten).
 - Todo se compila con `-pthread` (hilos reales; Siril los necesita) y el C++ con
   `-fwasm-exceptions` (si no, un `throw` aborta), con lo que setjmp/longjmp también van en
   modo wasm (`-sSUPPORT_LONGJMP=wasm` en todo). wasm-ld exige que todos los objetos coincidan.
   Esas banderas entran en la huella: cambiarlas recompila todo wasm32.
 - `recipe_test_run` (solo wasm32): prueba propia, p. ej. LibRaw lee un DNG con `-sNODERAWFS=1`.
-- `tools/casts-wasm.py registro.log`: de los avisos `-Wcast-function-type` de clang, lista los
-  casts de punteros a función que abortan en wasm (distinto número de argumentos o de tipos
-  wasm). No ve los que pasan por `void (*)(void)` o se guardan como `GFunc`: esos solo los
-  destapa la prueba en Node.
+- Punteros a función que abortan en wasm (distinto número de argumentos o de tipos wasm):
+  `tools/avisos-casts.py build/deps/wasm32/<receta>/compile_commands.json > avisos.log`
+  recompila (solo sintaxis) con `-Wcast-function-type` y `tools/casts-wasm.py avisos.log`
+  deja los peligrosos. No ve los que pasan por `void (*)(void)` (`G_CALLBACK`): esos solo
+  los destapa la prueba en Node.
+- Fuentes en wasm (W6): fontconfig busca en `/fuentes` y guarda la caché en `/tmp/fontconfig`;
+  la configuración se da con `FONTCONFIG_FILE`. En Node las pruebas pasan variables de entorno
+  con `--pre-js native/deps/tests/entorno-node.js` (Emscripten no hereda `process.env`).
