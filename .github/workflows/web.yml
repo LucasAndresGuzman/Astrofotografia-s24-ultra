@@ -59,8 +59,25 @@ jobs:
           path: native/deps/prefix/wasm32
           key: deps-wasm32-${{ hashFiles('native/deps/build-deps.sh', 'native/deps/recipes/**', 'native/deps/patches/**', 'native/cross/**', 'tools/setup-emsdk.sh') }}
 
+      # Las fuentes descargadas, aparte: así un servidor caído (pasó con el de cfitsio, de la
+      # NASA) solo molesta la primera vez
+      - name: Caché de las descargas
+        id: descargas
+        uses: actions/cache/restore@v4
+        with:
+          path: native/deps/cache
+          key: descargas-${{ hashFiles('native/deps/recipes/**') }}
+          restore-keys: descargas-
+
       - name: Dependencias wasm32
         run: native/deps/build-deps.sh -a wasm32 $(ls native/deps/recipes/*.sh | xargs -n1 basename | sed 's/\.sh$//')
+
+      - name: Guardar la caché de las descargas
+        if: always() && steps.descargas.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: native/deps/cache
+          key: ${{ steps.descargas.outputs.cache-primary-key }}
 
       - name: Guardar la caché de las dependencias
         if: steps.deps.outputs.cache-hit != 'true'

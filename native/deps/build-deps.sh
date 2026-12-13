@@ -214,7 +214,7 @@ fetch() {  # descarga a la caché y verifica la suma
   local name="$1" file="$CACHE/$(basename "$URL")"
   if [[ ! -f $file ]]; then
     log "$name: descargando $URL"
-    curl -fsSL --retry 4 --retry-delay 3 -o "$file.part" "$URL"
+    curl -fsSL --connect-timeout 30 --retry 4 --retry-delay 10 -o "$file.part" "$URL"
     mv "$file.part" "$file"
   fi
   local got; got="$(sha256sum "$file" | cut -d' ' -f1)"

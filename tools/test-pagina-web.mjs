@@ -40,7 +40,8 @@ function comprobar(cond, texto) {
   console.log(`  OK   ${texto}`);
 }
 
-const navegador = await chromium.launch();
+// CHROMIUM=ruta: otro Chrome (p. ej. Chrome for Testing de otra versión, W12)
+const navegador = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 let rc = 0;
 let paginaActual = null, dirActual = null;
 try {
