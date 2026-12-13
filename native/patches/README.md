@@ -10,3 +10,6 @@ Formato: `0001-descripcion.patch`, generado con `git format-patch` dentro de `si
 | 0004-meson-android | Android se trata como Linux en meson.build | C2 |
 | 0005-spcc-sin-libcurl | `siril_check_spcc_mirrors()` solo existe con libcurl | C2 |
 | 0006-wave-ruta-larga | `io_wave.c` cortaba a 79 caracteres la ruta del `.wave` temporal: con un TMPDIR largo fallaban `wavelet`/`wrecons`. Fallo de Siril también en escritorio; candidato a enviarse a upstream | C4b |
+| 0007-includes-estandar | `<algorithm>` y `<new>` que faltaban (image.hpp, librtprocess); la libc++ de Emscripten no los trae de rebote. Candidato a upstream | W7 |
+| 0008-emscripten | meson.build (Emscripten como Linux sin `-rdynamic`/`-lrt`), `fseeko` en ser.h, memoria del montón de wasm en OS_utils.c y sin venv de Python al arrancar | W7 |
+| 0009-firmas-wasm | Firmas exactas en dos llamadas por puntero (`activate` de main-cli.c, `g_strdup` como `GCopyFunc` en preprocess.c); en wasm abortaban. Candidato a upstream | W7 |

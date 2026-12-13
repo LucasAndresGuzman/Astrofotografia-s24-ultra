@@ -1,0 +1,27 @@
+Asunto: Añadir los #include estándar que faltan (<algorithm> y <new>).
+
+image.hpp usa std::lower_bound/upper_bound y librtprocess (jaggedarray.h) std::nothrow sin
+incluir sus cabeceras: funcionaba porque otras cabeceras de libstdc++ o de la libc++ del NDK
+las arrastraban. La libc++ de Emscripten ya no lo hace (W7). Válido en cualquier sistema;
+candidato a enviarse a upstream.
+
+--- a/src/algos/img_t/image.hpp
++++ b/src/algos/img_t/image.hpp
+@@ -40,6 +40,7 @@ free-astro 2022-2023.
+ #define HAVE_FFTW3F_MULTITHREAD
+ #endif
+ 
++#include <algorithm>
+ #include <cassert>
+ #include <complex>
+ #include <functional>
+--- a/subprojects/librtprocess/src/include/jaggedarray.h
++++ b/subprojects/librtprocess/src/include/jaggedarray.h
+@@ -20,6 +20,7 @@
+ #pragma once
+ 
+ #include <cstring>
++#include <new>
+ 
+ namespace librtprocess
+ {

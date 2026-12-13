@@ -12,3 +12,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `setup-emsdk.sh`, `emsdk-env.sh` (W1): Emscripten 7.0.5 para la versión HTML.
 - `test-cross-wasm.sh` (W1): prueba del cross-file wasm32 en Node y en Chromium.
 - `navegador.mjs` (W1): abre una página en Chromium sin interfaz y devuelve su consola.
+- `casts-wasm.py`, `avisos-casts.py` (W4/W6): encuentran punteros a función cuya firma no
+  coincide (en wasm abortan). Uso en `native/deps/README.md`.
+- `comprueba-png.py`, `fuente-prueba.py` (W6): comprobar un PNG sin bibliotecas externas y
+  buscar una fuente libre para las pruebas de texto.
+- `build-siril-wasm.sh` (W7): compila siril-cli para WebAssembly (`build/siril-wasm`).
+- `test-siril-wasm.sh` (W7): `--version` y un script de humo en Node; si está el Siril
+  nativo de Linux, compara.

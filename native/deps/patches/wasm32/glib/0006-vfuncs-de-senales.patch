@@ -1,0 +1,255 @@
+GLib en wasm: manejadores de clase de las señales sin user_data (propio)
+
+El manejador de clase de una señal (la vfunc de G_STRUCT_OFFSET en g_signal_new) se llama
+a través del marshaller de la señal, que añade un último argumento user_data. Las vfuncs no
+lo declaran (p. ej. GApplicationClass.handle_local_options recibe 2 argumentos y se llamaba
+con 3). En nativo sobra un argumento y no pasa nada; en wasm la llamada indirecta debe
+coincidir con la firma y aborta. Afecta a toda señal con manejador de clase.
+
+Con __EMSCRIPTEN__, los meta-marshallers de clase e interfaz llaman a la vfunc con libffi
+(el mismo mecanismo que el marshaller genérico) sin ese argumento. Las funciones públicas
+g_cclosure_marshal_generic y _va no cambian. Encontrado en W7: siril-cli abortaba al
+arrancar en _g_cclosure_marshal_INT__BOXEDv (señal handle-local-options).
+
+diff --git a/gobject/gclosure.c b/gobject/gclosure.c
+index 2552946..38e6ff3 100644
+--- a/gobject/gclosure.c
++++ b/gobject/gclosure.c
+@@ -1015,6 +1015,26 @@ g_cclosure_new_swap (GCallback      callback_func,
+   return closure;
+ }
+ 
++#ifdef __EMSCRIPTEN__
++/* wasm: el manejador de clase de una señal (vfunc) se declara sin el último argumento
++ * user_data que añaden los marshallers; en wasm la llamada indirecta debe coincidir
++ * exactamente con la firma y abortaría. Se llama con libffi sin ese argumento. */
++static void cclosure_marshal_generic_real (GClosure *closure, GValue *return_gvalue,
++                                           guint n_param_values, const GValue *param_values,
++                                           gpointer marshal_data, gboolean with_data);
++static void cclosure_marshal_generic_va_real (GClosure *closure, GValue *return_value,
++                                              gpointer instance, va_list args_list,
++                                              gpointer marshal_data, int n_params,
++                                              GType *param_types, gboolean with_data);
++#define VFUNC_MARSHAL(c, r, n, p, h, cb) \
++  cclosure_marshal_generic_real ((c), (r), (n), (p), (cb), FALSE)
++#define VFUNC_MARSHAL_VA(rc, c, r, i, a, cb, n, t) \
++  cclosure_marshal_generic_va_real ((c), (r), (i), (a), (cb), (n), (t), FALSE)
++#else
++#define VFUNC_MARSHAL(c, r, n, p, h, cb) (c)->marshal ((c), (r), (n), (p), (h), (cb))
++#define VFUNC_MARSHAL_VA(rc, c, r, i, a, cb, n, t) (rc)->va_marshal ((c), (r), (i), (a), (cb), (n), (t))
++#endif
++
+ static void
+ g_type_class_meta_marshal (GClosure       *closure,
+ 			   GValue /*out*/ *return_value,
+@@ -1031,11 +1051,11 @@ g_type_class_meta_marshal (GClosure       *closure,
+   class = G_TYPE_INSTANCE_GET_CLASS (g_value_peek_pointer (param_values + 0), itype, GTypeClass);
+   callback = G_STRUCT_MEMBER (gpointer, class, offset);
+   if (callback)
+-    closure->marshal (closure,
+-		      return_value,
+-		      n_param_values, param_values,
+-		      invocation_hint,
+-		      callback);
++    VFUNC_MARSHAL (closure,
++		   return_value,
++		   n_param_values, param_values,
++		   invocation_hint,
++		   callback);
+ }
+ 
+ static void
+@@ -1058,12 +1078,12 @@ g_type_class_meta_marshalv (GClosure *closure,
+   class = G_TYPE_INSTANCE_GET_CLASS (instance, itype, GTypeClass);
+   callback = G_STRUCT_MEMBER (gpointer, class, offset);
+   if (callback)
+-    real_closure->va_marshal (closure,
+-			      return_value,
+-			      instance, args,
+-			      callback,
+-			      n_params,
+-			      param_types);
++    VFUNC_MARSHAL_VA (real_closure, closure,
++		      return_value,
++		      instance, args,
++		      callback,
++		      n_params,
++		      param_types);
+ }
+ 
+ static void
+@@ -1082,11 +1102,11 @@ g_type_iface_meta_marshal (GClosure       *closure,
+   class = G_TYPE_INSTANCE_GET_INTERFACE (g_value_peek_pointer (param_values + 0), itype, GTypeClass);
+   callback = G_STRUCT_MEMBER (gpointer, class, offset);
+   if (callback)
+-    closure->marshal (closure,
+-		      return_value,
+-		      n_param_values, param_values,
+-		      invocation_hint,
+-		      callback);
++    VFUNC_MARSHAL (closure,
++		   return_value,
++		   n_param_values, param_values,
++		   invocation_hint,
++		   callback);
+ }
+ 
+ gboolean
+@@ -1145,12 +1165,12 @@ g_type_iface_meta_marshalv (GClosure *closure,
+   class = G_TYPE_INSTANCE_GET_INTERFACE (instance, itype, GTypeClass);
+   callback = G_STRUCT_MEMBER (gpointer, class, offset);
+   if (callback)
+-    real_closure->va_marshal (closure,
+-			      return_value,
+-			      instance, args,
+-			      callback,
+-			      n_params,
+-			      param_types);
++    VFUNC_MARSHAL_VA (real_closure, closure,
++		      return_value,
++		      instance, args,
++		      callback,
++		      n_params,
++		      param_types);
+ }
+ 
+ /**
+@@ -1463,13 +1483,13 @@ va_to_ffi_type (GType gtype,
+  *
+  * Since: 2.30
+  */
+-void
+-g_cclosure_marshal_generic (GClosure     *closure,
+-                            GValue       *return_gvalue,
+-                            guint         n_param_values,
+-                            const GValue *param_values,
+-                            gpointer      invocation_hint,
+-                            gpointer      marshal_data)
++static void
++cclosure_marshal_generic_real (GClosure     *closure,
++                               GValue       *return_gvalue,
++                               guint         n_param_values,
++                               const GValue *param_values,
++                               gpointer      marshal_data,
++                               gboolean      with_data)
+ {
+   ffi_type *rtype;
+   void *rvalue;
+@@ -1494,14 +1514,22 @@ g_cclosure_marshal_generic (GClosure     *closure,
+ 
+   rvalue = g_alloca (MAX (rtype->size, sizeof (ffi_arg)));
+ 
+-  n_args = n_param_values + 1;
+-  atypes = g_alloca (sizeof (ffi_type *) * n_args);
+-  args =  g_alloca (sizeof (gpointer) * n_args);
++  /* !with_data: sin el último argumento user_data (vfuncs de clase, ver más abajo) */
++  n_args = n_param_values + (with_data ? 1 : 0);
++  atypes = g_alloca (sizeof (ffi_type *) * (n_param_values + 1));
++  args =  g_alloca (sizeof (gpointer) * (n_param_values + 1));
+ 
+   if (tmpval_used)
+     enum_tmpval = g_alloca (sizeof (gint));
+ 
+-  if (G_CCLOSURE_SWAP_DATA (closure))
++  if (!with_data)
++    {
++      atypes[0] = value_to_ffi_type (param_values + 0,
++                                     &args[0],
++                                     enum_tmpval,
++                                     &tmpval_used);
++    }
++  else if (G_CCLOSURE_SWAP_DATA (closure))
+     {
+       atypes[n_args-1] = value_to_ffi_type (param_values + 0,
+                                             &args[n_args-1],
+@@ -1520,7 +1548,7 @@ g_cclosure_marshal_generic (GClosure     *closure,
+       args[n_args-1] = &closure->data;
+     }
+ 
+-  for (i = 1; i < n_args - 1; i++)
++  for (i = 1; i < (int) n_param_values; i++)
+     {
+       if (tmpval_used)
+         enum_tmpval = g_alloca (sizeof (gint));
+@@ -1540,6 +1568,18 @@ g_cclosure_marshal_generic (GClosure     *closure,
+     value_from_ffi_type (return_gvalue, rvalue);
+ }
+ 
++void
++g_cclosure_marshal_generic (GClosure     *closure,
++                            GValue       *return_gvalue,
++                            guint         n_param_values,
++                            const GValue *param_values,
++                            gpointer      invocation_hint,
++                            gpointer      marshal_data)
++{
++  cclosure_marshal_generic_real (closure, return_gvalue, n_param_values, param_values,
++                                 marshal_data, TRUE);
++}
++
+ /**
+  * g_cclosure_marshal_generic_va:
+  * @closure: the #GClosure to which the marshaller belongs
+@@ -1561,14 +1601,15 @@ g_cclosure_marshal_generic (GClosure     *closure,
+  *
+  * Since: 2.30
+  */
+-void
+-g_cclosure_marshal_generic_va (GClosure *closure,
+-			       GValue   *return_value,
+-			       gpointer  instance,
+-			       va_list   args_list,
+-			       gpointer  marshal_data,
+-			       int       n_params,
+-			       GType    *param_types)
++static void
++cclosure_marshal_generic_va_real (GClosure *closure,
++                                  GValue   *return_value,
++                                  gpointer  instance,
++                                  va_list   args_list,
++                                  gpointer  marshal_data,
++                                  int       n_params,
++                                  GType    *param_types,
++                                  gboolean  with_data)
+ {
+   ffi_type *rtype;
+   void *rvalue;
+@@ -1595,12 +1636,17 @@ g_cclosure_marshal_generic_va (GClosure *closure,
+ 
+   rvalue = g_alloca (MAX (rtype->size, sizeof (ffi_arg)));
+ 
+-  n_args = n_params + 2;
+-  atypes = g_alloca (sizeof (ffi_type *) * n_args);
+-  args =  g_alloca (sizeof (gpointer) * n_args);
++  n_args = n_params + (with_data ? 2 : 1);
++  atypes = g_alloca (sizeof (ffi_type *) * (n_params + 2));
++  args =  g_alloca (sizeof (gpointer) * (n_params + 2));
+   storage = g_alloca (sizeof (va_arg_storage) * n_params);
+ 
+-  if (G_CCLOSURE_SWAP_DATA (closure))
++  if (!with_data)
++    {
++      atypes[0] = &ffi_type_pointer;
++      args[0] = &instance;
++    }
++  else if (G_CCLOSURE_SWAP_DATA (closure))
+     {
+       atypes[n_args-1] = &ffi_type_pointer;
+       args[n_args-1] = &instance;
+@@ -1674,3 +1720,16 @@ g_cclosure_marshal_generic_va (GClosure *closure,
+   if (return_value && G_VALUE_TYPE (return_value))
+     value_from_ffi_type (return_value, rvalue);
+ }
++
++void
++g_cclosure_marshal_generic_va (GClosure *closure,
++			       GValue   *return_value,
++			       gpointer  instance,
++			       va_list   args_list,
++			       gpointer  marshal_data,
++			       int       n_params,
++			       GType    *param_types)
++{
++  cclosure_marshal_generic_va_real (closure, return_value, instance, args_list,
++                                    marshal_data, n_params, param_types, TRUE);
++}

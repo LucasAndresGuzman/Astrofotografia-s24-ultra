@@ -1,0 +1,43 @@
+Asunto: Firmas exactas de funciones llamadas por puntero (WebAssembly).
+
+En WebAssembly una llamada indirecta debe coincidir exactamente con la firma de la función
+(número y tipo de argumentos); si no, el programa aborta. En x86/ARM sobra un argumento y
+no pasa nada, por eso no se nota en escritorio. Válido en cualquier sistema; candidato a
+enviarse a upstream.
+
+- main-cli.c: el manejador de "activate" no declaraba user_data (siril-cli abortaba al
+  arrancar en wasm, W7).
+- preprocess.c: g_strdup pasado como GCopyFunc (2 argumentos) a g_slist_copy_deep.
+
+Encontrados con tools/avisos-casts.py + tools/casts-wasm.py y ejecutando en Node.
+
+--- a/src/core/preprocess.c
++++ b/src/core/preprocess.c
+@@ -402,9 +402,15 @@ int prepro_prepare_hook(struct generic_seq_args *args) {
+ 	return 0;
+ }
+ 
++/* GCopyFunc recibe (src, data): g_strdup no se puede pasar con un cast (en WebAssembly la
++ * llamada indirecta debe coincidir con la firma exacta) */
++static gpointer copy_history_line(gconstpointer src, gpointer data) {
++	return g_strdup(src);
++}
++
+ int prepro_image_hook(struct generic_seq_args *args, int out_index, int in_index, fits *fit, rectangle *_, int threads) {
+ 	struct preprocessing_data *prepro = args->user;
+-	GSList *history = g_slist_copy_deep(prepro->history, (GCopyFunc)g_strdup, NULL);
++	GSList *history = g_slist_copy_deep(prepro->history, copy_history_line, NULL);
+ 
+ 	if (prepro->use_dark_optim && prepro->use_dark) {
+ 		if (darkOptimization(fit, prepro, in_index, history)) {
+--- a/src/main-cli.c
++++ b/src/main-cli.c
+@@ -150,7 +150,7 @@ static void global_initialization() {
+ 
+ }
+ 
+-static void siril_app_activate(GApplication *application) {
++static void siril_app_activate(GApplication *application, gpointer user_data) {
+ 	/*
+ 	 * Force C locale for numbers to avoid "," being used as decimal separator.
+ 	 * Called here and not in main() because setlocale(LC_ALL, "") is called as

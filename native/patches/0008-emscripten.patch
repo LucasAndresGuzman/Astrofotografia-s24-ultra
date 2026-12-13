@@ -1,0 +1,106 @@
+Asunto: Compilar Siril para la web con Emscripten (WebAssembly).
+
+- meson.build: Emscripten se trata como Linux (libc musl), sin -rdynamic (exportaría todos
+  los símbolos) ni -lrt.
+- io/ser.h: fseeko/ftello también con Emscripten (si no, caía en _fseeki64 de Windows).
+- core/OS_utils.c: memoria disponible y usada a partir del montón de WebAssembly (no hay
+  /proc/meminfo; sin esto Siril creería tener 0 bytes libres).
+- io/siril_pythonmodule.c: no preparar el entorno de Python al arrancar (no hay fork ni
+  Python; con NODERAWFS tocaba el venv real de la máquina).
+
+--- a/meson.build
++++ b/meson.build
+@@ -113,8 +113,10 @@ message('Host os: ' + host_os)
+ 
+ # Android es Linux por debajo (clang define __linux__); sin librt.
+ platform_android = host_os == 'android'
++# Emscripten (versión web): un Unix con libc musl, como Linux salvo -rdynamic y -lrt.
++platform_emscripten = host_os == 'emscripten'
+ platform_linux = (
+-  host_os.contains('linux') or platform_android
++  host_os.contains('linux') or platform_android or platform_emscripten
+ )
+ 
+ platform_windows = (
+@@ -178,8 +180,11 @@ if enable_arch_native
+ endif
+ 
+ if platform_linux
+-  siril_link_arg += ['-rdynamic']
+-  if not platform_android
++  # En Emscripten -rdynamic exportaría todos los símbolos (y libc no trae librt aparte)
++  if not platform_emscripten
++    siril_link_arg += ['-rdynamic']
++  endif
++  if not platform_android and not platform_emscripten
+     siril_link_arg += '-lrt' # for shm_open()
+   endif
+ elif platform_bsd
+--- a/src/core/OS_utils.c
++++ b/src/core/OS_utils.c
+@@ -45,6 +45,10 @@
+ 
+ #include <gio/gunixinputstream.h>
+ #endif
++#ifdef __EMSCRIPTEN__
++#include <emscripten/heap.h>
++#include <malloc.h>
++#endif
+ #if defined(__unix__) || defined(OS_OSX)
+ #include <sys/param.h>		// define or not BSD macro
+ #endif
+@@ -263,7 +267,11 @@ static gint64 find_space(const gchar *name) {
+  * @return
+  */
+ static guint64 get_used_RAM_memory() {
+-#if defined(__linux__) || defined(__CYGWIN__)
++#if defined(__EMSCRIPTEN__)
++	/* Web: memoria reservada con malloc dentro del montón de WebAssembly */
++	struct mallinfo mi = mallinfo();
++	return (guint64) mi.uordblks;
++#elif defined(__linux__) || defined(__CYGWIN__)
+ 	static gboolean initialized = FALSE;
+ 	static long page_size;
+ 	static gint fd = -1;
+@@ -667,7 +675,13 @@ void log_num_procs() {
+  * @return available memory in Bytes, 0 if it fails.
+  */
+ guint64 get_available_memory() {
+-#if defined(__linux__) || defined(__CYGWIN__)
++#if defined(__EMSCRIPTEN__)
++	/* Web: lo que aún puede crecer el montón de WebAssembly (hasta MAXIMUM_MEMORY) más lo
++	 * libre dentro de lo ya reservado. No hay /proc/meminfo. */
++	struct mallinfo mi = mallinfo();
++	size_t max = emscripten_get_heap_max(), size = emscripten_get_heap_size();
++	return (guint64) (max > size ? max - size : 0) + (guint64) mi.fordblks;
++#elif defined(__linux__) || defined(__CYGWIN__)
+ 	static super_bool initialized_cgroups = BOOL_NOT_SET;
+ 	static gboolean initialized_meminfo = FALSE;
+ 
+--- a/src/io/ser.h
++++ b/src/io/ser.h
+@@ -22,8 +22,8 @@
+ #include <sys/param.h>		// define or not BSD macro
+ #endif
+ 
+-#ifdef __linux__
+-#define fseek64 fseeko  // Linux
++#if defined(__linux__) || defined(__EMSCRIPTEN__)
++#define fseek64 fseeko  // Linux, Emscripten (web)
+ #define ftell64 ftello  // Linux
+ #elif defined (OS_OSX)
+ #define fseek64 fseeko  // OS X
+--- a/src/io/siril_pythonmodule.c
++++ b/src/io/siril_pythonmodule.c
+@@ -3474,6 +3474,11 @@ static gpointer initialize_python_venv(gpointer user_data) {
+ }
+ 
+ void initialize_python_venv_in_thread() {
++#ifdef __EMSCRIPTEN__
++	/* Web: no hay procesos (fork) ni Python. Sin esto intentaba crear o reparar un venv en
++	 * cada arranque. No se marca como en curso, así nadie se queda esperando. */
++	return;
++#endif
+ 	/* Blocking rather than a trylock: the critical section is a flag check and
+ 	 * a g_thread_new(), and a caller that lost the trylock used to return
+ 	 * having neither started an initialisation nor waited for one.  Holding the
