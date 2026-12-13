@@ -3,7 +3,7 @@
 //
 // Protocolo con la página (siril.js):
 //   página → worker  {id, op, ...}        op: iniciar | ejecutar | escribir | leer | listar |
-//                                              borrar | cancelar
+//                                              borrar | memoria | cancelar
 //   worker → página  {id, ok, resultado}  o  {id, ok:false, error}
 //                    {evento}             registro, progreso, comando (ver siril_puente.h)
 // El motor corre en un hilo propio dentro del módulo (siril_puente.c); este worker solo
@@ -32,7 +32,14 @@ function recoger() {
   api.liberar(p);
   for (const linea of texto.split('\n')) {
     if (!linea) continue;
-    const e = JSON.parse(linea);
+    let e;
+    try {
+      e = JSON.parse(linea);
+    } catch {
+      // una línea rota no debe llevarse por delante el resto del lote (W11)
+      postMessage({ evento: { tipo: 'salida', texto: `evento no válido: ${linea}`, error: true } });
+      continue;
+    }
     if (e.tipo === 'listo') {
       if (listo) { listo({ version: e.version, carpeta: raiz, almacenamiento }); listo = null; }
       continue;
@@ -63,6 +70,7 @@ async function iniciar(msg) {
     liberar: M.cwrap('siril_puente_liberar', null, ['number']),
     ocupado: M.cwrap('siril_puente_ocupado', 'number', []),
     cancelar: M.cwrap('siril_puente_cancelar', null, []),
+    memoria: M.cwrap('siril_puente_memoria', 'number', []),
     opfs: M._siril_puente_montar_opfs ? M.cwrap('siril_puente_montar_opfs', 'number', ['string']) : null,
   };
   if (msg.almacenamiento === 'opfs') {
@@ -132,6 +140,13 @@ onmessage = async ({ data: msg }) => {
         borrar(msg.ruta);
         responder(id, true);
         break;
+      case 'memoria': {
+        const p = api.memoria();
+        const m = JSON.parse(M.UTF8ToString(p));
+        api.liberar(p);
+        responder(id, m);
+        break;
+      }
       case 'cancelar':
         api.cancelar();
         responder(id, true);

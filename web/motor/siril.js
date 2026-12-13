@@ -88,6 +88,13 @@ export class MotorSiril {
     return { estado: 'ok', comandos: hechos };
   }
 
+  /**
+   * Memoria del motor en bytes: {reservada (máximo usado en wasm), en_uso, maxima,
+   * disponible (lo que Siril cree que puede usar), hilos}.
+   * @returns {Promise<{reservada?:number,en_uso?:number,maxima?:number,disponible:number,hilos:number}>}
+   */
+  memoria() { return this.#pedir({ op: 'memoria' }); }
+
   /** Cancela el comando en marcha y los que esperan en la cola. */
   cancelar() { return this.#pedir({ op: 'cancelar' }); }
 

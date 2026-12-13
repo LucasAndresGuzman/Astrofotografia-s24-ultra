@@ -44,6 +44,10 @@
 #ifdef PUENTE_OPFS
 #include <emscripten/wasmfs.h>
 #endif
+#ifdef __EMSCRIPTEN__
+#include <emscripten/heap.h>
+#include <malloc.h>
+#endif
 
 /* Globales que main-cli.c define en siril-cli */
 cominfo com;
@@ -100,6 +104,7 @@ static void puente_log(const char *msg, const char *color) {
 static void puente_progreso(double fraccion, const char *msg) {
 	/* Siril avisa del progreso de cada toma o incluso de cada fila: como mucho un evento cada
 	 * 100 ms salvo que cambie el texto, empiece (0) o termine (1). */
+	if (isnan(fraccion)) fraccion = -1;   /* "nan" rompería el JSON */
 	gint64 ahora = g_get_monotonic_time();
 	gboolean texto = msg && msg[0];
 	if (fraccion == PROGRESS_NONE && !texto) return;
@@ -257,11 +262,14 @@ int siril_puente_montar_opfs(const char *ruta) {
 int siril_puente_enviar(const char *linea) {
 	if (!cola || !linea) return -1;
 	orden *o = g_new(orden, 1);
-	o->id = g_atomic_int_add(&siguiente_id, 1) + 1;
+	int id = g_atomic_int_add(&siguiente_id, 1) + 1;
+	o->id = id;
 	o->linea = g_strdup(linea);
 	g_atomic_int_inc(&pendientes);
+	/* tras el push la orden es del hilo del motor, que puede ejecutarla y liberarla antes de
+	 * volver de aquí: no se toca más (leer o->id después devolvía basura a veces, W11) */
 	g_async_queue_push(cola, o);
-	return o->id;
+	return id;
 }
 
 char *siril_puente_eventos(void) {
@@ -277,6 +285,21 @@ char *siril_puente_eventos(void) {
 
 void siril_puente_liberar(char *texto) {
 	g_free(texto);
+}
+
+char *siril_puente_memoria(void) {
+	GString *e = g_string_new("{");
+#ifdef __EMSCRIPTEN__
+	/* la memoria de wasm solo crece: su tamaño es el máximo que se ha necesitado */
+	struct mallinfo mi = mallinfo();
+	g_string_append_printf(e, "\"reservada\":%zu,\"en_uso\":%zu,\"maxima\":%zu",
+			emscripten_get_heap_size(), (size_t) mi.uordblks, emscripten_get_heap_max());
+	g_string_append_c(e, ',');
+#endif
+	/* lo que Siril cree que puede usar (decide cuántas imágenes procesa a la vez) */
+	g_string_append_printf(e, "\"disponible\":%" G_GUINT64_FORMAT ",\"hilos\":%d}",
+			(guint64) get_available_memory(), com.max_thread);
+	return g_string_free(e, FALSE);
 }
 
 int siril_puente_ocupado(void) {

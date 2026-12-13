@@ -2,7 +2,8 @@
 # Compila el motor web de Siril (W9): libsiril.a de build/siril-wasm + el puente
 # native/puente/siril_puente.c, como módulo de Emscripten para cargar en un Web Worker
 # (o en Node para pruebas). Necesita antes tools/build-siril-wasm.sh.
-#   tools/build-siril-web.sh          (DEPURAR=1: con nombres de función en las trazas)
+#   tools/build-siril-web.sh          (DEPURAR=1: con nombres de función en las trazas;
+#                                      ENLACE_EXTRA="…": objetos u opciones de enlace extra)
 # Salida: build/siril-web/siril-motor.js y siril-motor.wasm
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -41,7 +42,8 @@ for a in args:
     if a.endswith("main-cli.c.o"): a = f"{o}/siril_puente.o"
     nuevo.append(a)
 exportadas = ",".join("_siril_puente_" + f for f in
-                      ("iniciar", "montar_opfs", "enviar", "eventos", "liberar", "ocupado", "cancelar"))
+                      ("iniciar", "montar_opfs", "enviar", "eventos", "liberar", "memoria", "ocupado",
+                       "cancelar"))
 nuevo += ["-o", f"{o}/siril-motor.js",
           "-sMODULARIZE=1", "-sEXPORT_ES6=1", "-sEXPORT_NAME=crearMotorSiril",
           "-sENVIRONMENT=web,worker,node",
@@ -51,12 +53,14 @@ nuevo += ["-o", f"{o}/siril-motor.js",
           # WasmFS: sistema de archivos en C++ con un motor para OPFS (archivos en disco del
           # navegador, sin pasar por la memoria wasm)
           "-sWASMFS=1",
-          # hilos ya creados al arrancar: crear un Worker nuevo exige volver al bucle de
-          # eventos, y Siril crea hilos desde el hilo principal del módulo
-          "-sPTHREAD_POOL_SIZE=8",
+          # Workers creados al arrancar: uno por núcleo para OpenMP (W11), más el hilo del
+          # motor y el de OPFS. Así una región paralela no espera a que se cree un Worker
+          # (crearlo exige volver al bucle de eventos del hilo principal del módulo).
+          "-sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency+2",
           "-sINITIAL_MEMORY=64MB"]
 if os.environ.get("DEPURAR"):
     nuevo.append("--profiling-funcs")   # nombres de función en las trazas
+nuevo += shlex.split(os.environ.get("ENLACE_EXTRA", ""))  # depuración: objetos u opciones extra
 subprocess.run(nuevo, cwd=b, check=True)
 PY
 ls -la "$O"/siril-motor.*

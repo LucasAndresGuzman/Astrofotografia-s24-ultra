@@ -2,7 +2,8 @@
 <!-- apilar.html — prueba W9: apila el conjunto de referencia a través de la API del motor.
      SPDX-License-Identifier: GPL-3.0-or-later
      La sirve tools/test-siril-web.sh: /motor/ (API + motor), /datos/ (tomas), /referencia/
-     (pipeline.ssf). ?almacenamiento=opfs|memoria. Escribe "FIN OK" o "FALLO" en la consola. -->
+     (pipeline.ssf). ?almacenamiento=opfs|memoria, ?hilos=N (setcpu N antes de apilar; W11), ?depurar (todo el registro).
+     Escribe "FIN OK" o "FALLO" en la consola. -->
 <meta charset="utf-8">
 <title>Prueba W9 · apilar por la API</title>
 <pre id="salida"></pre>
@@ -43,7 +44,13 @@ try {
     if (e.texto) ultimo = e.texto;
     if (e.fraccion === 1 || e.texto) log('  progreso: ' + t);
   };
-  motor.alRegistro = (e) => { if (/error|fail/i.test(e.texto)) log('  registro: ' + e.texto); };
+  const depurar = parametros.has('depurar');  // todo el registro, con tiempos
+  motor.alRegistro = (e) => {
+    if (depurar) console.log(`[${(performance.now() / 1000).toFixed(1)}] ${e.texto}`);
+    else if (/error|fail/i.test(e.texto)) log('  registro: ' + e.texto);
+  };
+  if (depurar) motor.alSalida = (e) => { if (e.error) console.log(`[stderr] ${e.texto}`); };
+  if (depurar) motor.alComando = (e) => console.log(`[${(performance.now() / 1000).toFixed(1)}] comando ${e.id} ${e.estado} ${e.linea}`);
 
   // 1. subir las tomas
   const lista = (await (await fetch('/datos/')).json()).filter((a) => a.nombre.endsWith('.fits'));
@@ -53,6 +60,12 @@ try {
   const enMotor = await motor.listar('lights');
   log(`tomas escritas: ${enMotor.length} (${enMotor.reduce((s, a) => s + a.tam, 0)} bytes)`);
   if (enMotor.length !== lista.length) throw new Error('faltan tomas');
+
+  // hilos de OpenMP (por defecto, uno por núcleo)
+  if (parametros.get('hilos')) {
+    const h = await motor.ejecutar(`setcpu ${parametros.get('hilos')}`);
+    if (h.estado !== 'ok') throw new Error('setcpu falló');
+  }
 
   // 2. el pipeline de referencia, comando a comando
   const script = await (await fetch('/referencia/pipeline.ssf')).text();
@@ -65,6 +78,10 @@ try {
     throw new Error(`el script terminó en "${ult.linea}" con estado ${r.estado}`);
   }
   log(`apilado en ${((performance.now() - t1) / 1000).toFixed(1)} s`);
+  const mem = await motor.memoria();
+  const mb = (b) => (b / 2 ** 20).toFixed(0);
+  log(`memoria: reservada ${mb(mem.reservada)} MB (máximo usado), en uso ${mb(mem.en_uso)} MB, ` +
+      `límite ${mb(mem.maxima)} MB, disponible para Siril ${mb(mem.disponible)} MB; hilos: ${mem.hilos}`);
 
   // 3. resultado: leer por la API y subirlo para medirlo
   const resultado = await motor.leer('result.fit');

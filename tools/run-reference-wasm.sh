@@ -70,7 +70,7 @@ if [[ -x $LINUX ]]; then
   t=$(date +%s%N)
   "$LINUX" -d "$W/nativo" -s "$ROOT/data/reference/pipeline.ssf" > "$W/nativo/siril.log" 2>&1 ||
     { tail -20 "$W/nativo/siril.log"; exit 1; }
-  echo "  terminado en $(ms "$t") ms (con OpenMP; wasm: $T_WASM ms con 1 hilo)"
+  echo "  terminado en $(ms "$t") ms (con OpenMP; wasm: $T_WASM ms)"
   metricas "$W/nativo"
   python3 -I - "$W/wasm/metrics.json" "$W/nativo/metrics.json" <<'PY'
 import json, sys

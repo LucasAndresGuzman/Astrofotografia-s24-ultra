@@ -53,8 +53,11 @@ if [[ -x $LINUX ]]; then
   (cd "$W/linux" && "$LINUX" -d "$PWD" -s prueba.ssf > siril.log 2>&1) || true
   a="$(grep -m1 'B&W layer' "$W/wasm/siril.log")"; b="$(grep -m1 'B&W layer' "$W/linux/siril.log")"
   [[ $a == "$b" ]] && echo "  estadística inicial idéntica" || { echo "  estadística distinta:"; echo "  $a"; echo "  $b"; exit 1; }
+  # idénticos salvo la tarjeta DATE (hora de creación del archivo, al segundo)
+  sin_fecha() { python3 -I -c 'import re,sys; sys.stdout.buffer.write(re.sub(rb"DATE    = .{70}", b"", open(sys.argv[1], "rb").read()))' "$1"; }
   for f in magnitud.fit fase.fit; do
-    cmp -s "$W/wasm/$f" "$W/linux/$f" && echo "  $f idéntico" || { echo "  $f DISTINTO"; exit 1; }
+    cmp -s <(sin_fecha "$W/wasm/$f") <(sin_fecha "$W/linux/$f") && echo "  $f idéntico" ||
+      { echo "  $f DISTINTO"; exit 1; }
   done
   echo "  final (tras rotate de OpenCV; difiere en el contorno del recorte, ver notas W7):"
   echo "    wasm:  $(grep 'B&W layer' "$W/wasm/siril.log" | tail -1 | sed 's/.*Mean/Mean/')"

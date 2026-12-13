@@ -31,3 +31,13 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `test-pagina-web.sh` + `test-pagina-web.mjs` (W10): la página `web/app` de extremo a extremo
   en Chromium (móvil y escritorio): elegir, apilar, cancelar, vista previa, descargas y
   capturas en `build/prueba-pagina/`.
+- `regiones-omp.py` (W11): cuenta los argumentos de cada región OpenMP de Siril (IR de LLVM,
+  `__kmpc_fork_call`) y falla si alguna supera el límite del runtime de Emscripten (32).
+- `medir-web.sh` (W11): tiempos (convert, register, stack) y memoria del apilado en Chromium
+  con 1, 2, 4… hilos (`setcpu`), mediana de `REPETICIONES` ejecuciones; `ALMACENAMIENTO=opfs`
+  para medir con OPFS. Registros en `build/medir-web/`.
+- `pilas-navegador.mjs` (W11): con el protocolo de depuración de Chrome pausa cada Worker de
+  una página colgada y vuelca su pila (para cuelgues entre hilos de wasm).
+- `futex-troceado.sh` (W11): compila un `emscripten_futex_wait` que espera en trozos de
+  200 ms, para que los hilos bloqueados se puedan pausar al depurar. Se enlaza con
+  `ENLACE_EXTRA=build/depuracion/futex-troceado.o DEPURAR=1 tools/build-siril-web.sh`.

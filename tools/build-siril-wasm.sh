@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Compila Siril para WebAssembly (wasm32, etapa W) con Emscripten. Mismo método que
-# tools/build-siril-android.sh; sin OpenMP por ahora (W7).
+# tools/build-siril-android.sh; con OpenMP desde W11.
 #  1. copia siril/ (submódulo, no se toca) a build/siril-src y aplica native/patches/*.patch;
 #  2. configura con los cross-files de Emscripten, el prefijo wasm32 y las mismas opciones
-#     que Android salvo OpenMP;
+#     que Android;
 #  3. compila con "ninja -k 0" (sigue tras los errores) y resume los errores en
 #     build/siril-wasm-errores.txt.
-#   tools/build-siril-wasm.sh [--solo-configurar]
+#   [SIMD=0] tools/build-siril-wasm.sh [--solo-configurar]
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/tools/emsdk-env.sh" >/dev/null
@@ -40,8 +40,14 @@ done
 #  -O2 también al enlazar: si no, emcc enlaza las variantes de depuración de libc y libc++.
 #  Memoria que crece hasta 4 GB (máximo de wasm32; por defecto queda fija en 16 MB).
 #  Pilas de 8 MB (hilo principal) y 2 MB (resto de hilos): por defecto son 64 KB.
+#  OpenMP (W11): el runtime lo pone Emscripten (libopenmp de LLVM) al enlazar con -fopenmp,
+#  que añade dependency('openmp') de Meson.
 #  NODERAWFS + EXIT_RUNTIME: versión de prueba para Node con acceso a los archivos de la
 #  máquina (W7/W8). La del navegador (W9) usará otro sistema de archivos.
+#  SIMD de WebAssembly (-msimd128) también en Siril (W11: −10 % de tiempo con 1 hilo, mismas
+#  métricas). No añade requisitos: FFTW y OpenCV ya lo usan (Chrome 91+, Firefox 89+,
+#  Safari 16.4+). SIMD=0 lo quita, para comparar.
+SIMD_ARG=""; [[ ${SIMD:-1} == 1 ]] && SIMD_ARG="'-msimd128'"
 mkdir -p "$ROOT/build"
 SIRIL_INI="$ROOT/build/siril-wasm.ini"
 cat > "$SIRIL_INI" <<INI
@@ -50,7 +56,11 @@ siril_link = ['-L' + pfx / 'lib', '-pthread', '-fwasm-exceptions', '-sSUPPORT_LO
   '-O2', '-sALLOW_MEMORY_GROWTH=1', '-sMAXIMUM_MEMORY=4GB', '-sSTACK_SIZE=8MB',
   '-sDEFAULT_PTHREAD_STACK_SIZE=2MB', '-sNODERAWFS=1', '-sEXIT_RUNTIME=1']
 
+siril_c = ['-I' + pfx / 'include', '-pthread', '-sSUPPORT_LONGJMP=wasm'] + [$SIMD_ARG]
+
 [built-in options]
+c_args = common_args + siril_c
+cpp_args = common_args + siril_c + ['-fwasm-exceptions']
 c_link_args = common_link_args + siril_link
 cpp_link_args = common_link_args + siril_link
 INI
@@ -65,7 +75,7 @@ meson setup "$B" "$SRC" \
   --cross-file "$ROOT/native/cross/wasm32-emscripten.ini" \
   --cross-file "$INI" --cross-file "$SIRIL_INI" \
   --buildtype=release --default-library=static \
-  -Dgtk=false -Dopenmp=false -Dlibraw=true -Dlibtiff=true -Dlibjpeg=true -Dlibpng=true \
+  -Dgtk=false -Dopenmp=true -Dlibraw=true -Dlibtiff=true -Dlibjpeg=true -Dlibpng=true \
   -Dexiv2=false -Dlibcurl=false -Dsqlite=false -Dlibjxl=false -Dlibheif=false -DlibXISF=false \
   -Dffms2=false -Dffmpeg=false -Dlibgit2=false -Dcriterion=false -Darch_native=false \
   -Drelocatable-bundle=yes > "$LOG" 2>&1

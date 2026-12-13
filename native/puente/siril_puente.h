@@ -39,6 +39,12 @@ int siril_puente_enviar(const char *linea);
 char *siril_puente_eventos(void);
 void siril_puente_liberar(char *texto);
 
+/* Memoria en JSON (liberar con siril_puente_liberar), en bytes: {"reservada": memoria wasm
+ * reservada (solo crece: es el máximo usado), "en_uso": la ocupada por malloc ahora,
+ * "maxima": límite de la memoria wasm, "disponible": la que Siril cree que puede usar,
+ * "hilos": hilos de OpenMP de Siril}. Fuera de wasm solo "disponible" e "hilos". */
+char *siril_puente_memoria(void);
+
 /* 1 si hay un comando en marcha o en cola, 0 si no. */
 int siril_puente_ocupado(void);
 

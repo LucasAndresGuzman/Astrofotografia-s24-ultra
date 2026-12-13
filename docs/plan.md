@@ -71,6 +71,7 @@ Se verifica entera en la nube con Chromium sin interfaz (Playwright), sin depend
 | W9 | **Puente JavaScript**<br>Motor en un Web Worker, sistema de archivos del navegador (OPFS) y API de comandos con registro y progreso. | Prueba en Chromium: apila por la API. |
 | W10 | **Página mínima**<br>Elegir fotos, apilar, ver y descargar el resultado. Base de la interfaz común. | Prueba de extremo a extremo en Chromium con capturas. |
 | W11 | **Hilos y memoria**<br>Aislamiento entre orígenes (COOP/COEP) para los hilos en el navegador, límites de memoria. (Las dependencias ya se compilan con pthreads desde W4.) | Tiempos y memoria medidos; usa varios núcleos. |
+| W11b | **OPFS rápido**<br>Averiguar por qué OPFS es ~24× más lento que la memoria (W9) y corregirlo: trabajar en memoria y copiar a OPFS solo entradas y resultados, E/S por bloques grandes o un backend propio. Así las tomas no ocupan el montón de wasm en el móvil. | Apilado en OPFS a menos de 2× el tiempo en memoria, mismas métricas. |
 | W12 | **Publicación web** 👤<br>GitHub Pages con integración continua; prueba en el Chrome de tu Galaxy. | La página funciona en tu navegador. |
 
 ## Etapa D · Núcleo como biblioteca y puente JNI (Fase 1 del informe)

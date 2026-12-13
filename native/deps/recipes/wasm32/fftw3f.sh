@@ -1,7 +1,8 @@
-# Ajuste wasm32: sin NEON (es de ARM) y sin hilos ni OpenMP por ahora (llegan en W11).
+# Ajuste wasm32: sin NEON (es de ARM). Hilos con pthreads (libfftw3f_threads, W11); sin la
+# variante OpenMP: Siril usa la de pthreads con su callback de OpenMP.
 # SIMD: el "generic-simd128" de FFTW usa vectores de GCC/clang, que con -msimd128 se traducen
 # al SIMD de WebAssembly (Chrome 91+, Firefox 89+, Safari 16.4+).
-ARGS=(--enable-float --enable-generic-simd128 --disable-fortran --disable-doc)
+ARGS=(--enable-float --enable-generic-simd128 --enable-threads --disable-fortran --disable-doc)
 CFLAGS_EXTRA="-msimd128"
 TEST_LIBS=""
 TEST_C='#include <fftw3.h>
