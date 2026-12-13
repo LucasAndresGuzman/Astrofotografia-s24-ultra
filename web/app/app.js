@@ -271,6 +271,8 @@ async function arrancar() {
       motor = await obtenerMotor({ almacenamiento: 'memoria' });
     }
     motor.alRegistro = registrar;
+    // stderr del motor (errores de Emscripten, de OPFS…): a la consola, para depurar
+    motor.alSalida = (e) => { if (e.error) console.warn(`[motor] ${e.texto}`); };
     motor.alProgreso = (e) => { if (ocupado) progreso(e.fraccion, e.texto); };
     $('version').textContent = motor.version.replace(/^unreleased /, '');
     // versión publicada del sitio (la pone tools/montar-web.sh), para los informes de prueba

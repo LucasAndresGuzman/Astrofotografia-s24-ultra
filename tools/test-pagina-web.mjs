@@ -49,7 +49,7 @@ function comprobar(cond, texto) {
 // CHROMIUM=ruta: otro Chrome (p. ej. Chrome for Testing de otra versión, W12)
 const navegador = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 let rc = 0;
-let paginaActual = null, dirActual = null, erroresActual = [];
+let paginaActual = null, dirActual = null, consolaActual = [];
 try {
   for (const [nombre, opciones] of Object.entries(VISTAS)) {
     console.log(`== ${nombre} (${opciones.viewport.width}×${opciones.viewport.height})`);
@@ -59,9 +59,11 @@ try {
     const pagina = await ctx.newPage();
     paginaActual = pagina; dirActual = dir;
     const errores = [];
-    erroresActual = errores;
+    const consola = [];   // avisos y errores, para el informe de fallo
+    consolaActual = consola;
     pagina.on('pageerror', (e) => errores.push(e.message));
     pagina.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') consola.push(`${m.type()}: ${m.text()}`);
       if (m.type() === 'error' || m.text().includes('OPFS no disponible')) errores.push(m.text());
     });
     const captura = (n) => pagina.screenshot({ path: path.join(dir, n), fullPage: true });
@@ -172,8 +174,8 @@ try {
       }));
       console.log(`  aviso: ${estado.aviso}\n  progreso: ${estado.progreso}\n  etapas: ${estado.etapas}`);
       console.log(`  almacenamiento: ${await almacenamiento(paginaActual)}`);
-      if (erroresActual.length)
-        console.log('  errores de la consola:\n' + erroresActual.slice(-20).join('\n').replace(/^/gm, '    '));
+      if (consolaActual.length)
+        console.log('  avisos y errores de la consola:\n' + consolaActual.slice(-30).join('\n').replace(/^/gm, '    '));
       console.log('  últimas líneas del registro de Siril:\n' + estado.registro.replace(/^/gm, '    '));
     } catch (e2) {
       console.log(`  (no se pudo leer el estado de la página: ${e2.message})`);
