@@ -1,12 +1,24 @@
-# Interfaz web (etapa W)
+# Interfaz web (etapas W y E)
 
-Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12).
+Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). Desde el
+2026-12-14 la etapa E se hace primero aquí, en la web.
 
-- `app/` — la interfaz: página de apilado (W10). `motor.js` decide de dónde sale el motor:
-  Siril en wasm en el navegador o, en la app (etapa D), el motor nativo con la misma API.
+- `app/` — la interfaz:
+  - `motor.js` decide de dónde sale el motor: Siril en wasm en el navegador o, en la app
+    (etapa D), el motor nativo con la misma API.
+  - Vistas (E1): cada vista es un `<div class="vista" data-vista="…">` de `index.html` y se
+    abre con `#/nombre`. `vistas.js` las muestra, marca la navegación y avisa al abrirlas
+    con `alAbrir`. La navegación va en una barra inferior en el móvil y en la cabecera en
+    escritorio. Vistas actuales: `apilar` (W10) y `ajustes`.
+  - Tema (E1): oscuro o rojo nocturno, en `data-tema` de `<html>`. Lo maneja `tema.js` y se
+    guarda en localStorage. En `app.css` todos los colores son variables y el modo rojo solo
+    las cambia. Las imágenes pasan por un filtro SVG que deja solo el rojo.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
-- `pruebas/` — páginas de prueba automáticas.
+- `pruebas/` — pruebas automáticas:
+  - `motor-simulado.js` (E1): motor falso con la API de siril.js, para probar la interfaz
+    sin wasm.
+  - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
 - `sw-aislamiento.js` — service worker para GitHub Pages (W12). Pages no deja poner las
   cabeceras COOP/COEP; este las añade y `app/aislamiento.js` lo registra y recarga una vez.
   Va en la raíz del sitio para cubrir `app/` y `motor/`.
@@ -19,7 +31,8 @@ node tools/servidor-web.mjs /app/=web/app /motor/=web/motor:build/siril-web
 # → http://127.0.0.1:8090/app/
 ```
 
-Pruebas: `tools/test-siril-web.sh` (API, W9) y `tools/test-pagina-web.sh` (página, W10).
+Pruebas: `tools/test-siril-web.sh` (API, W9), `tools/test-pagina-web.sh` (página, W10) y
+`tools/capturas-web.sh` (capturas de la interfaz con el motor simulado, E1).
 `SITIO=1 tools/test-pagina-web.sh` prueba el sitio publicable como en GitHub Pages (W12).
 
 Publicación (W12): `tools/montar-web.sh` arma `build/sitio`. `.github/workflows/web.yml` lo

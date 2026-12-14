@@ -1,6 +1,9 @@
-// app.js — página mínima de apilado (bloque W10): elegir fotos, apilar, ver y descargar.
+// app.js — interfaz común: apilado (W10: elegir fotos, apilar, ver y descargar), vistas y
+// tema (E1).
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { obtenerMotor } from './motor.js';
+import { iniciarVistas, alAbrir } from './vistas.js';
+import { iniciarTema } from './tema.js';
 import { asegurarAislamiento } from './aislamiento.js';
 import { tomasDeEjemplo } from './ejemplo.js';
 
@@ -221,6 +224,25 @@ async function bajar(ruta, nombre, tipo) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+// ── Ajustes: datos del motor ────────────────────────────────────────────────
+
+const MB = (b) => `${Math.round(b / 2 ** 20)} MB`;
+async function datosMotor() {
+  const dato = (n, t) => { document.querySelector(`#datos-motor [data-dato="${n}"]`).textContent = t; };
+  if (!motor) return;
+  dato('version', motor.version.replace(/^unreleased /, ''));
+  dato('tipo', motor.tipo ?? (globalThis.SirilNativo ? 'nativo (app)' : 'WebAssembly en el navegador'));
+  dato('almacenamiento', motor.almacenamiento === 'opfs'
+    ? 'disco del navegador (OPFS)' : 'memoria (se pierden al cerrar)');
+  try {
+    const m = await motor.memoria();
+    dato('hilos', String(m.hilos));
+    dato('memoria', m.reservada !== undefined
+      ? `${MB(m.reservada)} reservados de ${MB(m.maxima)} · Siril cree disponibles ${MB(m.disponible)}`
+      : `Siril cree disponibles ${MB(m.disponible)}`);
+  } catch { /* motor ocupado o sin el dato: se queda el guion */ }
+}
+
 // ── Arranque ────────────────────────────────────────────────────────────────
 
 function enlazar() {
@@ -259,6 +281,9 @@ async function ejemplo() {
 }
 
 async function arrancar() {
+  iniciarTema();
+  iniciarVistas();
+  alAbrir('ajustes', datosMotor);
   enlazar();
   actualizarBotones();
   // en GitHub Pages, el service worker pone el aislamiento que necesitan los hilos (W12);
@@ -285,6 +310,7 @@ async function arrancar() {
     const web = document.querySelector('meta[name="version-web"]')?.content;
     if (web) $('version').textContent += ` · web ${web}`;
     estadoMotor('listo', 'Motor listo');
+    if (document.documentElement.dataset.vista === 'ajustes') datosMotor();
   } catch (e) {
     estadoMotor('error', 'Motor no disponible');
     aviso(`No se pudo arrancar el motor de Siril: ${e.message}` +

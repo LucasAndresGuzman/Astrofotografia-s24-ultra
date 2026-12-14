@@ -107,6 +107,11 @@ jobs:
           df -h / /tmp
           SITIO=1 tools/test-pagina-web.sh
 
+      # comprobaciones de la interfaz con el motor simulado (navegación, modo rojo); sin
+      # comparar con web/pruebas/capturas/: las fuentes del runner no son las de referencia
+      - name: Capturas de la interfaz (E1)
+        run: SIN_COMPARAR=1 tools/capturas-web.sh
+
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio
 
@@ -125,6 +130,7 @@ jobs:
             build/prueba-pagina/escritorio/*.png
             build/prueba-pagina/servidor.log
             build/prueba-pagina/*/metrics.json
+            build/capturas/png/*.png
           if-no-files-found: ignore
 
   publicar:

@@ -3,7 +3,7 @@
 Cada bloque de trabajo dura unos 30 minutos y termina con commit y push.
 Al empezar un bloque, leer este archivo y continuar por el primer bloque pendiente.
 
-Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
+Leyenda: ✅ hecho · 🔄 en curso · ⏸ en pausa · ⏳ pendiente · 👤 necesita al usuario
 
 ## Etapa A · Entorno y referencia
 
@@ -41,8 +41,8 @@ Leyenda: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 necesita al usuario
 | C3 Revisión para la ejecución | ✅ | 2026-12-11 | Sin parches nuevos: todo con variables de entorno (`native/runtime/siril-env.sh`: APPDIR, HOME, XDG_*, TMPDIR, FONTCONFIG_FILE). `tools/test-entorno.sh` (mksh + strace, con control negativo) todo OK. Riesgo anotado: `mem_ratio` 0,9 → `setmem 0.5` en la prueba. Ver `docs/notas/c3-ejecucion.md` |
 | C4 Paquete de prueba | ✅ | 2026-12-12 | `tools/build-paquete.sh` → `siril-android-arm64.tar.gz` (13 MB). readelf OK en los dos binarios (AArch64, linker64, solo bibliotecas del sistema, 16 KB, API 29). Las 20 tomas se generan en el teléfono (`generar-tomas.c`). `probar.sh`: 4 pruebas, 21 comprobaciones; autoprueba con binarios de Linux 21/21 y 5/5 métricas. Ver `docs/notas/c4-paquete.md` |
 | C4b Prueba con qemu-user | ✅ | 2026-12-12 | `tools/test-qemu.sh`: imagen oficial de Android 15 (API 35) → linker64, bionic, mksh, toybox y awk reales; **29/29** y métricas idénticas a Linux. 3 fallos que habrían salido en el Galaxy o la app: ondículas con rutas largas (parche **0006**, fallo de Siril), fuentes fuera del paquete (`XDG_DATA_DIRS`) y gráfico roto sin detectar (comprobación nueva; la causa concreta era de qemu). Versión corregida (`f33c0b2`). Ver `docs/notas/c4b-qemu.md` |
-| C5 Prueba en tu Galaxy 👤 | 🔄 | 2026-12-14 | Paquete de C4b enviado al usuario; esperando `resumen.txt` de `probar.sh` en Termux. Ver `docs/notas/c5-galaxy.md`. (antes C7) |
-| C6 Correcciones del dispositivo | ⏳ | | (antes C8) |
+| C5 Prueba en tu Galaxy 👤 | ⏸ | 2026-12-14 | En pausa por decisión del usuario (se adelanta la etapa E en la web). Paquete de C4b ya enviado; instrucciones de Termux en `docs/notas/c5-galaxy.md`. (antes C7) |
+| C6 Correcciones del dispositivo | ⏸ | | (antes C8) |
 
 ## Etapa W · Versión HTML (WebAssembly), antes de C5
 
@@ -63,6 +63,16 @@ Decisiones del 2026-12-12: versión HTML ahora; una sola interfaz HTML para la w
 | W11 Hilos y memoria | ✅ | 2026-12-13 | OpenMP en wasm con el `libopenmp` de Emscripten (límite de 32 argumentos por región; `tools/regiones-omp.py`: el máximo de Siril es justo 32), FFTW con hilos y SIMD de wasm también en Siril. Chromium (4 núcleos, COOP/COEP): **10,1 s → 7,9 s** de 1 a 4 hilos (alineación −40 %), SIMD −10 % con 1 hilo; montón de 677–804 MB. API `memoria()`. Encontrado y arreglado un uso tras liberar en el puente que colgaba la página con varios hilos. Métricas idénticas a Linux. Pendiente: OPFS lento → W11b. Ver `docs/notas/w11-hilos-memoria.md` |
 | W11b OPFS rápido | ✅ | 2026-12-13 | Causa: cada operación de E/S en OPFS cuesta ~300–600 µs fijos (un solo hilo de OPFS en WasmFS) y cfitsio iba en bloques de 2880 bytes (`tools/medir-opfs.sh`). Parche wasm de cfitsio con búfer stdio de 1 MB: apilar en OPFS **267 s → 11,7 s** (1,44× la memoria, que tarda 8,1 s) con 229 MB de memoria wasm frente a 881 MB; métricas idénticas. La página trabaja ya en OPFS (carpeta de sesión por pestaña con Web Locks, borra intermedios). Riesgo anotado: a veces el hilo de OPFS cae a un latido de 50 ms (visto 1 de 5 en la microprueba, nunca en Siril). Ver `docs/notas/w11b-opfs-rapido.md` |
 | W12 Publicación web 👤 | ✅ | 2026-12-14 | Service worker que pone COOP/COEP en GitHub Pages, sitio con `tools/montar-web.sh`, botón de 20 tomas de ejemplo generadas en el navegador (las de W8) y workflow `web.yml` (compila, prueba y publica). `SITIO=1 tools/test-pagina-web.sh` simula Pages (sin cabeceras, en subcarpeta): aislada, apila y métricas idénticas a W8. CI en verde (desde cero; destapó la URL rota de lcms2, el servidor de cfitsio caído y el límite de OPFS en incógnito → la prueba usa perfil persistente). Repositorio hecho público y Pages activado el 2026-12-14: **publicado** en https://lucasandresguzman.github.io/Astrofotografia-s24-ultra/app/ (despliegue correcto). **Probado por el usuario en el Chrome del Galaxy S24 Ultra: funciona.** **Etapa W completa.** Ver `docs/notas/w12-publicacion-web.md` |
+
+## Etapa E · App mínima de procesado, primero en la web
+
+Decisión del 2026-12-14: C5, C6 y la etapa D en pausa; la interfaz de la etapa E se hace
+antes, en la web publicada, con el motor wasm. E7 (servicio en segundo plano) queda para
+después de D.
+
+| Bloque | Estado | Fecha | Notas |
+|---|---|---|---|
+| E1 Arquitectura y tema | ✅ | 2026-12-14 | Vistas por `#/nombre` (`vistas.js`; barra inferior en el móvil, en la cabecera en escritorio): Apilar y Ajustes (tema y datos del motor). Tema oscuro y **rojo nocturno** (solo rojo puro, imágenes con filtro, se recuerda y se aplica antes de pintar; botón de luna en la cabecera). Motor simulado con la API del motor por el hueco de `SirilNativo`. `tools/capturas-web.sh`: 24 capturas de referencia (móvil/escritorio × 2 temas × 6 estados), comprueba que el modo rojo no tiene ningún píxel verde o azul, navegación y tema; contraprueba OK. W10 y W12 siguen OK. Ver `docs/notas/e1-arquitectura-tema.md` |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -115,3 +125,5 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-14 · W12**: repositorio público y GitHub Pages activado; la web está publicada (https://lucasandresguzman.github.io/Astrofotografia-s24-ultra/app/). Con repositorio público los runners tienen 4 núcleos: la prueba de cancelar llegaba tarde (arreglada). Se quitó la comprobación previa de Pages, que fallaba en silencio. Pendiente: prueba en el Galaxy.
 - **2026-12-14 · W12**: el usuario abrió la web publicada en el Chrome de su Galaxy y funcionó. **Etapa W completa**: Siril corre en el navegador del teléfono con hilos y OPFS, publicado automáticamente en GitHub Pages. Siguiente: C5 (siril-cli nativo en el Galaxy).
 - **2026-12-14 · C5 (en curso)**: el paquete de C4b sigue vigente (los parches 0007-0009 son de WebAssembly) y se envía al teléfono por la conversación (la release de GitHub queda a la espera del permiso del usuario). Instrucciones para Termux en `docs/notas/c5-galaxy.md`. Falta el informe del Galaxy.
+- **2026-12-14 · Decisión**: C5 y C6 en pausa (el usuario prefiere seguir con la web); la etapa E se hace primero en la web publicada, con el motor wasm. Plan actualizado (E7 y lo propio de Android, tras D).
+- **2026-12-14 · E1**: la interfaz pasa a tener vistas con navegación y tema oscuro o rojo nocturno (comprobado píxel a píxel: sin verde ni azul). Motor simulado para probar la interfaz sin wasm y 24 capturas de referencia en `web/pruebas/capturas/`. Siguiente: E2 (modelo de proyecto en OPFS).

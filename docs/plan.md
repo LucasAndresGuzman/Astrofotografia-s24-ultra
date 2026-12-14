@@ -101,25 +101,32 @@ La primera versión usable: importar fotos, calibrar, alinear, apilar, estirar y
 > Decisión del 2026-12-12: pantallas en HTML compartidas con la web (no Compose). Las capturas
 > automáticas se hacen con Playwright/Chromium en vez de Roborazzi; lo propio de Android
 > (selector de archivos, servicio en segundo plano, galería) va por el puente de la etapa D.
+>
+> Decisión del 2026-12-14: **C5, C6 y la etapa D quedan en pausa** y la etapa E se hace antes,
+> en la web (la que está publicada en GitHub Pages), con el motor wasm. Cada bloque se termina
+> y se prueba en Chromium; el usuario lo puede probar en el Chrome del Galaxy cuando quiera.
+> Lo que solo tiene sentido en la app se aparta para después de D: E7 entero (servicio en
+> primer plano), el selector del sistema (SAF) de E4 y la galería de E12. E6 se escribe en
+> JavaScript en vez de Kotlin, y la beta E16 es la web publicada.
 
 | Bloque | Trabajo | Hecho cuando |
 |---|---|---|
 | E1 | **Arquitectura y tema**<br>Navegación de la interfaz HTML, tema oscuro y rojo nocturno; capturas automáticas con Playwright (móvil y escritorio). | Capturas de referencia generadas. |
-| E2 | **Modelo de proyecto**<br>Proyectos con carpetas lights, darks, flats y bias en almacenamiento interno. | Pruebas unitarias del repositorio de datos. |
+| E2 | **Modelo de proyecto**<br>Proyectos con carpetas lights, darks, flats y bias en almacenamiento interno (en la web, OPFS). | Pruebas unitarias del repositorio de datos. |
 | E3 | **Pantalla de proyectos**<br>Lista, crear, renombrar y borrar. | Captura y prueba de interfaz pasan. |
-| E4 | **Importación de fotos**<br>Selector múltiple del sistema (SAF), copia con progreso, clasificación por tipo. | Importa 50 archivos en la prueba. |
+| E4 | **Importación de fotos**<br>Selector múltiple (en la web, el del navegador; SAF tras D), copia con progreso, clasificación por tipo. | Importa 50 archivos en la prueba. |
 | E5 | **Pantalla del proyecto**<br>Recuento por tipo y miniaturas (incluida la vista previa de los DNG). | Captura de pantalla correcta. |
-| E6 | **Generador de scripts**<br>Kotlin que construye la secuencia de comandos de Siril según las opciones elegidas. | 12 casos de prueba con el script esperado. |
-| E7 | **Ejecución en segundo plano**<br>Servicio en primer plano y WorkManager con notificación de progreso. | El proceso sigue con la app en segundo plano. |
+| E6 | **Generador de scripts**<br>Módulo JavaScript que construye la secuencia de comandos de Siril según las opciones elegidas. | 12 casos de prueba con el script esperado. |
+| E7 | **Ejecución en segundo plano** (después de D)<br>Servicio en primer plano y WorkManager con notificación de progreso. | El proceso sigue con la app en segundo plano. |
 | E8 | **Pantalla de procesado**<br>Pasos, progreso, registro desplegable y botón cancelar. | Captura en estados: en curso, error y terminado. |
 | E9 | **Visor**<br>Zoom y desplazamiento con gestos; vista previa estirada. | Prueba de gestos pasa. |
 | E10 | **Edición 1: estirado**<br>Autostretch, asinh y GHT con deslizadores y vista previa con retardo. | Resultado igual al de siril-cli con los mismos valores. |
 | E11 | **Edición 2: fondo y color**<br>Extracción de gradiente, saturación y curvas. | Ídem. |
-| E12 | **Exportar y compartir**<br>TIFF, PNG, JPG y FITS; galería del sistema y menú compartir. | Los cuatro formatos se abren correctamente. |
+| E12 | **Exportar y compartir**<br>TIFF, PNG, JPG y FITS; menú compartir (Web Share) y, tras D, galería del sistema. | Los cuatro formatos se abren correctamente. |
 | E13 | **Ajustes**<br>Hilos, RAM máxima, resolución, 16/32 bits, borrar intermedios. | Los valores llegan a Siril (setmem, setcpu). |
 | E14 | **Memoria** ⚠️<br>Leer la RAM disponible del sistema y adaptar el procesado por bloques. | Apila 60 tomas de 12 MP en la prueba sin superar el límite. |
 | E15 | **Errores, vacíos y textos**<br>Estados vacíos, mensajes de error útiles; español e inglés. | Capturas de todos los estados. |
-| E16 | **Beta 1** 👤<br>Prueba integral y APK firmado de prueba. | Tú lo pruebas con tus propias fotos. |
+| E16 | **Beta 1** 👤<br>Prueba integral de la web publicada (el APK firmado, tras D). | Tú lo pruebas con tus propias fotos. |
 | E17 | **Correcciones de la beta 1**<br>Arreglar lo que reportes. | Lista de incidencias cerrada. |
 | E18 | **Reserva**<br>Bloque de margen para lo que quede pendiente. | Hito: fase 2 completa. |
 

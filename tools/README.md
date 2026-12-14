@@ -51,3 +51,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   --sin-aislamiento`). En móvil usa las tomas de ejemplo. La prueba de la página usa un perfil
   persistente (OPFS en disco); `INCOGNITO=1` para el modo incógnito y `CHROMIUM=ruta` para
   otro Chrome.
+- `capturas-web.sh` + `capturas-web.mjs` (E1): capturas de la interfaz con el motor simulado
+  (`web/pruebas/motor-simulado.js`), en móvil y escritorio y con los dos temas. Cada vista y
+  tema pasa por 6 estados: inicio, con fotos, en curso, resultado, error y ajustes.
+  - Comprueba la navegación, el tema guardado y que el modo rojo no tiene ningún píxel con
+    verde o azul.
+  - Compara cada captura con las de referencia de `web/pruebas/capturas/`. `--nuevas` las
+    regenera y `SIN_COMPARAR=1` no compara (en CI, donde las fuentes son otras).
