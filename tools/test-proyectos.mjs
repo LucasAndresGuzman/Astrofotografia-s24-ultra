@@ -1,0 +1,49 @@
+// test-proyectos.mjs — pruebas unitarias del repositorio de proyectos (E2).
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Uso (lo llama tools/test-proyectos.sh): node tools/test-proyectos.mjs [URL_BASE]
+//   Corre web/pruebas/proyectos.prueba.js en Node con AlmacenMemoria y, con URL_BASE (donde
+//   se sirven /app/ y /pruebas/), en Chromium con AlmacenOpfs, el OPFS real. Sale con 1 si
+//   falla algún caso.
+import { createRequire } from 'module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { ejecutar } = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/proyectos.prueba.js')));
+const { AlmacenMemoria } = await import(pathToFileURL(path.join(RAIZ, 'web/app/almacen.js')));
+
+let fallos = 0;
+function informe(titulo, r) {
+  console.log(`== ${titulo}`);
+  for (const c of r) console.log(c.ok ? `  OK    ${c.nombre}` : `  FALLO ${c.nombre}: ${c.error}`);
+  fallos += r.filter((c) => !c.ok).length;
+  return r.length;
+}
+
+const n = informe('Node · AlmacenMemoria', await ejecutar(() => new AlmacenMemoria()));
+
+const base = process.argv[2];
+if (base) {
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const navegador = await chromium.launch();
+  try {
+    const pagina = await (await navegador.newContext()).newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    await pagina.goto(`${base}/pruebas/proyectos.prueba.js`);
+    const r = await pagina.evaluate(async () => {
+      const { ejecutar } = await import('/pruebas/proyectos.prueba.js');
+      const { AlmacenOpfs } = await import('/app/almacen.js');
+      const raiz = await navigator.storage.getDirectory();
+      let i = 0;
+      // cada caso en una carpeta propia y vacía del OPFS
+      return ejecutar(async () => new AlmacenOpfs(await raiz.getDirectoryHandle(`prueba-${++i}`, { create: true })));
+    });
+    const m = informe('Chromium · AlmacenOpfs (OPFS real)', r);
+    if (m !== n) { console.log(`  FALLO distinto número de casos (${m} frente a ${n})`); fallos++; }
+    if (errores.length) { console.log(`  FALLO errores en la página: ${errores.join(' | ')}`); fallos++; }
+  } finally {
+    await navegador.close();
+  }
+}
+console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''})`);
+process.exit(fallos ? 1 : 0);

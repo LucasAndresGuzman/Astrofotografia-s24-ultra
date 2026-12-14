@@ -6,9 +6,9 @@ import { iniciarVistas, alAbrir } from './vistas.js';
 import { iniciarTema } from './tema.js';
 import { asegurarAislamiento } from './aislamiento.js';
 import { tomasDeEjemplo } from './ejemplo.js';
+import { EXTENSIONES, nombreSeguro } from './proyectos.js';
 
 const $ = (id) => document.getElementById(id);
-const EXTENSIONES = /\.(fits?|fts|dng|cr[23]|nef|arw|orf|rw2|raf|pef|tiff?|png|jpe?g)$/i;
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
 const MAX_VISTA = 2048;  // lado mayor de la vista previa, en píxeles
 
@@ -70,13 +70,6 @@ function etapa(nombre, estado) {
 }
 
 // ── 1. Fotos ────────────────────────────────────────────────────────────────
-
-function nombreSeguro(nombre, usados) {
-  let n = nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_');
-  for (let i = 2; usados.has(n.toLowerCase()); i++) n = `${i}_${n}`;
-  usados.add(n.toLowerCase());
-  return n;
-}
 
 async function elegir(archivos) {
   const validos = [...archivos].filter((f) => EXTENSIONES.test(f.name))

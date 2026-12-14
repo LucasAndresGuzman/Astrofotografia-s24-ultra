@@ -58,3 +58,6 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
     verde o azul.
   - Compara cada captura con las de referencia de `web/pruebas/capturas/`. `--nuevas` las
     regenera y `SIN_COMPARAR=1` no compara (en CI, donde las fuentes son otras).
+- `test-proyectos.sh` + `test-proyectos.mjs` (E2): pruebas unitarias del repositorio de
+  proyectos (`web/pruebas/proyectos.prueba.js`). Los mismos 12 casos corren en Node con el
+  almacén en memoria y en Chromium con el OPFS real.

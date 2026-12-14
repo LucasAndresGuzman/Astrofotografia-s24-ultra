@@ -73,6 +73,7 @@ después de D.
 | Bloque | Estado | Fecha | Notas |
 |---|---|---|---|
 | E1 Arquitectura y tema | ✅ | 2026-12-14 | Vistas por `#/nombre` (`vistas.js`; barra inferior en el móvil, en la cabecera en escritorio): Apilar y Ajustes (tema y datos del motor). Tema oscuro y **rojo nocturno** (solo rojo puro, imágenes con filtro, se recuerda y se aplica antes de pintar; botón de luna en la cabecera). Motor simulado con la API del motor por el hueco de `SirilNativo`. `tools/capturas-web.sh`: 24 capturas de referencia (móvil/escritorio × 2 temas × 6 estados), comprueba que el modo rojo no tiene ningún píxel verde o azul, navegación y tema; contraprueba OK. W10 y W12 siguen OK. Ver `docs/notas/e1-arquitectura-tema.md` |
+| E2 Modelo de proyecto | ✅ | 2026-12-14 | `almacen.js` (OPFS o memoria, misma interfaz; el motor ve el OPFS en `/opfs`) y `proyectos.js`: `proyectos/<id>/` con `proyecto.json` y `lights`/`darks`/`flats`/`biases` (nombres de los scripts de Siril); crear, listar con recuento, renombrar, borrar, añadir y quitar tomas, errores con código. `tools/test-proyectos.sh`: **12 casos en Node y en Chromium con OPFS real**, contraprueba OK; en CI. Siril convierte las tomas de un proyecto guardado por la página. Ver `docs/notas/e2-modelo-proyecto.md` |
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
@@ -127,3 +128,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-14 · C5 (en curso)**: el paquete de C4b sigue vigente (los parches 0007-0009 son de WebAssembly) y se envía al teléfono por la conversación (la release de GitHub queda a la espera del permiso del usuario). Instrucciones para Termux en `docs/notas/c5-galaxy.md`. Falta el informe del Galaxy.
 - **2026-12-14 · Decisión**: C5 y C6 en pausa (el usuario prefiere seguir con la web); la etapa E se hace primero en la web publicada, con el motor wasm. Plan actualizado (E7 y lo propio de Android, tras D).
 - **2026-12-14 · E1**: la interfaz pasa a tener vistas con navegación y tema oscuro o rojo nocturno (comprobado píxel a píxel: sin verde ni azul). Motor simulado para probar la interfaz sin wasm y 24 capturas de referencia en `web/pruebas/capturas/`. Siguiente: E2 (modelo de proyecto en OPFS).
+- **2026-12-14 · E2**: repositorio de proyectos sobre un almacén intercambiable (OPFS en la web, memoria en pruebas, Android tras D). 12 pruebas unitarias en dos almacenes. Comprobado que Siril trabaja directamente sobre las carpetas del proyecto. Siguiente: E3 (pantalla de proyectos).

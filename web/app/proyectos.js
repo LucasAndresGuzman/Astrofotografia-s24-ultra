@@ -1,0 +1,207 @@
+// proyectos.js — modelo de proyecto (E2): proyectos con sus tomas por tipo.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Disposición en el almacén (almacen.js; en la web, OPFS, que el motor ve en /opfs):
+//   proyectos/<id>/proyecto.json   {formato, id, nombre, creado, modificado}
+//   proyectos/<id>/lights/         tomas de luz (el objeto)
+//   proyectos/<id>/darks/          oscuras (tapa puesta, misma exposición)
+//   proyectos/<id>/flats/          planas (campo uniforme)
+//   proyectos/<id>/biases/         bias (exposición mínima)
+// Los nombres de carpeta son los de los scripts estándar de Siril, que E6 seguirá. La lista
+// de tomas sale de los archivos, no del JSON: lo que hay en la carpeta es la verdad. El id no
+// cambia al renombrar, así las rutas que ya conoce el motor siguen valiendo.
+//
+// Errores: ErrorProyecto con .codigo = 'nombre-vacio' | 'nombre-largo' | 'nombre-repetido' |
+// 'no-existe' | 'tipo-desconocido'.
+
+export const TIPOS = [
+  { clave: 'lights', nombre: 'Luz', singular: 'toma de luz' },
+  { clave: 'darks', nombre: 'Oscuras', singular: 'oscura' },
+  { clave: 'flats', nombre: 'Planas', singular: 'plana' },
+  { clave: 'biases', nombre: 'Bias', singular: 'bias' },
+];
+const CLAVES = TIPOS.map((t) => t.clave);
+export const EXTENSIONES = /\.(fits?|fts|dng|cr[23]|nef|arw|orf|rw2|raf|pef|tiff?|png|jpe?g)$/i;
+export const MAX_NOMBRE = 80;
+const RAIZ = 'proyectos';
+const FORMATO = 1;
+
+export class ErrorProyecto extends Error {
+  constructor(codigo, mensaje) {
+    super(mensaje);
+    this.name = 'ErrorProyecto';
+    this.codigo = codigo;
+  }
+}
+
+/** Nombre de archivo que Siril y cualquier sistema de archivos aceptan, sin repetir en usados. */
+export function nombreSeguro(nombre, usados) {
+  let n = nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_');
+  if (!n.replace(/[._]/g, '')) n = `archivo${n}`;
+  const base = n;
+  for (let i = 2; usados.has(n.toLowerCase()); i++) n = `${i}_${base}`;
+  usados.add(n.toLowerCase());
+  return n;
+}
+
+function limpiarNombre(nombre) {
+  const n = String(nombre ?? '').replace(/\s+/g, ' ').trim();
+  if (!n) throw new ErrorProyecto('nombre-vacio', 'El proyecto necesita un nombre.');
+  if (n.length > MAX_NOMBRE) throw new ErrorProyecto('nombre-largo', `El nombre no puede pasar de ${MAX_NOMBRE} caracteres.`);
+  return n;
+}
+
+function comprobarTipo(tipo) {
+  if (!CLAVES.includes(tipo)) throw new ErrorProyecto('tipo-desconocido', `Tipo de toma desconocido: ${tipo}`);
+}
+
+export class Proyectos {
+  #a;
+  #reloj;
+  #nuevoId;
+
+  /**
+   * @param almacen   un almacén de almacen.js
+   * @param [op.reloj] () => Date (las pruebas lo fijan)
+   * @param [op.nuevoId] () => string
+   */
+  constructor(almacen, op = {}) {
+    this.#a = almacen;
+    this.#reloj = op.reloj ?? (() => new Date());
+    this.#nuevoId = op.nuevoId ??
+      (() => `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  }
+
+  /** Carpeta del proyecto dentro del almacén (para el motor: /opfs/<carpeta>). */
+  carpeta(id) { return `${RAIZ}/${id}`; }
+
+  async #leerFicha(id) {
+    let texto;
+    try {
+      texto = await this.#a.leerTexto(`${RAIZ}/${id}/proyecto.json`);
+    } catch (e) {
+      if (e.codigo === 'no-existe') return null;
+      throw e;
+    }
+    try {
+      const f = JSON.parse(texto);
+      if (typeof f?.nombre !== 'string') throw new Error('sin nombre');
+      return f;
+    } catch {
+      return null;
+    }
+  }
+
+  async #guardarFicha(f) {
+    await this.#a.escribir(`${RAIZ}/${f.id}/proyecto.json`, JSON.stringify(f, null, 1));
+  }
+
+  async #recuento(id) {
+    const r = {};
+    for (const t of CLAVES)
+      r[t] = (await this.#a.listar(`${RAIZ}/${id}/${t}`)).filter((x) => x.tipo === 'archivo').length;
+    return r;
+  }
+
+  /**
+   * Todos los proyectos, el modificado más recientemente primero:
+   * [{id, nombre, creado, modificado, recuento: {lights, darks, flats, biases}}].
+   * Una carpeta sin proyecto.json legible sale con dañado: true (y su id como nombre), para
+   * poder borrarla desde la interfaz.
+   */
+  async listar() {
+    const r = [];
+    for (const c of await this.#a.listar(RAIZ)) {
+      if (c.tipo !== 'carpeta') continue;
+      const f = await this.#leerFicha(c.nombre);
+      r.push(f ? { ...f, recuento: await this.#recuento(c.nombre) }
+        : { id: c.nombre, nombre: c.nombre, dañado: true, creado: '', modificado: '', recuento: await this.#recuento(c.nombre) });
+    }
+    return r.sort((a, b) => b.modificado.localeCompare(a.modificado) || a.nombre.localeCompare(b.nombre));
+  }
+
+  async #nombreLibre(nombre, salvoId) {
+    const n = nombre.toLocaleLowerCase('es');
+    for (const p of await this.listar())
+      if (p.id !== salvoId && p.nombre.toLocaleLowerCase('es') === n)
+        throw new ErrorProyecto('nombre-repetido', `Ya hay un proyecto que se llama «${p.nombre}».`);
+  }
+
+  async crear(nombre) {
+    nombre = limpiarNombre(nombre);
+    await this.#nombreLibre(nombre);
+    const ahora = this.#reloj().toISOString();
+    const f = { formato: FORMATO, id: this.#nuevoId(), nombre, creado: ahora, modificado: ahora };
+    for (const t of CLAVES) await this.#a.crearCarpeta(`${RAIZ}/${f.id}/${t}`);
+    await this.#guardarFicha(f);
+    return { ...f, recuento: Object.fromEntries(CLAVES.map((t) => [t, 0])) };
+  }
+
+  async obtener(id) {
+    const f = await this.#leerFicha(id);
+    if (!f) throw new ErrorProyecto('no-existe', 'Ese proyecto ya no existe.');
+    return { ...f, recuento: await this.#recuento(id) };
+  }
+
+  async renombrar(id, nombre) {
+    nombre = limpiarNombre(nombre);
+    const f = await this.obtener(id);
+    await this.#nombreLibre(nombre, id);
+    const g = { formato: f.formato, id, nombre, creado: f.creado, modificado: this.#reloj().toISOString() };
+    await this.#guardarFicha(g);
+    return { ...g, recuento: f.recuento };
+  }
+
+  async borrar(id) {
+    if (!/^[\w.-]+$/.test(id)) throw new ErrorProyecto('no-existe', 'Ese proyecto no existe.');
+    await this.#a.borrar(`${RAIZ}/${id}`);
+  }
+
+  async #tocar(id) {
+    const f = await this.#leerFicha(id);
+    if (!f) throw new ErrorProyecto('no-existe', 'Ese proyecto ya no existe.');
+    f.modificado = this.#reloj().toISOString();
+    await this.#guardarFicha(f);
+  }
+
+  /** Tomas de un tipo: [{nombre, tamaño}] por nombre (orden natural: 2 antes que 10). */
+  async tomas(id, tipo) {
+    comprobarTipo(tipo);
+    return (await this.#a.listar(`${RAIZ}/${id}/${tipo}`))
+      .filter((x) => x.tipo === 'archivo').map(({ nombre, tamaño }) => ({ nombre, tamaño }));
+  }
+
+  /**
+   * Copia archivos (File o Blob con .name) al proyecto como tomas de TIPO. Los que no son
+   * imágenes que Siril lea se rechazan; los nombres se limpian y no pisan a los que ya hay.
+   * alProgreso(hechas, total, nombre) tras cada archivo.
+   * → {añadidas: [{original, nombre}], rechazadas: [nombre original]}
+   */
+  async añadirTomas(id, tipo, archivos, alProgreso) {
+    comprobarTipo(tipo);
+    await this.obtener(id);
+    const usados = new Set((await this.tomas(id, tipo)).map((t) => t.nombre.toLowerCase()));
+    const validos = [...archivos].filter((f) => EXTENSIONES.test(f.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const rechazadas = [...archivos].filter((f) => !EXTENSIONES.test(f.name)).map((f) => f.name);
+    const añadidas = [];
+    try {
+      for (const [i, f] of validos.entries()) {
+        const nombre = nombreSeguro(f.name, usados);
+        await this.#a.escribir(`${RAIZ}/${id}/${tipo}/${nombre}`, f);
+        añadidas.push({ original: f.name, nombre });
+        alProgreso?.(i + 1, validos.length, f.name);
+      }
+    } finally {
+      if (añadidas.length) await this.#tocar(id);
+    }
+    return { añadidas, rechazadas };
+  }
+
+  async quitarToma(id, tipo, nombre) {
+    comprobarTipo(tipo);
+    if (nombre.includes('/')) throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
+    await this.#a.borrar(`${RAIZ}/${id}/${tipo}/${nombre}`);
+    await this.#tocar(id);
+  }
+}
