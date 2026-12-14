@@ -1,7 +1,7 @@
 # W12 · Publicación web (2026-12-13) 👤
 
-**Hecho cuando:** la página funciona en tu navegador (Chrome del Galaxy). 🔄 Todo listo por
-nuestra parte; falta activar GitHub Pages y que lo pruebes en el Galaxy (ver al final).
+**Hecho cuando:** la página funciona en tu navegador (Chrome del Galaxy). ✅ El usuario la
+probó en el Chrome de su Galaxy S24 Ultra el 2026-12-14 y funcionó.
 
 ## Aislamiento en GitHub Pages: service worker
 
@@ -138,7 +138,13 @@ Resultado de la CI: **verde** en unos 8 min con cachés y ~25 min desde cero.
   desde `main` se publica siempre.
 - Despliegue correcto: **https://lucasandresguzman.github.io/Astrofotografia-s24-ultra/app/**.
 
-## Pendiente (👤)
+## Prueba en el Galaxy (2026-12-14) ✅
+
+El usuario abrió https://lucasandresguzman.github.io/Astrofotografia-s24-ultra/app/ en el
+Chrome de su Galaxy S24 Ultra: funcionó. No se anotaron tiempos (queda como dato útil para
+la etapa D: comparar con el motor nativo).
+
+## Lista de prueba usada (👤)
 
 - **GitHub Pages:** el repositorio es privado. Pages en un repositorio privado necesita un
   plan de pago de GitHub, o hacer público el repositorio. Desde la sesión no se puede activar.
