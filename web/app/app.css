@@ -170,6 +170,47 @@ figcaption { color: var(--tenue); font-size: .85rem; margin-top: 8px; }
 
 .pie { color: var(--tenue); font-size: .8rem; padding-bottom: 20px; }
 .pie a { color: inherit; }
+button.peligro { background: var(--error); border-color: var(--error); color: var(--acento-texto); font-weight: 600; }
+
+/* Proyectos (E3) */
+.titulo-con-accion { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.titulo-con-accion h2 { margin: 0; }
+.lista-proyectos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.proyecto {
+  display: flex; align-items: center; gap: 10px; padding: 12px 8px 12px 14px;
+  border: 1px solid var(--borde); border-radius: 12px; background: var(--fondo);
+}
+.proyecto.recien { border-color: var(--acento); }
+.info-proyecto { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.nombre-proyecto { font-size: 1.02rem; overflow-wrap: anywhere; }
+.info-proyecto .recuento { font-size: .9rem; }
+.info-proyecto .fecha, .info-proyecto .nota { color: var(--tenue); font-size: .8rem; margin: 0; }
+.info-proyecto .chip { justify-self: start; }
+.acciones-proyecto { display: flex; gap: 4px; }
+.acciones-proyecto button.icono { border-color: transparent; color: var(--tenue); width: 44px; height: 44px; }
+.acciones-proyecto button.icono:hover { color: var(--texto); border-color: var(--borde); }
+.aviso-suave { padding: 8px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--aviso) 45%, transparent); color: var(--aviso); }
+
+/* Diálogos */
+dialog {
+  width: min(440px, calc(100vw - 32px)); padding: 20px; border-radius: var(--radio);
+  border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto);
+}
+dialog::backdrop { background: rgb(0 0 0 / .72); }
+dialog h2 { margin-bottom: 14px; }
+dialog p { margin: 0 0 12px; }
+.campo { display: grid; gap: 6px; }
+.campo span { color: var(--tenue); font-size: .9rem; }
+.campo input {
+  font: inherit; color: var(--texto); background: var(--fondo); min-height: 46px; padding: 0 12px;
+  border: 1px solid var(--borde); border-radius: 10px;
+}
+.campo input::placeholder { color: var(--tenue); opacity: .7; }
+.campo input:focus-visible { outline: 2px solid var(--acento); outline-offset: 0; }
+.campo input[aria-invalid="true"] { border-color: var(--error); }
+.error-campo { color: var(--error); font-size: .9rem; margin: 8px 0 0; }
+.botones.derecha { justify-content: flex-end; margin-top: 18px; }
+
 /* Ajustes */
 .elecciones { border: 0; padding: 0; margin: 0; }
 .elecciones legend { padding: 0; margin: 0; }

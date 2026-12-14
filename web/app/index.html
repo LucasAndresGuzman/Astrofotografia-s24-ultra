@@ -26,6 +26,9 @@
 <header class="cabecera">
   <h1>Siril <span id="titulo-vista">apilado</span></h1>
   <nav class="navegacion" aria-label="Secciones">
+    <a href="#/proyectos" data-vista="proyectos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h5l2 2.5h8A1.5 1.5 0 0 1 21 8v10.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-13Z"/></svg>
+      <span>Proyectos</span></a>
     <a href="#/apilar" data-vista="apilar">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Zm-8.4 9L2 13l10 5 10-5-1.6-.8L12 16.2 3.6 12Zm0 4L2 17l10 5 10-5-1.6-.8L12 20.2 3.6 16Z"/></svg>
       <span>Apilar</span></a>
@@ -43,6 +46,23 @@
 </header>
 
 <main>
+  <!-- ── Vista: proyectos (E3) ─────────────────────────────────────────── -->
+  <div class="vista" data-vista="proyectos" hidden>
+  <section class="tarjeta" aria-labelledby="t-proyectos">
+    <div class="titulo-con-accion">
+      <h2 id="t-proyectos">Proyectos</h2>
+      <button id="nuevo-proyecto" class="primario" type="button">Nuevo proyecto</button>
+    </div>
+    <p id="proyectos-vacio" class="nota" hidden>Todavía no hay proyectos. Un proyecto reúne las
+      tomas de una sesión: las de luz del objeto y, si las tienes, oscuras, planas y bias para
+      calibrarlas.</p>
+    <p id="proyectos-memoria" class="nota aviso-suave" hidden>Este navegador no deja guardar
+      archivos (¿navegación privada?): los proyectos se perderán al cerrar la página.</p>
+    <ul id="lista-proyectos" class="lista-proyectos"></ul>
+    <p id="aviso-proyectos" class="aviso" role="alert" hidden></p>
+  </section>
+  </div>
+
   <!-- ── Vista: apilar ─────────────────────────────────────────────────── -->
   <div class="vista" data-vista="apilar">
   <section class="tarjeta" aria-labelledby="t-fotos">
@@ -134,6 +154,36 @@
   </section>
   </div>
 </main>
+
+<!-- diálogos de proyectos (E3) -->
+<dialog id="dialogo-nombre" aria-labelledby="dn-titulo">
+  <form method="dialog">
+    <h2 id="dn-titulo">Nuevo proyecto</h2>
+    <label class="campo">
+      <span>Nombre</span>
+      <input id="dn-nombre" name="nombre" maxlength="80" autocomplete="off"
+             placeholder="p. ej. M42 Orión · enero">
+    </label>
+    <p id="dn-error" class="error-campo" role="alert" hidden></p>
+    <div class="botones derecha">
+      <!-- Cancelar no es de envío: Intro en el campo envía con el primer botón de envío -->
+      <button value="cancelar" type="button" data-cerrar>Cancelar</button>
+      <button id="dn-aceptar" value="aceptar" class="primario" type="submit">Crear</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dialogo-borrar" aria-labelledby="db-titulo">
+  <form method="dialog">
+    <h2 id="db-titulo">¿Borrar el proyecto?</h2>
+    <p id="db-texto"></p>
+    <p id="db-error" class="error-campo" role="alert" hidden></p>
+    <div class="botones derecha">
+      <button value="cancelar" type="button" data-cerrar>Cancelar</button>
+      <button id="db-aceptar" value="aceptar" class="peligro" type="submit">Borrar</button>
+    </div>
+  </form>
+</dialog>
 
 <footer class="pie">
   <span id="version"></span> · <a href="https://siril.org">Siril</a> · GPL-3.0-or-later

@@ -3,7 +3,9 @@
 // Uso (lo llama tools/capturas-web.sh): node tools/capturas-web.mjs URL SALIDA [REFERENCIAS]
 //   Abre la interfaz con el motor simulado (web/pruebas/motor-simulado.js, por el mismo hueco
 //   que el motor nativo de la app) y captura cada estado en móvil y escritorio, con el tema
-//   oscuro y el rojo nocturno: SALIDA/<vista>-<tema>-<estado>.png.
+//   oscuro y el rojo nocturno: SALIDA/<vista>-<tema>-<estado>.png. Recorre la página de
+//   apilado (W10), los ajustes (E1) y los proyectos (E3: vacío, lista, crear con nombre
+//   repetido, renombrar, borrar y recargar), comprobando cada paso.
 //   Comprueba además:
 //     - que no hay errores de JavaScript;
 //     - que en modo rojo ningún píxel lleva verde ni azul (G y B ≤ 8 de 255);
@@ -94,6 +96,128 @@ async function capturar(pagina, nombre, tema) {
   }
 }
 
+// Proyectos de ejemplo con fechas fijas (en el OPFS de la página, como los dejaría E2)
+async function sembrarProyectos(pagina) {
+  await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const a = await AlmacenOpfs.abrir();
+    const nuevo = (fecha) => new Proyectos(a, { reloj: () => new Date(fecha) });
+    const tomas = (n, pre) => Array.from({ length: n }, (_, i) =>
+      new File([new Uint8Array(100_000)], `${pre}_${String(i + 1).padStart(3, '0')}.fits`));
+    const ple = await nuevo('2026-12-10T22:15:00+01:00').crear('Pléyades');
+    const and = await nuevo('2026-12-12T23:40:00+01:00').crear('M31 Andrómeda');
+    await nuevo('2026-12-12T23:50:00+01:00').añadirTomas(and.id, 'lights', tomas(40, 'light'));
+    const ori = await nuevo('2026-12-14T19:00:00+01:00').crear('M42 Orión');
+    const r = nuevo('2026-12-14T20:05:00+01:00');
+    await r.añadirTomas(ori.id, 'lights', tomas(20, 'light'));
+    await r.añadirTomas(ori.id, 'darks', tomas(10, 'dark'));
+    await r.añadirTomas(ori.id, 'flats', tomas(15, 'flat'));
+    await r.añadirTomas(ori.id, 'biases', tomas(30, 'bias'));
+    await a.escribir('proyectos/p-roto/proyecto.json', '{ roto');
+    return ple.id;
+  });
+}
+
+const nombresLista = (pagina) => pagina.$$eval('.proyecto .nombre-proyecto', (l) => l.map((x) => x.textContent));
+async function listaLista(pagina) {
+  await pagina.waitForSelector('#lista-proyectos[data-listo="si"]', { state: 'attached' });
+}
+
+async function flujoProyectos(pagina, pref, tema) {
+  await pagina.click('.navegacion a[data-vista="proyectos"]');
+  await pagina.waitForSelector('.vista[data-vista="proyectos"]:not([hidden])');
+  await listaLista(pagina);
+  comprobar(await pagina.isVisible('#proyectos-vacio'), 'proyectos: sin proyectos, explica qué es uno');
+  await capturar(pagina, `${pref}-proyectos-vacio`, tema);
+
+  await sembrarProyectos(pagina);
+  await pagina.reload();
+  await pagina.waitForSelector('.vista[data-vista="proyectos"]:not([hidden])');
+  await pagina.waitForFunction(() => document.querySelectorAll('.proyecto').length === 4);
+  igualTexto(await nombresLista(pagina), ['M42 Orión', 'M31 Andrómeda', 'Pléyades', 'p-roto'], 'proyectos: orden por modificación');
+  igualTexto(await pagina.$$eval('.proyecto .recuento', (l) => l.map((x) => x.textContent)),
+    ['20 luz · 10 oscuras · 15 planas · 30 bias', '40 luz', 'Sin tomas todavía'], 'proyectos: recuentos');
+  comprobar(await pagina.isVisible('.proyecto[data-id="p-roto"] .chip') &&
+    !(await pagina.$('.proyecto[data-id="p-roto"] [data-accion="renombrar"]')), 'proyectos: el dañado se marca y solo se puede borrar');
+  comprobar(await pagina.isHidden('#proyectos-vacio'), 'proyectos: sin el texto de vacío');
+  await capturar(pagina, `${pref}-proyectos-lista`, tema);
+
+  // crear: nombre repetido (sin distinguir mayúsculas) → error y el diálogo sigue abierto
+  await pagina.click('#nuevo-proyecto');
+  await pagina.fill('#dn-nombre', 'm42 orión');
+  await pagina.click('#dn-aceptar');
+  await pagina.waitForSelector('#dn-error:not([hidden])');
+  comprobar(await pagina.isVisible('#dialogo-nombre') && (await pagina.textContent('#dn-error')).includes('M42 Orión'),
+    'crear: nombre repetido avisa y no cierra');
+  await capturar(pagina, `${pref}-proyectos-nuevo-error`, tema);
+  await pagina.fill('#dn-nombre', 'NGC 7000 Norteamérica');
+  comprobar(await pagina.isHidden('#dn-error'), 'crear: el error se quita al escribir');
+  await pagina.press('#dn-nombre', 'Enter');
+  await pagina.waitForSelector('#dialogo-nombre', { state: 'hidden' });
+  await pagina.waitForFunction(() => document.querySelectorAll('.proyecto').length === 5);
+  igualTexto((await nombresLista(pagina))[0], 'NGC 7000 Norteamérica', 'crear: el nuevo sale el primero');
+
+  // nombre vacío: aviso propio (no la burbuja nativa, que sería gris en el modo rojo)
+  await pagina.click('#nuevo-proyecto');
+  await pagina.fill('#dn-nombre', '   ');
+  await pagina.press('#dn-nombre', 'Enter');
+  await pagina.waitForSelector('#dn-error:not([hidden])');
+  comprobar((await pagina.textContent('#dn-error')) === 'El proyecto necesita un nombre.', 'crear: nombre vacío avisa');
+  await pagina.keyboard.press('Escape');
+
+  // cancelar no crea nada; Escape cierra
+  await pagina.click('#nuevo-proyecto');
+  await pagina.fill('#dn-nombre', 'No crear');
+  await pagina.click('#dialogo-nombre button[value="cancelar"]');
+  await pagina.click('#nuevo-proyecto');
+  await pagina.keyboard.press('Escape');
+  await pagina.waitForSelector('#dialogo-nombre', { state: 'hidden' });
+  comprobar((await nombresLista(pagina)).length === 5, 'crear: Cancelar y Escape no crean nada');
+
+  // renombrar: el diálogo trae el nombre actual
+  await pagina.click('.proyecto:has-text("M31 Andrómeda") [data-accion="renombrar"]');
+  comprobar(await pagina.inputValue('#dn-nombre') === 'M31 Andrómeda' &&
+    await pagina.textContent('#dn-aceptar') === 'Guardar', 'renombrar: trae el nombre actual');
+  await pagina.fill('#dn-nombre', 'M31 Galaxia de Andrómeda');
+  await pagina.click('#dn-aceptar');
+  await pagina.waitForSelector('#dialogo-nombre', { state: 'hidden' });
+  await pagina.waitForFunction(() => document.querySelector('.proyecto .nombre-proyecto')?.textContent === 'M31 Galaxia de Andrómeda');
+  comprobar(await pagina.textContent('.proyecto:has-text("M31 Galaxia") .recuento') === '40 luz', 'renombrar: conserva las tomas');
+
+  // borrar: avisa de cuántas tomas y cuánto ocupan; Cancelar no borra
+  await pagina.click('.proyecto:has-text("M42 Orión") [data-accion="borrar"]');
+  await pagina.waitForSelector('#dialogo-borrar[open]');
+  comprobar((await pagina.textContent('#db-texto')).includes('75 tomas (7,5 MB)'), 'borrar: dice cuántas tomas y cuánto ocupan');
+  comprobar(await pagina.evaluate(() => document.activeElement?.value) === 'cancelar', 'borrar: el foco empieza en Cancelar');
+  await capturar(pagina, `${pref}-proyectos-borrar`, tema);
+  await pagina.click('#dialogo-borrar button[value="cancelar"]');
+  comprobar((await nombresLista(pagina)).includes('M42 Orión'), 'borrar: Cancelar no borra');
+  await pagina.click('.proyecto:has-text("M42 Orión") [data-accion="borrar"]');
+  await pagina.click('#db-aceptar');
+  await pagina.waitForSelector('#dialogo-borrar', { state: 'hidden' });
+  await pagina.waitForFunction(() => document.querySelectorAll('.proyecto').length === 4);
+  await pagina.click('.proyecto[data-id="p-roto"] [data-accion="borrar"]');
+  await pagina.click('#db-aceptar');
+  await pagina.waitForFunction(() => document.querySelectorAll('.proyecto').length === 3);
+  const enDisco = await pagina.evaluate(async () => {
+    const r = [];
+    for await (const [n] of (await (await navigator.storage.getDirectory()).getDirectoryHandle('proyectos')).entries()) r.push(n);
+    return r.length;
+  });
+  comprobar(enDisco === 3, 'borrar: las carpetas desaparecen del OPFS');
+
+  // todo sigue ahí al recargar
+  await pagina.reload();
+  await pagina.waitForFunction(() => document.querySelectorAll('.proyecto').length === 3);
+  igualTexto(await nombresLista(pagina), ['M31 Galaxia de Andrómeda', 'NGC 7000 Norteamérica', 'Pléyades'], 'al recargar, los proyectos siguen');
+}
+
+function igualTexto(a, b, texto) {
+  const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
+  comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
+}
+
 try {
   for (const [vista, opciones] of Object.entries(VISTAS)) {
     for (const tema of TEMAS) {
@@ -104,6 +228,8 @@ try {
       // reloj parado: el tiempo del apilado sale siempre "0.0 s" en las capturas
       await ctx.addInitScript(() => { performance.now = () => 0; });
       await ctx.addInitScript((t) => localStorage.setItem('siril-tema', t), tema);
+      // fecha fija (la de los proyectos creados en la prueba); los temporizadores siguen
+      await ctx.clock.setFixedTime(new Date('2026-12-14T21:30:00+01:00'));
       const pagina = await ctx.newPage();
       const errores = [];
       pagina.on('pageerror', (e) => errores.push(e.message));
@@ -148,6 +274,8 @@ try {
       await pagina.waitForSelector('.vista[data-vista="apilar"]:not([hidden])');
       comprobar(await pagina.isVisible('#resultado') === false && await pagina.isVisible('#aviso'),
         'Atrás vuelve a Apilar con su estado');
+
+      await flujoProyectos(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

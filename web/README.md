@@ -9,7 +9,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
   - Vistas (E1): cada vista es un `<div class="vista" data-vista="…">` de `index.html` y se
     abre con `#/nombre`. `vistas.js` las muestra, marca la navegación y avisa al abrirlas
     con `alAbrir`. La navegación va en una barra inferior en el móvil y en la cabecera en
-    escritorio. Vistas actuales: `apilar` (W10) y `ajustes`.
+    escritorio. Vistas actuales: `proyectos` (E3, `vista-proyectos.js`), `apilar` (W10) y
+    `ajustes`.
   - Tema (E1): oscuro o rojo nocturno, en `data-tema` de `<html>`. Lo maneja `tema.js` y se
     guarda en localStorage. En `app.css` todos los colores son variables y el modo rojo solo
     las cambia. Las imágenes pasan por un filtro SVG que deja solo el rojo.

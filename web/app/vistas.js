@@ -7,7 +7,7 @@
 // siguientes (proyectos, visor, edición…) solo tienen que añadir su <div> y, si necesitan
 // preparar algo al abrirse, registrarse con alAbrir().
 
-const TITULOS = { apilar: 'apilado', ajustes: 'ajustes' };
+const TITULOS = { proyectos: 'proyectos', apilar: 'apilado', ajustes: 'ajustes' };
 const POR_DEFECTO = 'apilar';
 const alAbrirVista = new Map();
 

@@ -53,7 +53,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   otro Chrome.
 - `capturas-web.sh` + `capturas-web.mjs` (E1): capturas de la interfaz con el motor simulado
   (`web/pruebas/motor-simulado.js`), en móvil y escritorio y con los dos temas. Cada vista y
-  tema pasa por 6 estados: inicio, con fotos, en curso, resultado, error y ajustes.
+  tema pasa por 10 estados: apilar (inicio, con fotos, en curso, resultado, error), ajustes y
+  proyectos (vacío, lista, error al crear, confirmar borrado). También prueba el flujo
+  completo de proyectos (E3): crear, renombrar, borrar y recargar.
   - Comprueba la navegación, el tema guardado y que el modo rojo no tiene ningún píxel con
     verde o azul.
   - Compara cada captura con las de referencia de `web/pruebas/capturas/`. `--nuevas` las
