@@ -128,6 +128,16 @@ Resultado de la CI: **verde** en unos 8 min con cachés y ~25 min desde cero.
 - W12 OK: tomas de ejemplo en 3,0 s, apilado en 10,4 y 9,0 s, métricas idénticas a W8.
 - Publicar queda "skipped" hasta que se active Pages.
 
+## Publicación (2026-12-14)
+
+- El repositorio se hizo público y se activó Pages con origen "GitHub Actions".
+- La primera ejecución falló por la prueba, no por la web. En un repositorio público los
+  runners tienen 4 núcleos, y el apilado terminaba antes de que la prueba pulsara Cancelar
+  (esperaba 0,5 s). Ahora cancela en cuanto empieza la alineación.
+- La comprobación previa de si Pages estaba activado fallaba en silencio, así que se quitó:
+  desde `main` se publica siempre.
+- Despliegue correcto: **https://lucasandresguzman.github.io/Astrofotografia-s24-ultra/app/**.
+
 ## Pendiente (👤)
 
 - **GitHub Pages:** el repositorio es privado. Pages en un repositorio privado necesita un
