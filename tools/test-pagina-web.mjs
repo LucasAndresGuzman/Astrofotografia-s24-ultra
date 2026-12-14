@@ -106,8 +106,9 @@ try {
     if (nombre === 'escritorio') {
       // cancelar durante la alineación y volver a apilar
       await pagina.click('#apilar');
+      // sin esperar más: en una máquina rápida la alineación dura ~1 s y con medio segundo de
+      // espera el apilado llegaba a terminar antes de cancelar (CI con 4 núcleos, W12)
       await pagina.waitForSelector('#etapas [data-etapa="alinear"][data-estado="activa"]', { timeout: 60_000 });
-      await pagina.waitForTimeout(500);
       await pagina.click('#cancelar');
       await pagina.waitForFunction(() => !document.getElementById('apilar').disabled, null, { timeout: 60_000 });
       const aviso = await pagina.textContent('#aviso');
