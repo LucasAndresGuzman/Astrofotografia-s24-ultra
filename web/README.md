@@ -9,8 +9,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
   - Vistas (E1): cada vista es un `<div class="vista" data-vista="…">` de `index.html` y se
     abre con `#/nombre`. `vistas.js` las muestra, marca la navegación y avisa al abrirlas
     con `alAbrir`. La navegación va en una barra inferior en el móvil y en la cabecera en
-    escritorio. Vistas actuales: `proyectos` (E3, `vista-proyectos.js`), `apilar` (W10) y
-    `ajustes`.
+    escritorio. Vistas actuales: `proyectos` (E3, `vista-proyectos.js`), `proyecto/<id>` (E4,
+    `vista-proyecto.js`: tomas e importación), `apilar` (W10) y `ajustes`.
   - Tema (E1): oscuro o rojo nocturno, en `data-tema` de `<html>`. Lo maneja `tema.js` y se
     guarda en localStorage. En `app.css` todos los colores son variables y el modo rojo solo
     las cambia. Las imágenes pasan por un filtro SVG que deja solo el rojo.
@@ -18,13 +18,15 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     `proyecto.json` y las carpetas `lights`, `darks`, `flats` y `biases`. Lo hace sobre un
     almacén (`almacen.js`): OPFS en la web, memoria en las pruebas y, tras D, el almacenamiento
     de Android. El motor wasm ve esos archivos en `/opfs/proyectos/<id>/`.
+  - Importación (E4): `clasificar.js` propone el tipo de cada foto (cabecera FITS, nombre o
+    carpeta) y recorre las carpetas soltadas.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
   - `motor-simulado.js` (E1): motor falso con la API de siril.js, para probar la interfaz
     sin wasm.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
-  - `proyectos.prueba.js` (E2): pruebas del repositorio de proyectos, para
+  - `proyectos.prueba.js` (E2) y `clasificar.prueba.js` (E4): pruebas unitarias, para
     `tools/test-proyectos.sh`.
 - `sw-aislamiento.js` — service worker para GitHub Pages (W12). Pages no deja poner las
   cabeceras COOP/COEP; este las añade y `app/aislamiento.js` lo registra y recarga una vez.

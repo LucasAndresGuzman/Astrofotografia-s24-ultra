@@ -9,6 +9,7 @@ import { tomasDeEjemplo } from './ejemplo.js';
 import { EXTENSIONES, nombreSeguro } from './proyectos.js';
 import { AlmacenOpfs, AlmacenMemoria } from './almacen.js';
 import { iniciarProyectos } from './vista-proyectos.js';
+import { iniciarProyecto } from './vista-proyecto.js';
 
 const $ = (id) => document.getElementById(id);
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
@@ -285,7 +286,9 @@ async function arrancar() {
   // si hace falta, recarga la página y no vuelve
   await asegurarAislamiento();
   // proyectos (E3): no necesitan el motor, se ven mientras carga. Sin OPFS, en memoria.
-  iniciarProyectos(await AlmacenOpfs.abrir().catch(() => new AlmacenMemoria()));
+  const almacen = await AlmacenOpfs.abrir().catch(() => new AlmacenMemoria());
+  iniciarProyectos(almacen);
+  iniciarProyecto(almacen);
   try {
     // OPFS por defecto (W11b): las fotos y los intermedios quedan en el disco del navegador y
     // no en la memoria de wasm, que en el móvil es lo que se acaba. Si el navegador no tiene

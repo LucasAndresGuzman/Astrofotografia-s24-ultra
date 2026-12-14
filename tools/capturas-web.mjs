@@ -5,7 +5,9 @@
 //   que el motor nativo de la app) y captura cada estado en móvil y escritorio, con el tema
 //   oscuro y el rojo nocturno: SALIDA/<vista>-<tema>-<estado>.png. Recorre la página de
 //   apilado (W10), los ajustes (E1) y los proyectos (E3: vacío, lista, crear con nombre
-//   repetido, renombrar, borrar y recargar), comprobando cada paso.
+//   repetido, renombrar, borrar y recargar) e importar 50 fotos a un proyecto (E4:
+//   clasificación, cambio a mano, cancelar a mitad, repetidas y archivos en OPFS),
+//   comprobando cada paso.
 //   Comprueba además:
 //     - que no hay errores de JavaScript;
 //     - que en modo rojo ningún píxel lleva verde ni azul (G y B ≤ 8 de 255);
@@ -213,6 +215,130 @@ async function flujoProyectos(pagina, pref, tema) {
   igualTexto(await nombresLista(pagina), ['M31 Galaxia de Andrómeda', 'NGC 7000 Norteamérica', 'Pléyades'], 'al recargar, los proyectos siguen');
 }
 
+// 50 fotos para importar (E4) + un archivo que no es foto. Cada una ocupa 100 000 bytes.
+function fitsBuffer(tarjetas) {
+  const t = (c, v) => (c.padEnd(8) + '= ' + v).padEnd(80);
+  let h = t('SIMPLE', 'T'.padStart(20)) + t('BITPIX', '16'.padStart(20)) + t('NAXIS', '0'.padStart(20));
+  for (const [c, v] of Object.entries(tarjetas)) h += t(c, `'${v.padEnd(8)}'`);
+  h = (h + 'END'.padEnd(80)).padEnd(2880);
+  return Buffer.concat([Buffer.from(h, 'latin1'), Buffer.alloc(100_000 - 2880)]);
+}
+const n3 = (i) => String(i + 1).padStart(3, '0');
+const FOTOS_IMPORTAR = [
+  ...Array.from({ length: 20 }, (_, i) => ({ name: `M42_${n3(i)}.fits`, mimeType: 'image/fits', buffer: fitsBuffer({ IMAGETYP: 'Light Frame' }) })),
+  ...Array.from({ length: 10 }, (_, i) => ({ name: `dark_${n3(i)}.cr2`, mimeType: 'image/x-canon-cr2', buffer: Buffer.alloc(100_000) })),
+  ...Array.from({ length: 15 }, (_, i) => ({ name: `IMG_${n3(i + 100)}.fits`, mimeType: 'image/fits', buffer: fitsBuffer({ IMAGETYP: 'Flat Field' }) })),
+  ...Array.from({ length: 4 }, (_, i) => ({ name: `bias_${n3(i)}.dng`, mimeType: 'image/x-adobe-dng', buffer: Buffer.alloc(100_000) })),
+  { name: 'IMG_9999.dng', mimeType: 'image/x-adobe-dng', buffer: Buffer.alloc(100_000) },  // sin pistas → a mano
+  { name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('apuntes de la noche') },
+];
+
+async function revisar(pagina) {
+  await pagina.setInputFiles('#importar', FOTOS_IMPORTAR);
+  await pagina.waitForFunction(() => document.querySelectorAll('#revision-lista li').length === 50);
+  // la foto sin pistas se pasa a bias a mano
+  await pagina.click('#revision-lista li:has-text("IMG_9999.dng") button[data-valor="biases"]');
+}
+
+async function flujoImportar(pagina, pref, tema) {
+  await pagina.click('.proyecto a.abrir:has-text("Pléyades")');
+  await pagina.waitForSelector('.vista[data-vista="proyecto"]:not([hidden])');
+  await pagina.waitForSelector('#proyecto-tipos[data-listo="si"] li', { state: 'attached' });
+  comprobar(await pagina.textContent('#proyecto-nombre') === 'Pléyades' &&
+    await pagina.getAttribute('.navegacion a[data-vista="proyectos"]', 'aria-current') === 'page',
+  'proyecto: se abre desde la lista y la pestaña Proyectos sigue marcada');
+  igualTexto(await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent)),
+    ['0 luz', '0 oscuras', '0 planas', '0 bias'], 'proyecto: recuento vacío');
+  await capturar(pagina, `${pref}-proyecto-vacio`, tema);
+
+  // revisión: tipo propuesto y motivo de cada foto
+  await pagina.setInputFiles('#importar', FOTOS_IMPORTAR);
+  await pagina.waitForFunction(() => document.querySelectorAll('#revision-lista li').length === 50);
+  igualTexto(await pagina.textContent('#revision-resumen strong'),
+    '50 fotos · 5 MB: 21 luz · 10 oscuras · 15 planas · 4 bias', 'revisión: resumen de lo propuesto');
+  comprobar((await pagina.textContent('#revision-resumen')).includes('Se ignora 1 archivo que no es una foto: notas.txt'), 'revisión: el .txt se ignora y se dice');
+  const motivo = (n) => pagina.textContent(`#revision-lista li:has-text("${n}") .motivo`);
+  igualTexto([await motivo('M42_001.fits'), await motivo('dark_001.cr2'), await motivo('IMG_101.fits'), await motivo('IMG_9999.dng')],
+    ['cabecera FITS: IMAGETYP = Light Frame', 'por el nombre', 'cabecera FITS: IMAGETYP = Flat Field', 'sin pistas: luz por defecto'],
+    'revisión: motivo de cada tipo');
+  await pagina.click('#revision-lista li:has-text("IMG_9999.dng") button[data-valor="biases"]');
+  igualTexto([await motivo('IMG_9999.dng'), await pagina.textContent('#revision-resumen strong')],
+    ['elegido a mano', '50 fotos · 5 MB: 20 luz · 10 oscuras · 15 planas · 5 bias'], 'revisión: cambiar el tipo a mano');
+  await pagina.setInputFiles('#importar', FOTOS_IMPORTAR.slice(20, 30));
+  await pagina.waitForTimeout(100);
+  comprobar(await pagina.$$eval('#revision-lista li', (l) => l.length) === 50, 'revisión: elegir otra vez las mismas no las duplica');
+  comprobar(await pagina.textContent('#importar-ya') === 'Importar 50 fotos', 'revisión: el botón dice cuántas');
+  await capturar(pagina, `${pref}-importar-revision`, tema);
+
+  // copiar con freno en la foto 23 (para ver el progreso y cancelar a mitad)
+  await pagina.evaluate(() => {
+    const cerrar = FileSystemWritableFileStream.prototype.close;
+    let n = 0;
+    FileSystemWritableFileStream.prototype.close = async function () {
+      // cierres: 1-20 las luces, 21 proyecto.json, 22-23 dos oscuras; se frena la tercera
+      if (++n === 24) await new Promise((r) => { window.soltarFreno = r; });
+      return cerrar.call(this);
+    };
+  });
+  await pagina.click('#importar-ya');
+  await pagina.waitForFunction(() => typeof window.soltarFreno === 'function');
+  comprobar((await pagina.textContent('#texto-importar')).startsWith('Copiando a «Pléyades»: 22 de 50'), 'importar: progreso por foto');
+  comprobar(await pagina.isDisabled('#importar'), 'importar: mientras copia no se pueden elegir más');
+  await capturar(pagina, `${pref}-importando`, tema);
+  await pagina.click('#importar-cancelar');
+  await pagina.evaluate(() => window.soltarFreno());
+  await pagina.waitForSelector('#importar-resultado:not([hidden])');
+  igualTexto(await pagina.textContent('#importar-resultado'), 'Importación cancelada: se copiaron 23 de 50.', 'importar: cancelar a mitad');
+  await pagina.waitForFunction(() => document.querySelector('#proyecto-tipos li strong')?.textContent === '20');
+  igualTexto(await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent)),
+    ['20 luz', '3 oscuras', '0 planas', '0 bias'], 'importar: lo copiado antes de cancelar se queda');
+
+  // otra vez las 50: las 23 que ya están se saltan
+  await pagina.reload();  // quita el freno
+  await pagina.waitForSelector('#proyecto-tipos[data-listo="si"] li', { state: 'attached' });
+  await revisar(pagina);
+  await pagina.click('#importar-ya');
+  await pagina.waitForSelector('#importar-resultado:not([hidden])');
+  igualTexto(await pagina.textContent('#importar-resultado'),
+    'Importadas 27 fotos (7 oscuras · 15 planas · 5 bias). 23 ya estaban y se saltaron.', 'importar: completa, sin duplicar');
+  await pagina.waitForFunction(() => document.querySelector('#proyecto-tipos li strong')?.textContent === '20');
+  igualTexto(await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent)),
+    ['20 luz', '10 oscuras', '15 planas', '5 bias'], 'importar: 50 fotos en el proyecto');
+  comprobar(await pagina.isHidden('#revision'), 'importar: la revisión se vacía');
+  await capturar(pagina, `${pref}-proyecto-importado`, tema);
+
+  // en el OPFS, cada foto en su carpeta y entera
+  const disco = await pagina.evaluate(async () => {
+    const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('proyectos');
+    for await (const [, p] of raiz.entries()) {
+      const ficha = JSON.parse(await (await (await p.getFileHandle('proyecto.json')).getFile()).text());
+      if (ficha.nombre !== 'Pléyades') continue;
+      const r = {};
+      for (const t of ['lights', 'darks', 'flats', 'biases']) {
+        r[t] = [];
+        for await (const [n, f] of (await p.getDirectoryHandle(t)).entries()) r[t].push(`${n}:${(await f.getFile()).size}`);
+        r[t].sort();
+      }
+      return r;
+    }
+  });
+  comprobar(disco.lights.length === 20 && disco.darks.length === 10 && disco.flats.length === 15 && disco.biases.length === 5 &&
+    Object.values(disco).flat().every((x) => x.endsWith(':100000')) &&
+    disco.biases.includes('IMG_9999.dng:100000') && disco.flats[0] === 'IMG_101.fits:100000',
+  'importar: en el OPFS, 50 fotos de 100 000 bytes en su carpeta');
+
+  // la lista de proyectos lo refleja y un proyecto que no existe se explica
+  await pagina.click('.volver');
+  await pagina.waitForSelector('.vista[data-vista="proyectos"]:not([hidden])');
+  // (con la fecha fija de la prueba los modificados empatan y la lista va por nombre)
+  await pagina.waitForSelector('.proyecto:has-text("Pléyades") .recuento');
+  igualTexto(await pagina.textContent('.proyecto:has-text("Pléyades") .recuento'), '20 luz · 10 oscuras · 15 planas · 5 bias', 'lista: recuento tras importar');
+  await pagina.goto(`${url}#/proyecto/p-no-existe`);
+  await pagina.waitForSelector('#aviso-proyecto:not([hidden])');
+  comprobar(await pagina.textContent('#proyecto-nombre') === 'Proyecto no encontrado' &&
+    await pagina.isHidden('#t-importar'), 'proyecto inexistente: se dice y no se puede importar');
+}
+
 function igualTexto(a, b, texto) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
@@ -276,6 +402,7 @@ try {
         'Atrás vuelve a Apilar con su estado');
 
       await flujoProyectos(pagina, pref, tema);
+      await flujoImportar(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

@@ -191,6 +191,43 @@ button.peligro { background: var(--error); border-color: var(--error); color: va
 .acciones-proyecto button.icono:hover { color: var(--texto); border-color: var(--borde); }
 .aviso-suave { padding: 8px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--aviso) 45%, transparent); color: var(--aviso); }
 
+/* toda la tarjeta abre el proyecto; los botones quedan por encima */
+.proyecto { position: relative; }
+a.abrir { color: inherit; text-decoration: none; }
+a.abrir::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+a.abrir:focus-visible { outline: none; }
+a.abrir:focus-visible::after { outline: 2px solid var(--acento); outline-offset: 2px; }
+.acciones-proyecto { position: relative; z-index: 1; }
+
+/* Un proyecto (E4) */
+.volver { display: inline-block; color: var(--acento); text-decoration: none; font-size: .9rem; margin-bottom: 8px; padding: 6px 0; }
+.tipos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tipos li {
+  display: grid; justify-items: center; padding: 10px 4px; border-radius: 10px;
+  background: var(--fondo); border: 1px solid var(--borde); color: var(--tenue); font-size: .85rem;
+}
+.tipos li strong { font-size: 1.3rem; color: var(--texto); }
+.tipos li[data-vacio="true"] strong { color: var(--tenue); }
+.resumen-importar { margin: 14px 0 8px; display: grid; gap: 4px; font-size: .95rem; }
+.resumen-importar span { color: var(--tenue); font-size: .9rem; }
+.revision-lista {
+  list-style: none; margin: 0 0 12px; padding: 0; max-height: 50vh; overflow: auto;
+  border: 1px solid var(--borde); border-radius: 10px;
+}
+.revision-lista li { display: grid; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+.revision-lista li:last-child { border-bottom: 0; }
+.revision-lista .archivo { min-width: 0; display: grid; }
+.revision-lista .nombre-archivo { font-size: .88rem; overflow-wrap: anywhere; }
+.revision-lista small { color: var(--tenue); font-size: .75rem; }
+.elegir-tipo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.elegir-tipo button { min-height: 36px; padding: 0 4px; font-size: .82rem; border-radius: 8px; color: var(--tenue); }
+.elegir-tipo button[aria-pressed="true"] { color: var(--acento-texto); background: var(--acento); border-color: var(--acento); font-weight: 600; }
+@media (min-width: 700px) {
+  .revision-lista li { grid-template-columns: 1fr 320px; align-items: center; }
+}
+.progreso .botones { margin-top: 10px; }
+.resultado-importar { color: var(--texto); }
+
 /* Diálogos */
 dialog {
   width: min(440px, calc(100vw - 32px)); padding: 20px; border-radius: var(--radio);

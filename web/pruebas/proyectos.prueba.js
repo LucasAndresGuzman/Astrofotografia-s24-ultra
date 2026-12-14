@@ -122,6 +122,34 @@ const casos = {
     igual((await r.tomas(p.id, 'darks')).length, 0, 'otros tipos vacíos');
   },
 
+  async 'añadir tomas: repetidas (mismo nombre y tamaño) se saltan'(a) {
+    const r = repo(a);
+    const p = await r.crear('Repetidas');
+    await r.añadirTomas(p.id, 'darks', [archivo('dark 1.fit', 100), archivo('dark_2.fit', 100)]);
+    const res = await r.añadirTomas(p.id, 'darks', [archivo('dark 1.fit', 100), archivo('dark_2.fit', 99), archivo('dark_3.fit', 100)]);
+    igual(res.repetidas, ['dark 1.fit'], 'repetida: mismo nombre limpio y tamaño');
+    igual(res.añadidas.map((x) => x.nombre), ['2_dark_2.fit', 'dark_3.fit'], 'otro tamaño sí entra, sin pisar');
+    // dentro de la misma tanda, el mismo archivo dos veces entra una
+    const res2 = await r.añadirTomas(p.id, 'darks', [archivo('dark 9.fit', 5), archivo('dark 9.fit', 5)]);
+    igual([res2.añadidas.length, res2.repetidas.length], [1, 1], 'misma tanda');
+    const res3 = await r.añadirTomas(p.id, 'darks', [archivo('dark 1.fit', 100)], { omitirRepetidas: false });
+    igual(res3.añadidas.map((x) => x.nombre), ['2_dark_1.fit'], 'omitirRepetidas: false');
+  },
+
+  async 'añadir tomas: cancelar a mitad deja lo copiado'(a) {
+    const r = repo(a);
+    const p = await r.crear('Cancelar');
+    const parar = new AbortController();
+    const res = await r.añadirTomas(p.id, 'lights', Array.from({ length: 10 }, (_, i) => archivo(`l${i + 1}.fit`)), {
+      señal: parar.signal,
+      alProgreso: (h) => { if (h === 4) parar.abort(); },
+    });
+    igual([res.cancelado, res.añadidas.length], [true, 4], 'cancelado tras 4');
+    igual((await r.tomas(p.id, 'lights')).length, 4, 'en el almacén, 4');
+    const sin = await r.añadirTomas(p.id, 'lights', [archivo('x.fit')], { señal: AbortSignal.abort() });
+    igual([sin.cancelado, sin.añadidas.length], [true, 0], 'ya cancelada: no copia nada');
+  },
+
   async 'quitar una toma'(a) {
     const r = repo(a);
     const p = await r.crear('Quitar');

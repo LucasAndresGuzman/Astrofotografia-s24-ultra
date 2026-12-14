@@ -1,4 +1,5 @@
-// test-proyectos.mjs — pruebas unitarias del repositorio de proyectos (E2).
+// test-proyectos.mjs — pruebas unitarias del repositorio de proyectos (E2) y del clasificador
+// de tomas (E4).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Uso (lo llama tools/test-proyectos.sh): node tools/test-proyectos.mjs [URL_BASE]
 //   Corre web/pruebas/proyectos.prueba.js en Node con AlmacenMemoria y, con URL_BASE (donde
@@ -19,7 +20,9 @@ function informe(titulo, r) {
   return r.length;
 }
 
+const clasificar = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/clasificar.prueba.js')));
 const n = informe('Node · AlmacenMemoria', await ejecutar(() => new AlmacenMemoria()));
+const nc = informe('Node · clasificador (E4)', await clasificar.ejecutar());
 
 const base = process.argv[2];
 if (base) {
@@ -39,11 +42,14 @@ if (base) {
       return ejecutar(async () => new AlmacenOpfs(await raiz.getDirectoryHandle(`prueba-${++i}`, { create: true })));
     });
     const m = informe('Chromium · AlmacenOpfs (OPFS real)', r);
+    const mc = informe('Chromium · clasificador (E4)', await pagina.evaluate(async () =>
+      (await import('/pruebas/clasificar.prueba.js')).ejecutar()));
+    if (mc !== nc) { console.log(`  FALLO distinto número de casos del clasificador (${mc} frente a ${nc})`); fallos++; }
     if (m !== n) { console.log(`  FALLO distinto número de casos (${m} frente a ${n})`); fallos++; }
     if (errores.length) { console.log(`  FALLO errores en la página: ${errores.join(' | ')}`); fallos++; }
   } finally {
     await navegador.close();
   }
 }
-console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''})`);
+console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''}, clasificador ${nc}${base ? ' × 2' : ''})`);
 process.exit(fallos ? 1 : 0);

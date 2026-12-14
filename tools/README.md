@@ -54,12 +54,15 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `capturas-web.sh` + `capturas-web.mjs` (E1): capturas de la interfaz con el motor simulado
   (`web/pruebas/motor-simulado.js`), en móvil y escritorio y con los dos temas. Cada vista y
   tema pasa por 10 estados: apilar (inicio, con fotos, en curso, resultado, error), ajustes y
-  proyectos (vacío, lista, error al crear, confirmar borrado). También prueba el flujo
-  completo de proyectos (E3): crear, renombrar, borrar y recargar.
+  proyectos (vacío, lista, error al crear, confirmar borrado) y proyecto (vacío, revisión,
+  importando, importado). También prueba el flujo completo de proyectos (E3: crear,
+  renombrar, borrar y recargar) y de importación (E4: 50 fotos, cancelar a mitad, repetidas
+  y archivos en OPFS).
   - Comprueba la navegación, el tema guardado y que el modo rojo no tiene ningún píxel con
     verde o azul.
   - Compara cada captura con las de referencia de `web/pruebas/capturas/`. `--nuevas` las
     regenera y `SIN_COMPARAR=1` no compara (en CI, donde las fuentes son otras).
 - `test-proyectos.sh` + `test-proyectos.mjs` (E2): pruebas unitarias del repositorio de
-  proyectos (`web/pruebas/proyectos.prueba.js`). Los mismos 12 casos corren en Node con el
-  almacén en memoria y en Chromium con el OPFS real.
+  proyectos (`web/pruebas/proyectos.prueba.js`) y del clasificador de tomas
+  (`clasificar.prueba.js`, E4). Los mismos casos corren en Node (almacén en memoria) y en
+  Chromium (OPFS real).

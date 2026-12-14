@@ -174,28 +174,43 @@ export class Proyectos {
   /**
    * Copia archivos (File o Blob con .name) al proyecto como tomas de TIPO. Los que no son
    * imágenes que Siril lea se rechazan; los nombres se limpian y no pisan a los que ya hay.
-   * alProgreso(hechas, total, nombre) tras cada archivo.
-   * → {añadidas: [{original, nombre}], rechazadas: [nombre original]}
+   * op.alProgreso(hechas, total, nombre) tras cada archivo (las repetidas también cuentan).
+   * op.señal (AbortSignal): parar entre un archivo y el siguiente; lo copiado se queda.
+   * op.omitirRepetidas (sí por defecto): una foto con el mismo nombre (ya limpio) y el mismo
+   *   tamaño que una que ya está se salta, así importar dos veces la misma carpeta no duplica.
+   * → {añadidas: [{original, nombre}], repetidas: [original], rechazadas: [original], cancelado}
    */
-  async añadirTomas(id, tipo, archivos, alProgreso) {
+  async añadirTomas(id, tipo, archivos, op = {}) {
+    if (typeof op === 'function') op = { alProgreso: op };  // forma de E2
+    const { alProgreso, señal, omitirRepetidas = true } = op;
     comprobarTipo(tipo);
     await this.obtener(id);
-    const usados = new Set((await this.tomas(id, tipo)).map((t) => t.nombre.toLowerCase()));
+    const existentes = await this.tomas(id, tipo);
+    const usados = new Set(existentes.map((t) => t.nombre.toLowerCase()));
+    const tamaños = new Map(existentes.map((t) => [t.nombre.toLowerCase(), t.tamaño]));
     const validos = [...archivos].filter((f) => EXTENSIONES.test(f.name))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const rechazadas = [...archivos].filter((f) => !EXTENSIONES.test(f.name)).map((f) => f.name);
-    const añadidas = [];
+    const añadidas = [], repetidas = [];
+    let cancelado = false;
     try {
       for (const [i, f] of validos.entries()) {
-        const nombre = nombreSeguro(f.name, usados);
-        await this.#a.escribir(`${RAIZ}/${id}/${tipo}/${nombre}`, f);
-        añadidas.push({ original: f.name, nombre });
+        if (señal?.aborted) { cancelado = true; break; }
+        const limpio = nombreSeguro(f.name, new Set()).toLowerCase();
+        if (omitirRepetidas && tamaños.get(limpio) === f.size) {
+          repetidas.push(f.name);
+        } else {
+          const nombre = nombreSeguro(f.name, usados);
+          await this.#a.escribir(`${RAIZ}/${id}/${tipo}/${nombre}`, f);
+          tamaños.set(nombre.toLowerCase(), f.size);
+          añadidas.push({ original: f.name, nombre });
+        }
         alProgreso?.(i + 1, validos.length, f.name);
       }
     } finally {
       if (añadidas.length) await this.#tocar(id);
     }
-    return { añadidas, rechazadas };
+    return { añadidas, repetidas, rechazadas, cancelado };
   }
 
   async quitarToma(id, tipo, nombre) {

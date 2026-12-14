@@ -47,7 +47,9 @@ export function iniciarProyectos(almacen) {
   }
 
   function tarjeta(p) {
-    const nombre = el('strong', { className: 'nombre-proyecto', textContent: p.nombre });
+    // el nombre abre el proyecto; con su ::after, toda la tarjeta (salvo los botones)
+    const nombre = p.dañado ? el('strong', { className: 'nombre-proyecto', textContent: p.nombre })
+      : el('a', { className: 'nombre-proyecto abrir', textContent: p.nombre, href: `#/proyecto/${encodeURIComponent(p.id)}` });
     const info = el('div', { className: 'info-proyecto' }, nombre);
     if (p.dañado) {
       info.append(el('span', { className: 'chip', textContent: 'Dañado', dataset: { estado: 'error' } }),

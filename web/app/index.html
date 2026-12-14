@@ -63,6 +63,46 @@
   </section>
   </div>
 
+  <!-- ── Vista: un proyecto (#/proyecto/<id>; E4, E5 la completa) ──────── -->
+  <div class="vista" data-vista="proyecto" hidden>
+  <section class="tarjeta" aria-labelledby="proyecto-nombre">
+    <a href="#/proyectos" class="volver">‹ Proyectos</a>
+    <h2 id="proyecto-nombre"></h2>
+    <ul id="proyecto-tipos" class="tipos"></ul>
+    <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-importar">
+    <h2 id="t-importar">Importar fotos</h2>
+    <label id="zona-importar" class="zona">
+      <input id="importar" type="file" multiple
+             accept=".fit,.fits,.fts,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.tif,.tiff,.png,.jpg,.jpeg">
+      <strong>Elegir fotos</strong>
+      <span>o soltar aquí fotos o carpetas enteras</span>
+    </label>
+    <p class="nota">Se copian al proyecto; los originales no se tocan. El tipo (luz, oscura, plana o
+      bias) se reconoce por la cabecera FITS o por el nombre del archivo o de su carpeta: revísalo
+      antes de importar.</p>
+
+    <div id="revision" hidden>
+      <p id="revision-resumen" class="resumen-importar"></p>
+      <p id="revision-espacio" class="aviso" hidden></p>
+      <ol id="revision-lista" class="revision-lista"></ol>
+      <div class="botones">
+        <button id="importar-ya" class="primario" type="button">Importar</button>
+        <button id="revision-descartar" type="button">Descartar</button>
+      </div>
+    </div>
+
+    <div id="importando" class="progreso" hidden>
+      <div class="barra"><div id="barra-importar"></div></div>
+      <span id="texto-importar"></span>
+      <div class="botones"><button id="importar-cancelar" type="button">Cancelar</button></div>
+    </div>
+    <p id="importar-resultado" class="nota resultado-importar" role="status" hidden></p>
+  </section>
+  </div>
+
   <!-- ── Vista: apilar ─────────────────────────────────────────────────── -->
   <div class="vista" data-vista="apilar">
   <section class="tarjeta" aria-labelledby="t-fotos">

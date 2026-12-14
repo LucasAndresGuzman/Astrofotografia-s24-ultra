@@ -7,9 +7,16 @@
 // siguientes (proyectos, visor, edición…) solo tienen que añadir su <div> y, si necesitan
 // preparar algo al abrirse, registrarse con alAbrir().
 
-const TITULOS = { proyectos: 'proyectos', apilar: 'apilado', ajustes: 'ajustes' };
+const TITULOS = { proyectos: 'proyectos', proyecto: 'proyecto', apilar: 'apilado', ajustes: 'ajustes' };
+// vistas que cuelgan de otra: su pestaña de la barra se marca como la actual
+const PADRE = { proyecto: 'proyectos' };
 const POR_DEFECTO = 'apilar';
 const alAbrirVista = new Map();
+
+/** Lo que sigue al nombre en #/nombre/parametro (p. ej. el id en #/proyecto/p-123), o ''. */
+export function parametroVista() {
+  return decodeURIComponent(location.hash.replace(/^#\/?/, '').split('?')[0].split('/').slice(1).join('/'));
+}
 
 export function vistaActual() {
   const nombre = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
@@ -19,13 +26,15 @@ export function vistaActual() {
 /** Llama a fn() cada vez que se abre la vista NOMBRE. */
 export function alAbrir(nombre, fn) { alAbrirVista.set(nombre, fn); }
 
-export function ir(nombre) { location.hash = `#/${nombre}`; }
+export function ir(nombre, parametro) {
+  location.hash = `#/${nombre}${parametro ? `/${encodeURIComponent(parametro)}` : ''}`;
+}
 
 function mostrar() {
   const actual = vistaActual();
   for (const v of document.querySelectorAll('.vista')) v.hidden = v.dataset.vista !== actual;
   for (const a of document.querySelectorAll('.navegacion a')) {
-    if (a.dataset.vista === actual) a.setAttribute('aria-current', 'page');
+    if (a.dataset.vista === (PADRE[actual] ?? actual)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
   document.getElementById('titulo-vista').textContent = TITULOS[actual] ?? actual;
