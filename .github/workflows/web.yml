@@ -1,7 +1,6 @@
 # Versión HTML (bloque W12): compila Siril para WebAssembly, prueba la página como la serviría
-# GitHub Pages y la publica. La publicación solo se hace si Pages está activado en el
-# repositorio con origen "GitHub Actions" (Settings → Pages); si no, el sitio queda como
-# artefacto descargable de la ejecución.
+# GitHub Pages y la publica desde main. Pages tiene que estar activado con origen "GitHub
+# Actions" (Settings → Pages → Source); si no, falla el trabajo "publicar".
 name: Web (WebAssembly y GitHub Pages)
 
 on:
@@ -19,9 +18,6 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: read
-      pages: read
-    outputs:
-      publicar: ${{ steps.pages.outputs.publicar }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,18 +110,6 @@ jobs:
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio
 
-      - name: ¿Está activado GitHub Pages?
-        id: pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null | grep -qx workflow; then
-            echo "publicar=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "GitHub Pages no está activado con origen \"GitHub Actions\": el sitio queda como artefacto." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
       - name: Artefacto de Pages
         uses: actions/upload-pages-artifact@v3
         with:
@@ -145,7 +129,7 @@ jobs:
 
   publicar:
     needs: construir
-    if: github.ref == 'refs/heads/main' && needs.construir.outputs.publicar == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       pages: write
