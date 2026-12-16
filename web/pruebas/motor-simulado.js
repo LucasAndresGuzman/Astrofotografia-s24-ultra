@@ -12,6 +12,7 @@
 //   lineas               todos los comandos recibidos, en orden (E8)
 // Lleva la carpeta actual (cd) y guarda lo que «escribe» Siril con su ruta absoluta; al
 // convertir cuenta las tomas que haya de verdad en el OPFS de la página (proyectos, E8).
+// resultado.fit y vista.jpg se escriben también en el OPFS de verdad (visor, E9).
 (() => {
   const control = { pausa: null, fallo: null, esperando: null, cancelado: false };
   globalThis.SirilSimulado = {
@@ -43,6 +44,36 @@
     } catch {
       return 0;
     }
+  }
+
+  // lo que Siril deja en /opfs/… va también al OPFS de verdad (como en wasm): el visor (E9)
+  // lee el resultado del proyecto desde ahí
+  async function carpetaOpfs(partes, crear) {
+    let d = await navigator.storage.getDirectory();
+    for (const x of partes) d = await d.getDirectoryHandle(x, { create: crear });
+    return d;
+  }
+  async function escribirOpfs(ruta, datos) {
+    if (!ruta.startsWith('/opfs/')) return;
+    const partes = ruta.slice(6).split('/');
+    const nombre = partes.pop();
+    const w = await (await (await carpetaOpfs(partes, true)).getFileHandle(nombre, { create: true })).createWritable();
+    await w.write(datos);
+    await w.close();
+  }
+  async function borrarOpfs(ruta) {
+    if (!ruta.startsWith('/opfs/')) return;
+    const partes = ruta.slice(6).split('/');
+    const nombre = partes.pop();
+    try {
+      await (await carpetaOpfs(partes, false)).removeEntry(nombre, { recursive: true });
+    } catch { /* no estaba */ }
+  }
+  // cabecera FITS de un resultado de 32 bits de ancho×alto (sin datos: basta para el visor)
+  function fitsDePrueba(ancho, alto) {
+    const t = [['SIMPLE', 'T'], ['BITPIX', '-32'], ['NAXIS', '2'], ['NAXIS1', String(ancho)], ['NAXIS2', String(alto)]]
+      .map(([k, v]) => `${k.padEnd(8)}= ${v.padStart(20)}`.padEnd(80)).join('') + 'END'.padEnd(80);
+    return new TextEncoder().encode(t.padEnd(2880));
   }
 
   // imagen "apilada" de prueba: cielo con estrellas y una nebulosa, siempre la misma
@@ -123,10 +154,16 @@
       if (orden === 'register') reg.push(this.#registro(`Registration finished. Total: 0 failed, ${this.#fotos} registered.`));
       if (orden === 'stack') {
         reg.push(this.#registro(`Stacking result: ${salida}.fit`, 'green'));
-        this.#archivos.set(unir(this.#dir, `${salida}.fit`), new Uint8Array(2880));
+        const r = unir(this.#dir, `${salida}.fit`);
+        this.#archivos.set(r, fitsDePrueba(1200, 800));
+        if (r.endsWith('/resultado.fit')) await escribirOpfs(r, this.#archivos.get(r));
       }
       if (orden === 'load') reg.push(this.#registro(`Reading FITS: file ${args[0]}.fit, 1 layer(s), 1200x800 pixels`));
-      if (orden === 'savejpg') this.#archivos.set(unir(this.#dir, `${args[0]}.jpg`), await jpegDePrueba());
+      if (orden === 'savejpg') {
+        const r = unir(this.#dir, `${args[0]}.jpg`);
+        this.#archivos.set(r, await jpegDePrueba());
+        await escribirOpfs(r, this.#archivos.get(r));
+      }
       if (orden === 'savepng') this.#archivos.set(unir(this.#dir, `${args[0]}.png`), new Uint8Array(64));
       this.alProgreso?.({ tipo: 'progreso', fraccion: 1, texto: `${orden}: hecho` });
       return { estado: 'ok', codigo: 0, registro: reg };
@@ -161,6 +198,7 @@
     async borrar(ruta) {
       const r = this.#abs(ruta);
       for (const k of [...this.#archivos.keys()]) if (k === r || k.startsWith(`${r}/`)) this.#archivos.delete(k);
+      if (/\/(resultado\.fit|vista\.jpg)$/.test(r)) await borrarOpfs(r);
     }
 
     async memoria() {

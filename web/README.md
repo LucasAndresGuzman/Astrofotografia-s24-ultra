@@ -31,6 +31,9 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     paso a paso en la carpeta del proyecto en OPFS, con progreso, registro, cancelar, errores
     explicados, vista previa y descarga del FITS. `motor-compartido.js` reparte el único
     motor entre esta pantalla y la de apilar.
+  - Visor (E9): `vista-visor.js` es `#/visor/<id>`: el resultado estirado con zoom y
+    desplazamiento por gestos (pellizco, arrastre, doble toque), rueda, botones y teclado.
+    La cuenta está en `encuadre.js`, sin DOM.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
@@ -38,7 +41,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     sin wasm.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8): pruebas unitarias, para `tools/test-proyectos.sh`.
+    `script-siril.prueba.js` (E6, E8) y `encuadre.prueba.js` (E9): pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.
 - `sw-aislamiento.js` — service worker para GitHub Pages (W12). Pages no deja poner las

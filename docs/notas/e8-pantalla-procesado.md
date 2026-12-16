@@ -37,7 +37,7 @@ luces, porque Siril necesita al menos 2 para apilar.
   registro (o las 6 últimas) y el registro abierto.
 - **Terminado**:
   - un paso más, **Vista previa**: `load resultado`, `autostretch`,
-    `resample -maxdim=2048` si es más grande, `savejpg vista 90` y `close`;
+    `resample -maxdim=2048` si es más grande (4096 desde E9, para el visor), `savejpg vista 90` y `close`;
   - el JPEG se lee del OPFS;
   - debajo, el tamaño, cuántas luces se alinearon (de «Total: x failed, n registered») y el
     tiempo;

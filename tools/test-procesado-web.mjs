@@ -5,7 +5,8 @@
 //   Crea un proyecto en la página, importa las tomas con el selector, abre «Procesar», lo procesa
 //   de principio a fin con Siril dentro de la carpeta del proyecto en OPFS, comprueba los pasos,
 //   la vista previa y lo que queda en el disco del navegador, y descarga el FITS en
-//   SALIDA/resultado.fit para medirlo fuera. Sale con 1 al primer fallo.
+//   SALIDA/resultado.fit para medirlo fuera. Abre además el resultado en el visor (E9).
+//   Sale con 1 al primer fallo.
 import { createRequire } from 'module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -107,6 +108,30 @@ try {
   const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#procesar-bajar')]);
   comprobar(descarga.suggestedFilename() === 'Calibracion sintetica.fit', `descarga: ${descarga.suggestedFilename()}`);
   await descarga.saveAs(path.join(salida, 'resultado.fit'));
+  // visor (E9) con el resultado de verdad: tamaño de la cabecera de resultado.fit y doble toque
+  await pagina.click('#procesar-ver');
+  await pagina.waitForSelector('.vista[data-vista="visor"]:not([hidden]) #visor-marco[data-listo="si"]', { state: 'attached' });
+  const datosVisor = await pagina.textContent('#visor-datos');
+  comprobar(datosVisor === '240×160 px · estirado para verlo' && await pagina.getAttribute('#visor-marco', 'data-ajustada') === 'si',
+    `visor: ${datosVisor}, ajustada (${await pagina.textContent('#visor-zoom')})`);
+  const zoomInicial = await pagina.textContent('#visor-zoom');
+  const caja = await pagina.$eval('#visor-marco', (m) => { const r = m.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await pagina.touchscreen.tap(caja.x, caja.y);
+  await pagina.touchscreen.tap(caja.x, caja.y);
+  const zoomAjustada = parseInt(zoomInicial, 10);
+  await pagina.waitForFunction(() => document.getElementById('visor-marco').dataset.ajustada === 'no');
+  // imagen pequeña: ajustada ya pasa de 100 %, así que el doble toque la pone al doble
+  const zoomDoble = parseInt(await pagina.textContent('#visor-zoom'), 10);
+  comprobar(Math.abs(zoomDoble - 2 * zoomAjustada) <= 1, `visor: doble toque → ${zoomDoble} % (el doble de ajustada)`);
+  // y con el tiempo de verdad (sin reloj fijo), dos toques separados no son doble toque
+  await pagina.click('#visor-ajustar');
+  await pagina.touchscreen.tap(caja.x, caja.y);
+  await new Promise((r) => setTimeout(r, 600));
+  await pagina.touchscreen.tap(caja.x, caja.y);
+  await new Promise((r) => setTimeout(r, 200));
+  comprobar(await pagina.getAttribute('#visor-marco', 'data-ajustada') === 'si', 'visor: dos toques separados (600 ms) no hacen zoom');
+  await pagina.screenshot({ path: path.join(salida, 'visor.png') });
+
   comprobar(errores.length === 0, `sin errores en la consola${errores.length ? `: ${errores.join(' | ')}` : ''}`);
 } catch (e) {
   console.error(e.message);

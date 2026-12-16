@@ -71,6 +71,7 @@
     <ul id="proyecto-tipos" class="tipos"></ul>
     <div class="botones">
       <a id="ir-procesar" class="boton primario" href="#/procesar">Procesar</a>
+      <a id="ir-visor" class="boton" href="#/visor" hidden>Ver resultado</a>
     </div>
     <p id="nota-procesar" class="nota" hidden>Para procesar hacen falta al menos 2 tomas de luz.</p>
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
@@ -179,14 +180,41 @@
   <section id="procesar-resultado" class="tarjeta" aria-labelledby="t-procesado" hidden>
     <h2 id="t-procesado">Resultado</h2>
     <figure>
-      <img id="procesar-vista" alt="Resultado del procesado, estirado para verlo">
+      <a id="procesar-ver-imagen" href="#/visor" title="Ver en grande"><img id="procesar-vista" alt="Resultado del procesado, estirado para verlo"></a>
       <figcaption id="procesar-datos"></figcaption>
     </figure>
     <div class="botones">
       <button id="procesar-bajar" class="primario" type="button">Descargar FITS</button>
+      <a id="procesar-ver" class="boton" href="#/visor">Ver en grande</a>
     </div>
     <p class="nota">Se guarda en el proyecto como <code>resultado.fit</code> (lineal, 32 bits) junto a
       los maestros de calibración (<code>masters/</code>); los intermedios se borran.</p>
+  </section>
+  </div>
+
+  <!-- ── Vista: visor del resultado (#/visor/<id>; E9) ──────────────────── -->
+  <div class="vista" data-vista="visor" hidden>
+  <section class="tarjeta visor" aria-labelledby="visor-nombre">
+    <a id="visor-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
+    <h2 id="visor-nombre"></h2>
+    <p id="visor-datos" class="nota"></p>
+    <div id="visor-marco" class="visor-marco" tabindex="0" role="img"
+      aria-label="Resultado. Pellizca o usa la rueda para acercar, arrastra para moverte; teclas + − 0 1 y flechas.">
+      <img id="visor-img" alt="" draggable="false" hidden>
+    </div>
+    <p id="visor-vacio" class="nota vacio-visor" hidden><span id="visor-vacio-texto"></span>
+      <a id="visor-ir-procesar" class="boton primario" href="#/procesar">Procesar</a></p>
+    <div id="visor-controles">
+    <div class="visor-barra" role="toolbar" aria-label="Zoom">
+      <button id="visor-menos" type="button" aria-label="Alejar" title="Alejar (−)">−</button>
+      <output id="visor-zoom" aria-live="polite">—</output>
+      <button id="visor-mas" type="button" aria-label="Acercar" title="Acercar (+)">+</button>
+      <button id="visor-ajustar" type="button" title="Ver la imagen entera (0)">Ajustar</button>
+      <button id="visor-1a1" type="button" title="Un píxel del resultado por píxel de la pantalla (1)">1:1</button>
+    </div>
+    <p class="nota ayuda-visor">Pellizca o usa la rueda para acercar, arrastra para moverte y toca dos veces para
+      pasar de la imagen entera a 1:1.</p>
+    </div>
   </section>
   </div>
 

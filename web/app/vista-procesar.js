@@ -20,7 +20,7 @@ import { tamañoLegible } from './vista-proyectos.js';
 
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
 const RGB = /\.(jpe?g|png|tiff?)$/i;
-const MAX_VISTA = 2048;     // lado mayor de la vista previa
+const MAX_VISTA = 4096;     // lado mayor de la vista previa (el visor, E9, la usa para el 1:1)
 const MAX_LINEAS = 3000;    // del registro
 const PLURAL = { lights: 'luz', darks: 'oscuras', flats: 'planas', biases: 'bias' };
 
@@ -163,6 +163,7 @@ export function iniciarProcesar(almacen) {
     if (t?.estado === 'terminado') {
       $('procesar-datos').textContent = t.resultado.datos;
       if ($('procesar-vista').src !== t.resultado.url) $('procesar-vista').src = t.resultado.url;
+      for (const a of ['procesar-ver', 'procesar-ver-imagen']) $(a).href = `#/visor/${encodeURIComponent(id)}`;
     }
   }
 

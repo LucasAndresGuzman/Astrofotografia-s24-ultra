@@ -29,4 +29,4 @@ ok = m["canales"] == 1 and (m["ancho"], m["alto"]) == (240, 160) and abs(m["grad
 print(f"  {'OK  ' if ok else 'FALLO'} mono 240×160, gradiente {m['gradiente']} (límite |g| < 0.003: viñeteo corregido)")
 sys.exit(0 if ok else 1)
 PY
-echo "E8 OK (procesado real en la carpeta del proyecto)"
+echo "E8 y E9 OK (procesado real en la carpeta del proyecto y visor)"

@@ -315,6 +315,31 @@ body.con-seleccion { padding-bottom: calc(var(--nav-alto) + 150px + env(safe-are
   white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue);
 }
 #procesar-vista { display: block; width: 100%; height: auto; border-radius: 10px; background: #000; }
+#procesar-ver-imagen { display: block; cursor: zoom-in; border-radius: 10px; }
+#procesar-ver-imagen:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* Visor (E9): la imagen se coloca con transform (encuadre.js); el marco no deja al navegador
+ * hacer scroll ni zoom propios con los dedos (touch-action) */
+.visor h2 { margin-bottom: 2px; }
+.visor-marco {
+  position: relative; overflow: hidden; height: calc(100dvh - 460px); min-height: 240px;
+  margin-top: 10px; border-radius: 10px; background: #000; touch-action: none; user-select: none;
+  -webkit-user-select: none; cursor: grab; outline: none;
+}
+.visor-marco:active { cursor: grabbing; }
+.visor-marco:focus-visible { box-shadow: 0 0 0 2px var(--acento); }
+.visor-marco img {
+  position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0;
+  will-change: transform; -webkit-user-drag: none; pointer-events: none;
+}
+.visor-marco.pixelado img { image-rendering: pixelated; }
+.visor-barra { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+.visor-barra button { min-width: 48px; }
+#visor-menos, #visor-mas { font-size: 1.3rem; line-height: 1; padding-left: 0; padding-right: 0; }
+#visor-zoom { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+.ayuda-visor { margin: 10px 0 0; text-align: center; }
+.vacio-visor { display: grid; gap: 12px; justify-items: start; margin: 12px 0 0; }
+@media (min-width: 700px) { .visor-marco { height: calc(100dvh - 380px); } }
 code { font-size: .85em; }
 
 /* Diálogos */

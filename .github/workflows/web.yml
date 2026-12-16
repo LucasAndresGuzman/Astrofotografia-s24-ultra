@@ -107,7 +107,7 @@ jobs:
           df -h / /tmp
           SITIO=1 tools/test-pagina-web.sh
 
-      - name: Pantalla de procesado con el motor real (E8)
+      - name: Pantalla de procesado y visor con el motor real (E8, E9)
         run: tools/test-procesado-web.sh
 
       # comprobaciones de la interfaz con el motor simulado (navegación, modo rojo); sin
@@ -115,7 +115,7 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas y scripts; E2-E8)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts y visor; E2-E9)
         run: tools/test-proyectos.sh
 
       - name: Sitio publicable

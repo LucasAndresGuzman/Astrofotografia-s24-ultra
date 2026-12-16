@@ -6,7 +6,9 @@
 //   oscuro y el rojo nocturno: SALIDA/<vista>-<tema>-<estado>.png. Recorre la página de
 //   apilado (W10), los ajustes (E1) y los proyectos (E3: vacío, lista, crear con nombre
 //   repetido, renombrar, borrar y recargar) e importar 50 fotos a un proyecto (E4:
-//   clasificación, cambio a mano, cancelar a mitad, repetidas y archivos en OPFS),
+//   clasificación, cambio a mano, cancelar a mitad, repetidas y archivos en OPFS), las
+//   tomas (E5), el procesado (E8) y el visor (E9: pellizco, arrastre y doble toque con toques
+//   de verdad en móvil; rueda, arrastre y doble clic en escritorio; botones y teclado),
 //   comprobando cada paso.
 //   Comprueba además:
 //     - que no hay errores de JavaScript;
@@ -569,6 +571,173 @@ async function flujoProcesado(pagina, pref, tema) {
   await capturar(pagina, `${pref}-procesar-terminado`, tema);
 }
 
+// ── Visor (E9): gestos de verdad sobre el resultado de Pléyades ──────────────
+// Estado del encuadre (lo publica vista-visor.js en el marco) y dónde está el marco
+const estadoVisor = (pagina) => pagina.$eval('#visor-marco', (m) => {
+  const r = m.getBoundingClientRect();
+  return { s: Number(m.dataset.escala), x: Number(m.dataset.x), y: Number(m.dataset.y), ajustada: m.dataset.ajustada === 'si',
+    l: r.left, t: r.top, w: r.width, h: r.height, zoom: document.getElementById('visor-zoom').textContent };
+});
+// punto de la imagen bajo (px, py) del marco
+const bajo = (e, px, py) => [(px - e.x) / e.s, (py - e.y) / e.s];
+const cerca = (a, b, tol) => Math.abs(a - b) <= tol;
+// los pointermove llegan alineados con los fotogramas: dar tiempo a que se procesen. Con el
+// reloj fijo de Playwright, requestAnimationFrame y setTimeout de la página no avanzan, así
+// que se espera desde Node y se hace una ida y vuelta con la página
+const fotogramas = async (pagina) => {
+  await new Promise((r) => setTimeout(r, 60));
+  await pagina.evaluate(() => 0);
+};
+// toques de verdad (como los del móvil: Chromium los convierte en pointer events táctiles)
+async function toques(cdp, tipo, puntos) {
+  await cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: puntos.map(([x, y], id) => ({ x, y, id })) });
+}
+
+async function flujoVisor(pagina, pref, tema, tactil) {
+  const marcoListo = () => pagina.waitForSelector('.vista[data-vista="visor"]:not([hidden]) #visor-marco[data-listo="si"]', { state: 'attached' });
+  // desde el resultado del procesado
+  await pagina.click('#procesar-ver');
+  await marcoListo();
+  const e0 = await estadoVisor(pagina);
+  igualTexto([await pagina.textContent('#visor-nombre'), await pagina.textContent('#visor-datos'),
+    await pagina.getAttribute('.navegacion a[data-vista="proyectos"]', 'aria-current'), await pagina.getAttribute('#visor-volver', 'href')],
+  ['Pléyades', '1200×800 px · estirado para verlo', 'page', await pagina.evaluate(() => `#/proyecto/${location.hash.split('/').pop()}`)],
+  'visor: se abre desde el resultado, con el tamaño del FITS');
+  const ajuste = Math.min(e0.w / 1200, e0.h / 800);
+  comprobar(e0.ajustada && cerca(e0.s, ajuste, 1e-4) && cerca(e0.x, (e0.w - 1200 * ajuste) / 2, 0.01) && cerca(e0.y, (e0.h - 800 * ajuste) / 2, 0.01) &&
+    e0.zoom === `${Math.round(ajuste * 100)} %` && await pagina.isDisabled('#visor-ajustar') && await pagina.isDisabled('#visor-menos'),
+  `visor: ajustada y centrada (${e0.zoom})`);
+  await capturar(pagina, `${pref}-visor-ajustado`, tema);
+
+  let [cx, cy] = [e0.w / 2, e0.h / 2];        // punto del marco donde se hacen los gestos
+  // en la ventana, en píxeles enteros (los toques de CDP se redondean)
+  const [vx, vy] = [Math.round(e0.l + cx), Math.round(e0.t + cy)];
+  [cx, cy] = [vx - e0.l, vy - e0.t];
+  if (tactil) {
+    const cdp = await pagina.context().newCDPSession(pagina);
+    // pellizco: los dedos se separan de 80 a 240 px (×3) y bajan 30 px a la vez
+    const antes = bajo(e0, cx, cy);
+    await toques(cdp, 'touchStart', [[vx - 40, vy], [vx + 40, vy]]);
+    for (let i = 1; i <= 8; i++) {
+      const [d, b] = [40 + 10 * i, 30 * i / 8];
+      await toques(cdp, 'touchMove', [[vx - d, vy + b], [vx + d, vy + b]]);
+    }
+    await toques(cdp, 'touchEnd', []);
+    await fotogramas(pagina);
+    const e1 = await estadoVisor(pagina);
+    const despues = bajo(e1, cx, cy + 30);
+    comprobar(cerca(e1.s, e0.s * 3, 1e-3) && cerca(despues[0], antes[0], 0.5) && cerca(despues[1], antes[1], 0.5),
+      `gestos: pellizco ×3 (${e0.zoom} → ${e1.zoom}) y el punto entre los dedos los sigue (${antes.map((v) => v.toFixed(1))} → ${despues.map((v) => v.toFixed(1))})`);
+    // arrastrar con un dedo
+    await toques(cdp, 'touchStart', [[vx, vy]]);
+    for (let i = 1; i <= 5; i++) await toques(cdp, 'touchMove', [[vx - 12 * i, vy - 8 * i]]);
+    await toques(cdp, 'touchEnd', []);
+    await fotogramas(pagina);
+    const e2 = await estadoVisor(pagina);
+    comprobar(cerca(e2.x - e1.x, -60, 0.02) && cerca(e2.y - e1.y, -40, 0.02) && e2.s === e1.s, 'gestos: arrastrar con un dedo mueve lo mismo que el dedo');
+    // arrastrar mucho: se para en el borde
+    await toques(cdp, 'touchStart', [[vx, vy]]);
+    for (let i = 1; i <= 5; i++) await toques(cdp, 'touchMove', [[vx + 300 * i, vy + 300 * i]]);
+    await toques(cdp, 'touchEnd', []);
+    await fotogramas(pagina);
+    const e3 = await estadoVisor(pagina);
+    comprobar(e3.x === 0 && e3.y === 0 && e3.s === e1.s, 'gestos: arrastrar no deja hueco (se para en el borde)');
+    // doble toque: vuelve a ajustada; otro, a 1:1 en ese punto
+    const tocarDos = async () => {
+      for (let k = 0; k < 2; k++) { await toques(cdp, 'touchStart', [[vx, vy]]); await toques(cdp, 'touchEnd', []); }
+      await fotogramas(pagina);
+    };
+    await tocarDos();
+    const e4 = await estadoVisor(pagina);
+    comprobar(e4.ajustada && cerca(e4.s, e0.s, 1e-4), 'gestos: doble toque con zoom vuelve a ajustada');
+    await tocarDos();
+    const e5 = await estadoVisor(pagina);
+    const [a5, b5] = [bajo(e4, cx, cy), bajo(e5, cx, cy)];
+    comprobar(e5.zoom === '100 %' && cerca(a5[0], b5[0], 0.5) && cerca(a5[1], b5[1], 0.5), 'gestos: doble toque ajustada → 100 % en el punto tocado');
+    // dos toques lejos no son doble toque (el tiempo entre toques lo prueban las pruebas
+    // unitarias de esDobleToque: con el reloj fijo de Playwright el tiempo de la página no avanza)
+    await toques(cdp, 'touchStart', [[vx, vy]]); await toques(cdp, 'touchEnd', []);
+    await toques(cdp, 'touchStart', [[vx + 80, vy]]); await toques(cdp, 'touchEnd', []);
+    await fotogramas(pagina);
+    comprobar((await estadoVisor(pagina)).zoom === '100 %', 'gestos: dos toques lejos no son doble toque');
+    await cdp.detach();
+  } else {
+    // rueda del ratón: acerca bajo el puntero
+    const antes = bajo(e0, cx, cy);
+    await pagina.mouse.move(vx, vy);
+    await pagina.mouse.wheel(0, -300);
+    await fotogramas(pagina);
+    const e1 = await estadoVisor(pagina);
+    const despues = bajo(e1, cx, cy);
+    comprobar(cerca(e1.s / e0.s, Math.exp(0.6), 1e-3) && cerca(despues[0], antes[0], 0.5) && cerca(despues[1], antes[1], 0.5),
+      `gestos: la rueda acerca bajo el puntero (${e0.zoom} → ${e1.zoom})`);
+    // arrastrar con el ratón
+    await pagina.mouse.down();
+    for (let i = 1; i <= 5; i++) await pagina.mouse.move(vx - 12 * i, vy - 8 * i);
+    await pagina.mouse.up();
+    await fotogramas(pagina);
+    const e2 = await estadoVisor(pagina);
+    comprobar(cerca(e2.x - e1.x, -60, 0.02) && cerca(e2.y - e1.y, -40, 0.02), 'gestos: arrastrar con el ratón');
+    // doble clic: ajustada; otro, 1:1 en ese punto
+    await pagina.mouse.dblclick(vx, vy);
+    await fotogramas(pagina);
+    const e4 = await estadoVisor(pagina);
+    comprobar(e4.ajustada, 'gestos: doble clic con zoom vuelve a ajustada');
+    await pagina.mouse.dblclick(vx, vy);
+    await fotogramas(pagina);
+    const e5 = await estadoVisor(pagina);
+    const [a5, b5] = [bajo(e4, cx, cy), bajo(e5, cx, cy)];
+    // a 1:1, o al doble de ajustada si 1:1 se ve más pequeño (aquí dpr = 1: 1:1 es escala 1)
+    const esperado = `${Math.round(Math.max(1, 2 * e4.s) * 100)} %`;
+    comprobar(e5.zoom === esperado && cerca(a5[0], b5[0], 0.5) && cerca(a5[1], b5[1], 0.5), `gestos: doble clic ajustada → ${esperado} en ese punto`);
+    // la rueda no pasa del máximo (800 %) ni baja de ajustada
+    await pagina.mouse.wheel(0, -5000);
+    await fotogramas(pagina);
+    comprobar((await estadoVisor(pagina)).zoom === '800 %' && await pagina.isDisabled('#visor-mas'), 'gestos: máximo 800 %');
+    await pagina.mouse.wheel(0, 5000);
+    await fotogramas(pagina);
+    comprobar((await estadoVisor(pagina)).ajustada, 'gestos: mínimo, la imagen entera');
+  }
+
+  // botones y teclado
+  await pagina.click('#visor-ajustar').catch(() => {});
+  await pagina.click('#visor-mas');
+  comprobar(cerca((await estadoVisor(pagina)).s, e0.s * 1.5, 1e-3), 'botones: + acerca ×1,5');
+  await pagina.click('#visor-menos');
+  comprobar((await estadoVisor(pagina)).ajustada, 'botones: − aleja');
+  await pagina.focus('#visor-marco');
+  await pagina.keyboard.press('1');
+  const k1 = await estadoVisor(pagina);
+  await pagina.keyboard.press('ArrowRight');
+  const k2 = await estadoVisor(pagina);
+  await pagina.keyboard.press('+');
+  const k3 = await estadoVisor(pagina);
+  await pagina.keyboard.press('0');
+  const k4 = await estadoVisor(pagina);
+  comprobar(k1.zoom === '100 %' && cerca(k2.x - k1.x, -60, 0.02) && k3.zoom === '150 %' && k4.ajustada, 'teclado: 1, flechas, + y 0');
+  // 1:1 con el botón, para la captura (centro de la imagen, píxeles de verdad)
+  await pagina.click('#visor-1a1');
+  comprobar((await estadoVisor(pagina)).zoom === '100 %' && await pagina.isDisabled('#visor-1a1') && !(await pagina.isDisabled('#visor-ajustar')),
+    'botones: 1:1');
+  await capturar(pagina, `${pref}-visor-zoom`, tema);
+
+  // el proyecto ya tiene resultado: «Ver resultado»; otro sin procesar: el visor lo explica
+  await pagina.click('#visor-volver');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Pléyades' && !document.getElementById('ir-visor').hidden);
+  comprobar(await pagina.getAttribute('#ir-visor', 'href') === await pagina.getAttribute('#ir-procesar', 'href').then((h) => h.replace('procesar', 'visor')),
+    'proyecto: botón «Ver resultado» cuando ya se procesó');
+  await pagina.goto(`${url}#/proyectos`);
+  await listaLista(pagina);
+  await pagina.click('.proyecto a.abrir:has-text("M31 Galaxia de Andrómeda")');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'M31 Galaxia de Andrómeda');
+  comprobar(await pagina.isHidden('#ir-visor'), 'proyecto sin procesar: sin «Ver resultado»');
+  await pagina.evaluate(() => { location.hash = location.hash.replace('#/proyecto/', '#/visor/'); });
+  await marcoListo();
+  comprobar(await pagina.isHidden('#visor-marco') && await pagina.isVisible('#visor-vacio') && await pagina.isHidden('#visor-controles') &&
+    (await pagina.getAttribute('#visor-ir-procesar', 'href')).startsWith('#/procesar/'), 'visor sin resultado: lo explica y lleva a Procesar');
+  await capturar(pagina, `${pref}-visor-vacio`, tema);
+}
+
 function igualTexto(a, b, texto) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
@@ -577,6 +746,7 @@ function igualTexto(a, b, texto) {
 try {
   for (const [vista, opciones] of Object.entries(VISTAS)) {
     for (const tema of TEMAS) {
+      if (process.env.SOLO && process.env.SOLO !== `${vista}-${tema}`) continue;
       console.log(`== ${vista} · ${tema}`);
       const ctx = await navegador.newContext({ ...opciones, deviceScaleFactor: 1, locale: 'es-ES',
         timezoneId: 'Europe/Madrid', colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -635,6 +805,7 @@ try {
       await flujoImportar(pagina, pref, tema);
       await flujoMiniaturas(pagina, pref, tema);
       await flujoProcesado(pagina, pref, tema);
+      await flujoVisor(pagina, pref, tema, Boolean(opciones.hasTouch));
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

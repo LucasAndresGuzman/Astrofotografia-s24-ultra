@@ -56,6 +56,7 @@ export function iniciarProyecto(almacen) {
       // se lee todo antes de pintar: recuento y cuadrícula cambian a la vez
       const p = await repo.obtener(id);
       const listas = await Promise.all(TIPOS.map((t) => repo.tomas(id, t.clave)));
+      const hayResultado = await almacen.existe(`proyectos/${id}/vista.jpg`);
       if (gen !== generacion) return;   // otra llamada más reciente ya pinta
       aviso(null);
       $('proyecto-nombre').textContent = p.nombre;
@@ -69,6 +70,8 @@ export function iniciarProyecto(almacen) {
       Object.assign($('ir-procesar'), { href: `#/procesar/${encodeURIComponent(id)}`, hidden: false });
       $('ir-procesar').setAttribute('aria-disabled', String(!procesable));
       $('nota-procesar').hidden = procesable;
+      // visor (E9): si ya hay un resultado procesado
+      Object.assign($('ir-visor'), { href: `#/visor/${encodeURIComponent(id)}`, hidden: !hayResultado });
       document.title = `Siril · ${p.nombre}`;
       pintarTomas(p, listas);
     } catch (e) {
@@ -79,6 +82,7 @@ export function iniciarProyecto(almacen) {
       $('t-importar').closest('section').hidden = true;
       $('seccion-tomas').hidden = true;
       $('ir-procesar').hidden = true;
+      $('ir-visor').hidden = true;
       $('nota-procesar').hidden = true;
       elegidas.clear();
       pintarSeleccion();
