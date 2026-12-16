@@ -80,6 +80,8 @@ async function capturar(pagina, nombre, tema) {
   const ventana = pagina.viewportSize();
   const alto = await pagina.evaluate(() => document.documentElement.scrollHeight);
   if (alto > ventana.height) await pagina.setViewportSize({ width: ventana.width, height: alto });
+  // las miniaturas (E5) se dibujan al verse: esperar a las que ahora están a la vista
+  await pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) .miniatura[data-estado="pendiente"]'));
   const png = await pagina.screenshot({ animations: 'disabled', caret: 'hide' });
   if (alto > ventana.height) await pagina.setViewportSize(ventana);
   const archivo = path.join(salida, `${nombre}.png`);
@@ -301,7 +303,7 @@ async function flujoImportar(pagina, pref, tema) {
   await pagina.waitForSelector('#importar-resultado:not([hidden])');
   igualTexto(await pagina.textContent('#importar-resultado'),
     'Importadas 27 fotos (7 oscuras · 15 planas · 5 bias). 23 ya estaban y se saltaron.', 'importar: completa, sin duplicar');
-  await pagina.waitForFunction(() => document.querySelector('#proyecto-tipos li strong')?.textContent === '20');
+  await pagina.waitForFunction(() => document.querySelector('#proyecto-tipos li:last-child strong')?.textContent === '5');
   igualTexto(await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent)),
     ['20 luz', '10 oscuras', '15 planas', '5 bias'], 'importar: 50 fotos en el proyecto');
   comprobar(await pagina.isHidden('#revision'), 'importar: la revisión se vacía');
@@ -337,6 +339,147 @@ async function flujoImportar(pagina, pref, tema) {
   await pagina.waitForSelector('#aviso-proyecto:not([hidden])');
   comprobar(await pagina.textContent('#proyecto-nombre') === 'Proyecto no encontrado' &&
     await pagina.isHidden('#t-importar'), 'proyecto inexistente: se dice y no se puede importar');
+}
+
+// Miniaturas (E5): un proyecto con fotos de verdad hechas en la página (FITS con estrellas,
+// JPEG, DNG con vista previa JPEG, DNG con miniatura RGB y un CR3 sin vista previa).
+async function sembrarFotos(pagina) {
+  return pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const { fitsImagen, dngConPrevia } = await import('../pruebas/ficheros-prueba.js');
+    let semilla = 7;
+    const azar = () => ((semilla = (semilla * 1103515245 + 12345) % 2147483648) / 2147483648);
+    // campo de estrellas: fondo con ruido, estrellas gaussianas y una nebulosa suave
+    const campo = (w, h, n, fondo, nebulosa) => {
+      const estrellas = Array.from({ length: n }, () => [azar() * w, azar() * h, 2000 + azar() ** 3 * 50000, 0.7 + azar() * 1.2]);
+      const ruido = Array.from({ length: w * h }, () => (azar() - 0.5) * 300);
+      return (x, y, k = 0) => {
+        let v = fondo + ruido[y * w + x] + (nebulosa ? nebulosa * Math.exp(-((x - w * 0.6) ** 2 + (y - h * 0.4) ** 2) / (w * w * 0.03)) * [1, 0.45, 0.6][k] : 0);
+        for (const [ex, ey, b, s] of estrellas) {
+          const d = (x - ex) ** 2 + (y - ey) ** 2;
+          if (d < 40) v += b * Math.exp(-d / (2 * s * s));
+        }
+        return v;
+      };
+    };
+    const lienzoJpeg = async (w, h, pintar) => {
+      const c = new OffscreenCanvas(w, h);
+      pintar(c.getContext('2d'), w, h);
+      return c.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+    };
+    const cielo = (ctx, w, h, tono) => {
+      ctx.fillStyle = tono; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 160; i++) {
+        ctx.fillStyle = `rgba(255,255,240,${0.3 + azar() * 0.7})`;
+        ctx.beginPath(); ctx.arc(azar() * w, azar() * h, 0.4 + azar() ** 4 * 3, 0, 7); ctx.fill();
+      }
+    };
+    const fotos = { lights: [], darks: [] };
+    for (let i = 0; i < 4; i++)
+      fotos.lights.push(fitsImagen(`NGC7000_${String(i + 1).padStart(3, '0')}.fits`,
+        { w: 120, h: 80, valor: campo(120, 80, 45, 3000 + i * 150, 4000) }));
+    fotos.lights.push(fitsImagen('NGC7000_color.fits', { w: 120, h: 80, canales: 3, bitpix: -32,
+      valor: ((f) => (x, y, k) => f(x, y, k) / 65535)(campo(120, 80, 40, 2500, 9000)) }));
+    fotos.lights.push(new File([await lienzoJpeg(300, 200, (c, w, h) => cielo(c, w, h, '#0a1030'))], 'galaxia_movil.jpg'));
+    const previa = new Uint8Array(await (await lienzoJpeg(320, 240, (c, w, h) => {
+      cielo(c, w, h, '#101828');
+      c.fillStyle = 'rgba(200,80,120,0.35)'; c.beginPath(); c.ellipse(170, 110, 90, 50, 0.4, 0, 7); c.fill();
+    })).arrayBuffer());
+    fotos.lights.push(dngConPrevia('S24_0001.dng', { jpeg: previa }));
+    const rgb = new Uint8Array(96 * 64 * 3);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 96; x++) {
+      const i = (y * 96 + x) * 3, v = azar() < 0.02 ? 255 : 20 + (y >> 1);
+      rgb.set([v, v, Math.min(255, v + 25)], i);
+    }
+    fotos.lights.push(dngConPrevia('S24_0002.dng', { rgb: { ancho: 96, alto: 64, datos: rgb }, orientacion: 6 }));
+    fotos.lights.push(new File([new Uint8Array(4000)], 'EOS_0042.cr3'));
+    // dos «oscuras» que en realidad son planas (se pasan de tipo en la prueba)
+    for (let i = 0; i < 2; i++)
+      fotos.darks.push(fitsImagen(`toma_plana_${i + 1}.fits`, { w: 120, h: 80,
+        valor: (x, y) => 30000 - ((x - 60) ** 2 + (y - 40) ** 2) * 2 + (azar() - 0.5) * 400 }));
+    fotos.darks.push(fitsImagen('dark_001.fits', { w: 120, h: 80, valor: () => 1000 + (azar() < 0.01 ? 20000 : azar() * 200) }));
+    const a = await AlmacenOpfs.abrir();
+    const repo = new Proyectos(a, { reloj: () => new Date('2026-12-15T21:30:00+01:00') });
+    const p = await repo.crear('Nebulosa del Velo');
+    await repo.añadirTomas(p.id, 'lights', fotos.lights);
+    await repo.añadirTomas(p.id, 'darks', fotos.darks);
+    return p.id;
+  });
+}
+
+const tarjetasTomas = (pagina) => pagina.$$eval('#grupos-tomas .miniatura', (l) => l.map((b) => `${b.dataset.tipo}/${b.dataset.nombre}:${b.dataset.estado}`));
+
+async function flujoMiniaturas(pagina, pref, tema) {
+  const id = await sembrarFotos(pagina);
+  await pagina.goto(`${url}#/proyecto/${id}`);
+  await pagina.waitForFunction((id) => document.querySelector(`#grupos-tomas .miniatura[data-clave^="${id}/"]`), id);
+  igualTexto(await pagina.$$eval('#grupos-tomas summary', (l) => l.map((x) => x.textContent)),
+    ['Luz9 · 255,8 kB', 'Oscuras3 · 69,1 kB'], 'tomas: un grupo por tipo con cuántas y cuánto ocupan');
+  // se calculan al verse: con la ventana a la altura de la página se ven todas
+  const ventana = pagina.viewportSize();
+  await pagina.setViewportSize({ width: ventana.width, height: await pagina.evaluate(() => document.documentElement.scrollHeight) });
+  await pagina.waitForFunction(() => !document.querySelector('#grupos-tomas .miniatura[data-estado="pendiente"]'), null, { timeout: 20000 });
+  await pagina.setViewportSize(ventana);
+  igualTexto((await tarjetasTomas(pagina)).filter((x) => !x.endsWith(':lista')), ['lights/EOS_0042.cr3:sin-vista'],
+    'miniaturas: todas salvo el CR3 (sin vista previa) se dibujan');
+  // que no estén negras: brillo medio de cada lienzo
+  const brillo = await pagina.$$eval('#grupos-tomas .miniatura[data-estado="lista"] canvas', (l) => l.map((c) => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let s = 0, max = 0;
+    for (let i = 0; i < d.length; i += 4) { s += d[i] + d[i + 1] + d[i + 2]; max = Math.max(max, d[i], d[i + 1], d[i + 2]); }
+    return [Math.round(s / (d.length / 4) / 3), max];
+  }));
+  comprobar(brillo.length === 11 && brillo.every(([m, max]) => m > 5 && max > 150),
+    `miniaturas: con contenido (brillo medio y máximo ${JSON.stringify(brillo)})`);
+  igualTexto(await pagina.$$eval('#grupos-tomas .formato', (l) => l.map((x) => x.textContent)),
+    ['CR3', 'JPG', 'FITS', 'FITS', 'FITS', 'FITS', 'FITS', 'DNG', 'DNG', 'FITS', 'FITS', 'FITS'], 'miniaturas: formato de cada toma');
+  await capturar(pagina, `${pref}-proyecto-tomas`, tema);
+
+  // elegir: las dos «oscuras» que son planas
+  await pagina.click('.miniatura[data-nombre="toma_plana_1.fits"]');
+  await pagina.click('.miniatura[data-nombre="toma_plana_2.fits"]');
+  igualTexto([await pagina.textContent('#sel-texto'), await pagina.$$eval('#sel-mover button', (l) => l.map((b) => `${b.textContent}${b.disabled ? '×' : ''}`))],
+    ['2 tomas elegidas', ['luz', 'oscura×', 'plana', 'bias']], 'elegir: barra con cuántas y a qué tipo pasarlas');
+  await capturar(pagina, `${pref}-proyecto-seleccion`, tema);
+  await pagina.click('#sel-mover button[data-valor="flats"]');
+  await pagina.waitForSelector('#tomas-resultado:not([hidden])');
+  comprobar(await pagina.isHidden('#barra-seleccion') && await pagina.$$eval('#grupos-tomas details', (l) => l.length) === 3,
+    'pasar de tipo: la selección se vacía y aparece el grupo de planas');
+  igualTexto([await pagina.textContent('#tomas-resultado'), await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent))],
+    ['Pasadas 2 tomas a planas.', ['9 luz', '1 oscuras', '2 planas', '0 bias']], 'pasar de tipo: recuento al día');
+
+  // quitar: elegir todas las de luz, desmarcar una, quitar con confirmación
+  await pagina.click('#grupos-tomas details[data-tipo="lights"] [data-todas]');
+  await pagina.click('.miniatura[data-nombre="NGC7000_001.fits"]');
+  await pagina.click('#sel-ninguna');
+  comprobar(await pagina.isHidden('#barra-seleccion'), 'elegir: «Ninguna» vacía la selección');
+  await pagina.click('.miniatura[data-nombre="EOS_0042.cr3"]');
+  await pagina.click('.miniatura[data-nombre="galaxia_movil.jpg"]');
+  await pagina.click('#sel-quitar');
+  await pagina.waitForSelector('#dialogo-quitar[open]');
+  comprobar((await pagina.textContent('#dq-titulo')) === '¿Quitar 2 tomas del proyecto?', 'quitar: pide confirmación');
+  await capturar(pagina, `${pref}-quitar-tomas`, tema);
+  await pagina.click('#dialogo-quitar [data-cerrar]');
+  comprobar(await pagina.isVisible('#barra-seleccion'), 'quitar: cancelar no quita nada y la selección sigue');
+  await pagina.click('#sel-quitar');
+  await pagina.click('#dq-aceptar');
+  await pagina.waitForSelector('#dialogo-quitar:not([open])', { state: 'attached' });
+  await pagina.waitForSelector('#tomas-resultado:not([hidden])');
+  igualTexto(await pagina.textContent('#proyecto-tipos li strong'), '7', 'quitar: recuento al día');
+  igualTexto(await pagina.textContent('#tomas-resultado'), 'Quitadas 2 tomas del proyecto.', 'quitar: se dice');
+  const disco = await pagina.evaluate(async (id) => {
+    const p = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('proyectos')).getDirectoryHandle(id);
+    const r = {};
+    for (const t of ['lights', 'darks', 'flats']) {
+      r[t] = [];
+      for await (const [n] of (await p.getDirectoryHandle(t)).entries()) r[t].push(n);
+      r[t].sort();
+    }
+    return r;
+  }, id);
+  igualTexto(disco, { lights: ['NGC7000_001.fits', 'NGC7000_002.fits', 'NGC7000_003.fits', 'NGC7000_004.fits', 'NGC7000_color.fits', 'S24_0001.dng', 'S24_0002.dng'],
+    darks: ['dark_001.fits'], flats: ['toma_plana_1.fits', 'toma_plana_2.fits'] }, 'quitar y pasar: así queda en el OPFS');
 }
 
 function igualTexto(a, b, texto) {
@@ -403,6 +546,7 @@ try {
 
       await flujoProyectos(pagina, pref, tema);
       await flujoImportar(pagina, pref, tema);
+      await flujoMiniaturas(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

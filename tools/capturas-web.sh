@@ -14,7 +14,7 @@ REF="$ROOT/web/pruebas/capturas"
 rm -rf "$O"; mkdir -p "$O"
 
 PUERTO=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" /app/="$ROOT/web/app" /motor/="$ROOT/web/motor" > "$O/servidor.log" 2>&1 &
+node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" /app/="$ROOT/web/app" /motor/="$ROOT/web/motor" /pruebas/="$ROOT/web/pruebas" > "$O/servidor.log" 2>&1 &
 SERVIDOR=$!
 trap 'kill $SERVIDOR 2>/dev/null' EXIT
 for _ in $(seq 50); do grep -q escuchando "$O/servidor.log" && break; sleep 0.1; done

@@ -72,6 +72,28 @@
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
   </section>
 
+  <section id="seccion-tomas" class="tarjeta" aria-labelledby="t-tomas">
+    <h2 id="t-tomas">Tomas</h2>
+    <p id="tomas-vacio" class="nota">Este proyecto todavía no tiene tomas: impórtalas abajo.</p>
+    <p id="tomas-ayuda" class="nota" hidden>Toca las miniaturas para elegirlas y pasarlas a otro tipo o
+      quitarlas del proyecto.</p>
+    <p id="tomas-resultado" class="nota resultado-importar" role="status" hidden></p>
+    <div id="grupos-tomas"></div>
+  </section>
+
+  <!-- acciones sobre las tomas elegidas (E5): fija abajo, sobre la barra de navegación -->
+  <div id="barra-seleccion" class="barra-seleccion" role="region" aria-label="Tomas elegidas" hidden>
+    <div class="fila-seleccion">
+      <strong id="sel-texto"></strong>
+      <button id="sel-ninguna" class="enlace" type="button">Ninguna</button>
+    </div>
+    <div class="fila-seleccion">
+      <span class="nota">Pasar a</span>
+      <div id="sel-mover" class="elegir-tipo" role="group" aria-label="Pasar las elegidas a"></div>
+    </div>
+    <button id="sel-quitar" class="peligro" type="button">Quitar del proyecto</button>
+  </div>
+
   <section class="tarjeta" aria-labelledby="t-importar">
     <h2 id="t-importar">Importar fotos</h2>
     <label id="zona-importar" class="zona">
@@ -221,6 +243,18 @@
     <div class="botones derecha">
       <button value="cancelar" type="button" data-cerrar>Cancelar</button>
       <button id="db-aceptar" value="aceptar" class="peligro" type="submit">Borrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dialogo-quitar" aria-labelledby="dq-titulo">
+  <form method="dialog">
+    <h2 id="dq-titulo">¿Quitar las tomas?</h2>
+    <p id="dq-texto"></p>
+    <p id="dq-error" class="error-campo" role="alert" hidden></p>
+    <div class="botones derecha">
+      <button value="cancelar" type="button" data-cerrar>Cancelar</button>
+      <button id="dq-aceptar" value="aceptar" class="peligro" type="submit">Quitar</button>
     </div>
   </form>
 </dialog>

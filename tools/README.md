@@ -53,16 +53,18 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   otro Chrome.
 - `capturas-web.sh` + `capturas-web.mjs` (E1): capturas de la interfaz con el motor simulado
   (`web/pruebas/motor-simulado.js`), en móvil y escritorio y con los dos temas. Cada vista y
-  tema pasa por 10 estados: apilar (inicio, con fotos, en curso, resultado, error), ajustes y
+  tema pasa por 17 estados: apilar (inicio, con fotos, en curso, resultado, error), ajustes,
   proyectos (vacío, lista, error al crear, confirmar borrado) y proyecto (vacío, revisión,
-  importando, importado). También prueba el flujo completo de proyectos (E3: crear,
-  renombrar, borrar y recargar) y de importación (E4: 50 fotos, cancelar a mitad, repetidas
-  y archivos en OPFS).
+  importando, importado, miniaturas, selección, confirmar quitar). También prueba el flujo
+  completo de proyectos (E3: crear, renombrar, borrar y recargar), de importación (E4: 50
+  fotos, cancelar a mitad, repetidas y archivos en OPFS) y de tomas (E5: miniaturas de FITS,
+  JPEG y DNG fabricados en la página, pasar de tipo y quitar).
+  - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
   - Comprueba la navegación, el tema guardado y que el modo rojo no tiene ningún píxel con
     verde o azul.
   - Compara cada captura con las de referencia de `web/pruebas/capturas/`. `--nuevas` las
     regenera y `SIN_COMPARAR=1` no compara (en CI, donde las fuentes son otras).
 - `test-proyectos.sh` + `test-proyectos.mjs` (E2): pruebas unitarias del repositorio de
-  proyectos (`web/pruebas/proyectos.prueba.js`) y del clasificador de tomas
-  (`clasificar.prueba.js`, E4). Los mismos casos corren en Node (almacén en memoria) y en
-  Chromium (OPFS real).
+  proyectos (`web/pruebas/proyectos.prueba.js`), del clasificador de tomas
+  (`clasificar.prueba.js`, E4) y de las miniaturas (`miniaturas.prueba.js`, E5). Los mismos
+  casos corren en Node (almacén en memoria) y en Chromium (OPFS real).

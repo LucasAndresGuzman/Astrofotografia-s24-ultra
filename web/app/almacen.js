@@ -11,9 +11,11 @@
 //   escribir(ruta, datos)   datos: Blob/File, ArrayBuffer, Uint8Array o texto; crea carpetas
 //   leer(ruta)              → Uint8Array (error con codigo 'no-existe' si no está)
 //   leerTexto(ruta)         → string
+//   archivo(ruta)           → File, sin leerlo entero (para leer solo trozos con slice)
 //   listar(ruta)            → [{nombre, tipo: 'archivo'|'carpeta', tamaño}] ordenado; [] si no existe
 //   existe(ruta)            → boolean
 //   borrar(ruta)            archivo o carpeta entera; no falla si no existe
+//   mover(origen, destino)  un archivo a otra ruta (crea carpetas; el destino no debe existir)
 
 function partes(ruta) {
   const p = String(ruta).split('/').filter((x) => x && x !== '.');
@@ -60,6 +62,13 @@ export class AlmacenMemoria {
 
   async leerTexto(ruta) { return new TextDecoder().decode(await this.leer(ruta)); }
 
+  async archivo(ruta) {
+    const p = partes(ruta);
+    const d = this.#archivos.get(p.join('/'));
+    if (!d) throw noExiste(ruta);
+    return new File([d], p.at(-1));
+  }
+
   async listar(ruta = '') {
     const pre = partes(ruta).join('/');
     const base = pre ? `${pre}/` : '';
@@ -81,6 +90,15 @@ export class AlmacenMemoria {
   async crearCarpeta(ruta) {
     const p = partes(ruta);
     this.#registrarCarpetas([...p, '']);
+  }
+
+  async mover(origen, destino) {
+    const de = partes(origen).join('/');
+    const d = this.#archivos.get(de);
+    if (!d) throw noExiste(origen);
+    if (await this.existe(destino)) throw new Error(`ya existe: ${destino}`);
+    await this.escribir(destino, d);
+    this.#archivos.delete(de);
   }
 
   async borrar(ruta) {
@@ -139,6 +157,8 @@ export class AlmacenOpfs {
 
   async leerTexto(ruta) { return (await (await this.#archivo(ruta)).getFile()).text(); }
 
+  async archivo(ruta) { return (await this.#archivo(ruta)).getFile(); }
+
   async listar(ruta = '') {
     let d;
     try { d = await this.#carpeta(partes(ruta)); } catch { return []; }
@@ -161,6 +181,19 @@ export class AlmacenOpfs {
   }
 
   async crearCarpeta(ruta) { await this.#carpeta(partes(ruta), true); }
+
+  async mover(origen, destino) {
+    const h = await this.#archivo(origen);
+    if (await this.existe(destino)) throw new Error(`ya existe: ${destino}`);
+    const p = partes(destino);
+    const carpeta = await this.#carpeta(p.slice(0, -1), true);
+    // move() de OPFS cambia de carpeta sin copiar los datos (Chrome 110+, Safari 16.4+)
+    if (typeof h.move === 'function') {
+      try { await h.move(carpeta, p.at(-1)); return; } catch (e) { if (e.name !== 'NotSupportedError') throw e; }
+    }
+    await this.escribir(destino, await h.getFile());
+    await this.borrar(origen);
+  }
 
   async borrar(ruta) {
     const p = partes(ruta);

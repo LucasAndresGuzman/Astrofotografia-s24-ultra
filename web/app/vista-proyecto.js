@@ -1,6 +1,11 @@
-// vista-proyecto.js — un proyecto: sus tomas por tipo e importar fotos (E4; E5 añade las
-// miniaturas y la gestión de tomas).
+// vista-proyecto.js — un proyecto: sus tomas por tipo e importar fotos (E4); miniaturas,
+// elegir tomas y pasarlas a otro tipo o quitarlas (E5).
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Tomas (E5): una cuadrícula por tipo. Las miniaturas se calculan solo cuando se ven
+// (IntersectionObserver), de una en una, y se guardan reducidas en memoria mientras la página
+// está abierta. Tocar una miniatura la elige; con alguna elegida aparece abajo una barra para
+// pasarlas a otro tipo o quitarlas (con confirmación). El visor a pantalla completa es E9.
 //
 // Importar en tres pasos:
 //   1. elegir o soltar fotos (o carpetas: se entra en ellas); cada tanda se suma a la revisión
@@ -10,6 +15,7 @@ import { Proyectos, TIPOS, EXTENSIONES } from './proyectos.js';
 import { clasificar, archivosSoltados, rutaDe } from './clasificar.js';
 import { alAbrir, vistaActual, parametroVista } from './vistas.js';
 import { tamañoLegible } from './vista-proyectos.js';
+import { miniatura, dibujar, formatoDe } from './miniaturas.js';
 
 const $ = (id) => document.getElementById(id);
 const PLURAL = { lights: 'luz', darks: 'oscuras', flats: 'planas', biases: 'bias' };
@@ -45,23 +51,227 @@ export function iniciarProyecto(almacen) {
     const nuevo = parametroVista();
     if (nuevo !== id && !importando) { revision = []; ignorados = []; pintarRevision(); $('importar-resultado').hidden = true; }
     id = nuevo;
-    aviso(null);
+    const gen = ++generacion;
     try {
+      // se lee todo antes de pintar: recuento y cuadrícula cambian a la vez
       const p = await repo.obtener(id);
+      const listas = await Promise.all(TIPOS.map((t) => repo.tomas(id, t.clave)));
+      if (gen !== generacion) return;   // otra llamada más reciente ya pinta
+      aviso(null);
       $('proyecto-nombre').textContent = p.nombre;
       $('proyecto-tipos').replaceChildren(...TIPOS.map((t) => el('li',
         { dataset: { tipo: t.clave, vacio: String(!p.recuento[t.clave]) } },
         el('strong', { textContent: String(p.recuento[t.clave]) }), ` ${PLURAL[t.clave]}`)));
       $('t-importar').closest('section').hidden = false;
+      $('seccion-tomas').hidden = false;
       document.title = `Siril · ${p.nombre}`;
+      pintarTomas(p, listas);
     } catch (e) {
+      if (gen !== generacion) return;
+      aviso(null);
       $('proyecto-nombre').textContent = 'Proyecto no encontrado';
       $('proyecto-tipos').replaceChildren();
       $('t-importar').closest('section').hidden = true;
+      $('seccion-tomas').hidden = true;
+      elegidas.clear();
+      pintarSeleccion();
       aviso(e.codigo === 'no-existe' ? 'Ese proyecto ya no existe. Vuelve a la lista de proyectos.' : `No se pudo abrir: ${e.message}`);
     }
     $('proyecto-tipos').dataset.listo = 'si';
   }
+
+  // ── Tomas: miniaturas por tipo (E5) ────────────────────────────────────────
+  const elegidas = new Map();   // "tipo/nombre" → {tipo, nombre}
+  const hechas = new Map();     // "id/tipo/nombre|tamaño" → ImageBitmap reducido (o {error})
+  const cola = [];
+  let pintado = null;           // proyecto de la última cuadrícula
+  let generacion = 0;           // cada abrir() la sube: solo pinta la llamada más reciente
+  let trabajando = false;
+  const observador = new IntersectionObserver((entradas) => {
+    for (const e of entradas) if (e.isIntersecting) { observador.unobserve(e.target); cola.push(e.target); }
+    procesarCola();
+  }, { rootMargin: '200px' });
+
+  async function procesarCola() {
+    if (trabajando) return;
+    trabajando = true;
+    try {
+      while (cola.length) {
+        const boton = cola.shift();
+        if (!boton.isConnected) continue;
+        await ponerMiniatura(boton);
+      }
+    } finally {
+      trabajando = false;
+    }
+  }
+
+  async function ponerMiniatura(boton) {
+    const { tipo, nombre, clave } = boton.dataset;
+    const lienzo = boton.querySelector('canvas');
+    let r = hechas.get(clave);
+    if (!r) {
+      try {
+        const m = await miniatura(await repo.archivoToma(id, tipo, nombre), lienzo.width);
+        if (m.bitmap) {
+          // se guarda ya reducida al tamaño del lienzo: cientos de tomas caben en poca memoria
+          const reducido = new OffscreenCanvas(lienzo.width, lienzo.height);
+          dibujar(reducido, m);
+          m.bitmap.close();
+          r = await createImageBitmap(reducido);
+        } else r = { error: m.error };
+      } catch (e) {
+        r = { error: e.message };
+      }
+      hechas.set(clave, r);
+    }
+    if (!boton.isConnected) return;   // la cuadrícula se repintó mientras tanto
+    if (r.error) boton.dataset.estado = 'sin-vista';
+    else {
+      lienzo.getContext('2d').drawImage(r, 0, 0);
+      boton.dataset.estado = 'lista';
+    }
+  }
+
+  function tarjetaToma(tipo, toma) {
+    const boton = el('button', { type: 'button', className: 'miniatura',
+      ariaLabel: `${toma.nombre}, ${tamañoLegible(toma.tamaño)}`,
+      dataset: { tipo, nombre: toma.nombre, clave: `${id}/${tipo}/${toma.nombre}|${toma.tamaño}`, estado: 'pendiente' } },
+    el('canvas', { width: 192, height: 128 }),
+    el('span', { className: 'formato', textContent: formatoDe(toma.nombre) }),
+    el('span', { className: 'marca', textContent: '✓' }));
+    boton.setAttribute('aria-pressed', String(elegidas.has(`${tipo}/${toma.nombre}`)));
+    boton.addEventListener('click', () => alternar(tipo, toma.nombre));
+    return el('li', { className: 'toma' }, boton, el('span', { className: 'nombre-toma', textContent: toma.nombre }));
+  }
+
+  function pintarTomas(p, listas) {
+    if (p.id !== pintado) resultadoTomas(null);
+    pintado = p.id;
+    cola.length = 0;
+    elegidas.clear();
+    const total = TIPOS.reduce((s, t) => s + p.recuento[t.clave], 0);
+    $('tomas-vacio').hidden = total > 0;
+    $('tomas-ayuda').hidden = total === 0;
+    const grupos = [];
+    TIPOS.forEach((t, i) => {
+      const lista = listas[i];
+      if (!lista.length) return;
+      const bytes = lista.reduce((s, x) => s + x.tamaño, 0);
+      const todas = el('button', { type: 'button', className: 'enlace', textContent: 'Elegir todas', dataset: { todas: t.clave } });
+      todas.addEventListener('click', () => {
+        const todasYa = lista.every((x) => elegidas.has(`${t.clave}/${x.nombre}`));
+        for (const x of lista) {
+          if (todasYa) elegidas.delete(`${t.clave}/${x.nombre}`);
+          else elegidas.set(`${t.clave}/${x.nombre}`, { tipo: t.clave, nombre: x.nombre });
+        }
+        pintarSeleccion();
+      });
+      grupos.push(el('details', { className: 'grupo-tomas', open: true, dataset: { tipo: t.clave } },
+        el('summary', {}, el('strong', { textContent: t.nombre }),
+          el('span', { className: 'cuenta', textContent: `${lista.length} · ${tamañoLegible(bytes)}` })),
+        todas,
+        el('ul', { className: 'rejilla-tomas' }, ...lista.map((x) => tarjetaToma(t.clave, x)))));
+    });
+    $('grupos-tomas').replaceChildren(...grupos);
+    observador.disconnect();
+    for (const b of $('grupos-tomas').querySelectorAll('.miniatura')) observador.observe(b);
+    pintarSeleccion();
+  }
+
+  function resultadoTomas(texto) {
+    Object.assign($('tomas-resultado'), { hidden: !texto, textContent: texto ?? '' });
+  }
+
+  function alternar(tipo, nombre) {
+    resultadoTomas(null);
+    const k = `${tipo}/${nombre}`;
+    if (elegidas.has(k)) elegidas.delete(k);
+    else elegidas.set(k, { tipo, nombre });
+    pintarSeleccion();
+  }
+
+  function pintarSeleccion() {
+    for (const b of document.querySelectorAll('#grupos-tomas .miniatura'))
+      b.setAttribute('aria-pressed', String(elegidas.has(`${b.dataset.tipo}/${b.dataset.nombre}`)));
+    for (const b of document.querySelectorAll('#grupos-tomas [data-todas]')) {
+      const tipo = b.dataset.todas;
+      const del = [...document.querySelectorAll(`#grupos-tomas .miniatura[data-tipo="${tipo}"]`)];
+      b.textContent = del.length && del.every((m) => m.getAttribute('aria-pressed') === 'true') ? 'Ninguna' : 'Elegir todas';
+    }
+    const n = elegidas.size;
+    $('barra-seleccion').hidden = n === 0;
+    document.body.classList.toggle('con-seleccion', n > 0);
+    $('sel-texto').textContent = `${n} ${n === 1 ? 'toma elegida' : 'tomas elegidas'}`;
+    // pasar a: cada tipo, salvo si todas las elegidas ya son de ese tipo
+    const tipos = new Set([...elegidas.values()].map((e) => e.tipo));
+    $('sel-mover').replaceChildren(...TIPOS.map((t) => {
+      const b = el('button', { type: 'button', textContent: SINGULAR[t.clave], dataset: { valor: t.clave },
+        disabled: tipos.size === 1 && tipos.has(t.clave) });
+      b.addEventListener('click', () => moverElegidas(t.clave));
+      return b;
+    }));
+  }
+
+  function porTipo() {
+    const g = {};
+    for (const e of elegidas.values()) (g[e.tipo] ??= []).push(e.nombre);
+    return g;
+  }
+
+  async function moverElegidas(a) {
+    aviso(null);
+    let n = 0;
+    try {
+      for (const [de, nombres] of Object.entries(porTipo())) {
+        if (de === a) continue;
+        n += (await repo.moverTomas(id, de, a, nombres)).length;
+      }
+      await abrir();
+      resultadoTomas(`${n === 1 ? 'Pasada 1 toma' : `Pasadas ${n} tomas`} a ${PLURAL[a]}.`);
+    } catch (e) {
+      await abrir();
+      aviso(`No se pudieron pasar todas: ${e.message}`);
+    }
+  }
+
+  function pedirQuitar() {
+    const n = elegidas.size;
+    let bytes = 0;
+    $('dq-titulo').textContent = `¿Quitar ${n === 1 ? '1 toma' : `${n} tomas`} del proyecto?`;
+    for (const b of document.querySelectorAll('#grupos-tomas .miniatura[aria-pressed="true"]'))
+      bytes += Number(b.dataset.clave.split('|').at(-1));
+    $('dq-texto').textContent = `Se borran de este navegador (${tamañoLegible(bytes)}); los archivos originales ` +
+      'de tu cámara o tu galería no se tocan. No se puede deshacer.';
+    $('dq-error').hidden = true;
+    $('dialogo-quitar').showModal();
+    $('dialogo-quitar').querySelector('[data-cerrar]').focus();
+  }
+
+  $('dialogo-quitar').querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('dq-aceptar').disabled = true;
+    try {
+      const n = elegidas.size;
+      for (const [tipo, nombres] of Object.entries(porTipo())) await repo.quitarTomas(id, tipo, nombres);
+      $('dialogo-quitar').close('aceptar');
+      await abrir();
+      resultadoTomas(`${n === 1 ? 'Quitada 1 toma' : `Quitadas ${n} tomas`} del proyecto.`);
+    } catch (err) {
+      Object.assign($('dq-error'), { hidden: false, textContent: `No se pudo quitar: ${err.message}` });
+    } finally {
+      $('dq-aceptar').disabled = false;
+    }
+  });
+  $('sel-quitar').addEventListener('click', pedirQuitar);
+  $('sel-ninguna').addEventListener('click', () => { elegidas.clear(); pintarSeleccion(); });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && elegidas.size && !document.querySelector('dialog[open]')) { elegidas.clear(); pintarSeleccion(); }
+  });
+  // al salir de la vista, la barra de selección no debe quedarse encima de otras
+  addEventListener('hashchange', () => {
+    if (vistaActual() !== 'proyecto') { elegidas.clear(); pintarSeleccion(); }
+  });
 
   // ── 1. Elegir o soltar ─────────────────────────────────────────────────────
   async function añadirARevision(archivos) {

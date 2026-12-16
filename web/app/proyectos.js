@@ -213,10 +213,52 @@ export class Proyectos {
     return { añadidas, repetidas, rechazadas, cancelado };
   }
 
-  async quitarToma(id, tipo, nombre) {
+  /** El File de una toma, para leer trozos (miniaturas, E5). */
+  async archivoToma(id, tipo, nombre) {
     comprobarTipo(tipo);
-    if (nombre.includes('/')) throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
-    await this.#a.borrar(`${RAIZ}/${id}/${tipo}/${nombre}`);
-    await this.#tocar(id);
+    if (!nombre || nombre.includes('/') || nombre === '..') throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
+    try {
+      return await this.#a.archivo(`${RAIZ}/${id}/${tipo}/${nombre}`);
+    } catch (e) {
+      if (e.codigo === 'no-existe') throw new ErrorProyecto('no-existe', `No está la toma «${nombre}».`);
+      throw e;
+    }
+  }
+
+  async quitarToma(id, tipo, nombre) { await this.quitarTomas(id, tipo, [nombre]); }
+
+  /** Borra varias tomas de un tipo (E5). Los nombres con "/" no se aceptan. */
+  async quitarTomas(id, tipo, nombres) {
+    comprobarTipo(tipo);
+    if (nombres.some((n) => !n || n.includes('/') || n === '.' || n === '..'))
+      throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
+    for (const n of nombres) await this.#a.borrar(`${RAIZ}/${id}/${tipo}/${n}`);
+    if (nombres.length) await this.#tocar(id);
+  }
+
+  /**
+   * Pasa tomas de un tipo a otro (E5: una plana que era oscura). Si en el destino ya hay una
+   * con el mismo nombre, se renombra como al importar (2_…).
+   * → [{nombre, nuevo}] con el nombre que tiene ahora en el destino.
+   */
+  async moverTomas(id, de, a, nombres) {
+    comprobarTipo(de);
+    comprobarTipo(a);
+    if (nombres.some((n) => !n || n.includes('/') || n === '.' || n === '..'))
+      throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
+    if (de === a || !nombres.length) return nombres.map((n) => ({ nombre: n, nuevo: n }));
+    await this.obtener(id);
+    const usados = new Set((await this.tomas(id, a)).map((t) => t.nombre.toLowerCase()));
+    const r = [];
+    try {
+      for (const n of nombres) {
+        const nuevo = nombreSeguro(n, usados);
+        await this.#a.mover(`${RAIZ}/${id}/${de}/${n}`, `${RAIZ}/${id}/${a}/${nuevo}`);
+        r.push({ nombre: n, nuevo });
+      }
+    } finally {
+      if (r.length) await this.#tocar(id);
+    }
+    return r;
   }
 }

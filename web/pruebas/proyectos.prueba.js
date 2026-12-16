@@ -160,6 +160,35 @@ const casos = {
     cierto(await a.existe(`${r.carpeta(p.id)}/proyecto.json`), 'ficha intacta');
   },
 
+  async 'quitar y mover varias tomas (E5)'(a) {
+    const r = repo(a);
+    const p = await r.crear('Mover');
+    await r.añadirTomas(p.id, 'darks', [archivo('f1.fit', 11), archivo('f2.fit', 12), archivo('d3.fit', 13)]);
+    await r.añadirTomas(p.id, 'flats', [archivo('f1.fit', 99)]);
+    const antes = (await r.obtener(p.id)).modificado;
+    const m = await r.moverTomas(p.id, 'darks', 'flats', ['f1.fit', 'f2.fit']);
+    igual(m, [{ nombre: 'f1.fit', nuevo: '2_f1.fit' }, { nombre: 'f2.fit', nuevo: 'f2.fit' }], 'nombres en el destino');
+    igual((await r.tomas(p.id, 'darks')).map((t) => t.nombre), ['d3.fit'], 'quedan en el origen');
+    igual((await r.tomas(p.id, 'flats')).map((t) => `${t.nombre}:${t.tamaño}`), ['2_f1.fit:11', 'f1.fit:99', 'f2.fit:12'], 'llegan enteras');
+    cierto((await r.obtener(p.id)).modificado > antes, 'mover cambia la fecha');
+    igual(await r.moverTomas(p.id, 'flats', 'flats', ['f2.fit']), [{ nombre: 'f2.fit', nuevo: 'f2.fit' }], 'mismo tipo: nada');
+    await falla(r.moverTomas(p.id, 'flats', 'darks', ['../proyecto.json']), 'no-existe');
+    await falla(r.moverTomas(p.id, 'flats', 'luz', ['f2.fit']), 'tipo-desconocido');
+    let error = null;
+    try { await r.moverTomas(p.id, 'darks', 'biases', ['no-esta.fit']); } catch (e) { error = e; }
+    cierto(error && error.codigo === 'no-existe', 'mover una que no está falla');
+    await r.quitarTomas(p.id, 'flats', ['2_f1.fit', 'f2.fit']);
+    igual((await r.tomas(p.id, 'flats')).map((t) => t.nombre), ['f1.fit'], 'quitar varias');
+    await falla(r.quitarTomas(p.id, 'flats', ['..']), 'no-existe');
+    igual((await r.obtener(p.id)).recuento, { lights: 0, darks: 1, flats: 1, biases: 0 }, 'recuento final');
+    // el File de una toma, para las miniaturas
+    const f = await r.archivoToma(p.id, 'flats', 'f1.fit');
+    igual([f.name, f.size, (await f.slice(0, 3).arrayBuffer()).byteLength], ['f1.fit', 99, 3], 'archivoToma: File que se lee por trozos');
+    await falla(r.archivoToma(p.id, 'flats', 'no-esta.fit'), 'no-existe');
+    await falla(r.archivoToma(p.id, 'flats', '../proyecto.json'), 'no-existe');
+    await falla(r.archivoToma(p.id, 'otros', 'f1.fit'), 'tipo-desconocido');
+  },
+
   async 'tipos desconocidos y proyectos que no existen'(a) {
     const r = repo(a);
     const p = await r.crear('Tipos');
