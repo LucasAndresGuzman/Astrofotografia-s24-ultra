@@ -112,7 +112,7 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Repositorio de proyectos (E2)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas y scripts; E2-E6)
         run: tools/test-proyectos.sh
 
       - name: Sitio publicable

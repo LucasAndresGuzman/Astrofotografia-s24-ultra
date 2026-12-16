@@ -66,5 +66,14 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
     regenera y `SIN_COMPARAR=1` no compara (en CI, donde las fuentes son otras).
 - `test-proyectos.sh` + `test-proyectos.mjs` (E2): pruebas unitarias del repositorio de
   proyectos (`web/pruebas/proyectos.prueba.js`), del clasificador de tomas
-  (`clasificar.prueba.js`, E4) y de las miniaturas (`miniaturas.prueba.js`, E5). Los mismos
-  casos corren en Node (almacén en memoria) y en Chromium (OPFS real).
+  (`clasificar.prueba.js`, E4), de las miniaturas (`miniaturas.prueba.js`, E5) y del
+  generador de scripts de Siril (`script-siril.prueba.js`, E6). Los mismos casos corren en
+  Node (almacén en memoria) y en Chromium (OPFS real).
+- `test-scripts-siril.sh` (E6): ejecuta con siril-cli de Linux los scripts que genera la app
+  para 5 combinaciones de tomas y opciones, sobre proyectos sintéticos, y comprueba que la
+  calibración quita el viñeteo (y una contraprueba sin calibrar). Usa:
+  - `tomas-calibracion.py`: genera un proyecto sintético (lights, darks, flats, biases; mono
+    o Bayer RGGB) con offset, corriente oscura, píxeles calientes y viñeteo, y mide el
+    viñeteo que queda en un resultado;
+  - `script-siril.mjs`: escribe el script de `web/app/script-siril.js` para unas opciones en
+    JSON (`node tools/script-siril.mjs '{"tomas":{"lights":20}}' > x.ssf`).

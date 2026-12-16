@@ -10,6 +10,7 @@ import { EXTENSIONES, nombreSeguro } from './proyectos.js';
 import { AlmacenOpfs, AlmacenMemoria } from './almacen.js';
 import { iniciarProyectos } from './vista-proyectos.js';
 import { iniciarProyecto } from './vista-proyecto.js';
+import { generarScript } from './script-siril.js';
 
 const $ = (id) => document.getElementById(id);
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
@@ -142,21 +143,21 @@ async function apilar() {
     for (const r of ['process', 'result.fit', 'resultado-estirado.png', 'vista.jpg'])
       await motor.borrar(r).catch(() => {});
 
-    etapa('convertir', 'activa');
-    await ejecutar('convertir', `cd ${c}/lights`);
-    await ejecutar('convertir', `convert light${$('debayer').checked ? ' -debayer' : ''} -out=../process`);
-    await ejecutar('convertir', 'cd ../process');
-    etapa('convertir', 'hecha');
-
-    etapa('alinear', 'activa');
-    const reg = await ejecutar('alinear', 'register light');
-    const m = reg.registro.map((e) => /Total: (\d+) failed, (\d+) registered/.exec(e.texto)).find(Boolean);
+    // el script lo arma el generador (E6): solo luces, sin voltear y con el nombre de siempre
+    const script = generarScript({ tomas: { lights: fotos.length }, camara: $('debayer').checked ? 'color' : 'mono',
+      carpeta: c, salida: 'result', voltear: false });
+    const ETAPA = { ajustes: 'convertir', luces: 'convertir', alinear: 'alinear', apilar: 'apilar', resultado: 'apilar' };
+    let reg = null;
+    for (const p of script.pasos) {
+      etapa(ETAPA[p.id], 'activa');
+      for (const linea of p.comandos) {
+        const r = await ejecutar(ETAPA[p.id], linea);
+        if (linea.startsWith('register ')) reg = r;
+      }
+      etapa(ETAPA[p.id], 'hecha');
+    }
+    const m = reg?.registro.map((e) => /Total: (\d+) failed, (\d+) registered/.exec(e.texto)).find(Boolean);
     const alineadas = m ? Number(m[2]) : null;
-    etapa('alinear', 'hecha');
-
-    etapa('apilar', 'activa');
-    await ejecutar('apilar', 'stack r_light rej 3 3 -norm=addscale -output_norm -32b -out=../result');
-    etapa('apilar', 'hecha');
 
     etapa('vista', 'activa');
     await ejecutar('vista', 'close');

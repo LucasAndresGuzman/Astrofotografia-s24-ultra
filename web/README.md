@@ -24,14 +24,17 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     el automático de Siril (leyendo solo las filas necesarias), vista previa JPEG o RGB de los
     RAW con estructura TIFF (DNG, CR2, NEF, ARW, PEF; también RW2 y RAF) con su orientación,
     y JPEG/PNG con el navegador.
+  - Scripts de Siril (E6): `script-siril.js` arma la secuencia de comandos (maestros de bias,
+    planas y oscuras, calibrar, alinear y apilar) según las tomas y las opciones. La página de
+    apilar (W10) ya lo usa.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
   - `motor-simulado.js` (E1): motor falso con la API de siril.js, para probar la interfaz
     sin wasm.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
-  - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4) y `miniaturas.prueba.js` (E5):
-    pruebas unitarias, para `tools/test-proyectos.sh`.
+  - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
+    `script-siril.prueba.js` (E6): pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.
 - `sw-aislamiento.js` — service worker para GitHub Pages (W12). Pages no deja poner las

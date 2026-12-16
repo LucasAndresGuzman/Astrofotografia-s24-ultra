@@ -25,6 +25,9 @@ jobs:
       - name: Prueba de referencia (20 tomas sintéticas)
         run: tools/run-reference.sh
 
+      - name: Scripts que genera la app, ejecutados con siril-cli (E6)
+        run: tools/test-scripts-siril.sh
+
       - name: Guardar métricas y vista previa
         if: always()
         uses: actions/upload-artifact@v4
@@ -34,3 +37,5 @@ jobs:
             data/generated/ref/metrics.json
             data/generated/ref/preview.png
             data/generated/ref/siril.log
+            build/scripts-siril/*.ssf
+            build/scripts-siril/*.log
