@@ -64,6 +64,11 @@ export function iniciarProyecto(almacen) {
         el('strong', { textContent: String(p.recuento[t.clave]) }), ` ${PLURAL[t.clave]}`)));
       $('t-importar').closest('section').hidden = false;
       $('seccion-tomas').hidden = false;
+      // procesar (E8): con al menos 2 luces
+      const procesable = p.recuento.lights >= 2;
+      Object.assign($('ir-procesar'), { href: `#/procesar/${encodeURIComponent(id)}`, hidden: false });
+      $('ir-procesar').setAttribute('aria-disabled', String(!procesable));
+      $('nota-procesar').hidden = procesable;
       document.title = `Siril · ${p.nombre}`;
       pintarTomas(p, listas);
     } catch (e) {
@@ -73,6 +78,8 @@ export function iniciarProyecto(almacen) {
       $('proyecto-tipos').replaceChildren();
       $('t-importar').closest('section').hidden = true;
       $('seccion-tomas').hidden = true;
+      $('ir-procesar').hidden = true;
+      $('nota-procesar').hidden = true;
       elegidas.clear();
       pintarSeleccion();
       aviso(e.codigo === 'no-existe' ? 'Ese proyecto ya no existe. Vuelve a la lista de proyectos.' : `No se pudo abrir: ${e.message}`);

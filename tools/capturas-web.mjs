@@ -482,6 +482,93 @@ async function flujoMiniaturas(pagina, pref, tema) {
     darks: ['dark_001.fits'], flats: ['toma_plana_1.fits', 'toma_plana_2.fits'] }, 'quitar y pasar: así queda en el OPFS');
 }
 
+// Procesar un proyecto (E8): plan, error, en curso (y cancelar) y terminado, con el motor
+// simulado. Comprueba que se ejecuta justo el script del generador (E6).
+const estadosPasos = (pagina) => pagina.$$eval('#procesar-pasos li', (l) => l.map((x) => x.dataset.estado));
+async function flujoProcesado(pagina, pref, tema) {
+  await pagina.goto(`${url}#/proyectos`);
+  await listaLista(pagina);
+  await pagina.click('.proyecto a.abrir:has-text("Pléyades")');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Pléyades' &&
+    document.getElementById('ir-procesar').href.endsWith(location.hash.split('/').pop()));
+  comprobar(await pagina.isVisible('#ir-procesar') && await pagina.getAttribute('#ir-procesar', 'aria-disabled') === 'false' &&
+    await pagina.isHidden('#nota-procesar'), 'proyecto: botón Procesar con 20 luces');
+  await pagina.click('#ir-procesar');
+  await pagina.waitForSelector('.vista[data-vista="procesar"]:not([hidden]) #procesar-pasos[data-listo="si"]', { state: 'attached' });
+  await pagina.waitForFunction(() => document.getElementById('procesar-nombre').textContent === 'Pléyades');
+  const titulos = ['Preparar', 'Maestro de bias (5)', 'Maestro de planas (15)', 'Maestro de oscuras (10)', 'Convertir las luces (20)',
+    'Calibrar las luces', 'Alinear por estrellas', 'Apilar 20 luces', 'Guardar el resultado', 'Vista previa'];
+  igualTexto(await pagina.$$eval('#procesar-pasos .titulo-paso', (l) => l.map((x) => x.textContent)), titulos, 'procesar: el plan, con un paso por cada cosa que hará Siril');
+  igualTexto([await pagina.textContent('#procesar-tomas'), await pagina.getAttribute('#procesar-camara [aria-pressed="true"]', 'data-valor'),
+    await pagina.textContent('#procesar-motivo'), await pagina.getAttribute('.navegacion a[data-vista="proyectos"]', 'aria-current')],
+  ['20 luz · 10 oscuras · 15 planas · 5 bias · 5 MB', 'mono', '— cabecera FITS sin BAYERPAT', 'page'], 'procesar: tomas y cámara deducida');
+  // cambiar la cámara rehace el script
+  await pagina.click('#procesar-camara [data-valor="color"]');
+  comprobar((await pagina.textContent('#procesar-texto-script')).includes('-cfa -equalize_cfa -debayer') &&
+    await pagina.textContent('#procesar-motivo') === '— elegida a mano', 'procesar: cambiar la cámara rehace el script');
+  await pagina.click('#procesar-camara [data-valor="mono"]');
+  await capturar(pagina, `${pref}-procesar-listo`, tema);
+  const plan = await pagina.evaluate(async () => {
+    const { generarScript } = await import('./script-siril.js');
+    const id = location.hash.split('/').pop();
+    return generarScript({ tomas: { lights: 20, darks: 10, flats: 15, biases: 5 }, camara: 'mono', carpeta: `/opfs/proyectos/${id}` }).comandos;
+  });
+  const VISTA = ['load resultado', 'autostretch', 'savejpg vista 90', 'close'];
+
+  // error al alinear
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; SirilSimulado.fallarEn(/^register/); });
+  await pagina.click('#procesar-empezar');
+  await pagina.waitForSelector('#procesar-error:not([hidden])');
+  igualTexto(await estadosPasos(pagina), [...Array(6).fill('hecha'), 'fallo', 'pendiente', 'pendiente', 'pendiente'], 'error: pasos hechos, el que falló y los pendientes');
+  igualTexto([await pagina.textContent('#procesar-error-titulo'), await pagina.textContent('#procesar-error-detalle')],
+    ['Falló el paso «Alinear por estrellas»: Siril no pudo ejecutar «register pp_light».',
+      'Not enough stars detected in reference image (2 found, 10 required).\nRegistration aborted.'], 'error: qué paso falló y por qué');
+  igualTexto(await pagina.evaluate(() => SirilSimulado.lineas), plan.slice(0, plan.indexOf('register pp_light') + 1), 'error: se ejecutó el script hasta el fallo');
+  comprobar(await pagina.textContent('#procesar-empezar') === 'Procesar de nuevo' && !(await pagina.isDisabled('#procesar-empezar')) &&
+    await pagina.isHidden('#procesar-cancelar') && await pagina.isHidden('#procesar-resultado'), 'error: se puede volver a procesar');
+  await pagina.click('#procesar-registro summary');
+  await capturar(pagina, `${pref}-procesar-error`, tema);
+
+  // en curso: se frena al apilar las luces
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; window.frenado = SirilSimulado.pausarEn(/^stack r_pp_light/); });
+  await pagina.click('#procesar-empezar');
+  await pagina.evaluate(() => window.frenado);
+  igualTexto([await estadosPasos(pagina), await pagina.textContent('#procesar-texto')],
+    [[...Array(7).fill('hecha'), 'activa', 'pendiente', 'pendiente'], 'Paso 8 de 10: Apilar 20 luces · stack: imagen 8 de 20 · 74 %'], 'en curso: pasos y progreso');
+  comprobar(await pagina.isVisible('#procesar-cancelar') && await pagina.isHidden('#procesar-empezar') &&
+    await pagina.isDisabled('#procesar-camara [data-valor="color"]') && await pagina.isHidden('#procesar-error'), 'en curso: Cancelar y nada más');
+  comprobar((await pagina.textContent('#procesar-lineas')).startsWith('(') && await pagina.$$eval('#procesar-log span', (l) => l.length) > 20,
+    'en curso: el registro se llena');
+  await capturar(pagina, `${pref}-procesar-en-curso`, tema);
+  // mientras, la página de apilar espera, y al volver el procesado sigue ahí
+  await pagina.click('.navegacion a[data-vista="apilar"]');
+  comprobar(await pagina.isDisabled('#apilar') && (await pagina.textContent('#apilar-ocupado')).includes('procesando «Pléyades»') &&
+    await pagina.textContent('#estado-motor') === 'Procesando…', 'en curso: la página de apilar espera al motor');
+  await pagina.goBack();
+  await pagina.waitForSelector('.vista[data-vista="procesar"]:not([hidden])');
+  igualTexto(await estadosPasos(pagina), [...Array(7).fill('hecha'), 'activa', 'pendiente', 'pendiente'], 'en curso: al volver sigue igual');
+  await pagina.click('#procesar-cancelar');
+  await pagina.waitForSelector('#procesar-estado:not([hidden])');
+  igualTexto([await pagina.textContent('#procesar-estado'), (await estadosPasos(pagina))[7]],
+    ['Procesado cancelado. Lo que ya estaba hecho se borra al volver a procesar.', 'cancelada'], 'cancelar a mitad');
+  comprobar(!(await pagina.isDisabled('#procesar-empezar')) && await pagina.isHidden('#procesar-cancelar'), 'cancelar: el motor queda libre');
+
+  // terminado
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
+  await pagina.click('#procesar-empezar');
+  await pagina.waitForSelector('#procesar-resultado:not([hidden])');
+  await pagina.waitForFunction(() => document.getElementById('procesar-vista').complete && document.getElementById('procesar-vista').naturalWidth > 0);
+  igualTexto([await estadosPasos(pagina), await pagina.textContent('#procesar-datos'), await pagina.textContent('#procesar-estado')],
+    [Array(10).fill('hecha'), '1200×800 px · 20 de 20 luces alineadas · en 0 ms', 'Terminado en 0 ms.'], 'terminado: resultado y datos');
+  igualTexto(await pagina.evaluate(() => SirilSimulado.lineas), [...plan, ...VISTA], 'terminado: se ejecutó el script entero y la vista previa');
+  const bajada = pagina.waitForEvent('download');
+  await pagina.click('#procesar-bajar');
+  igualTexto((await bajada).suggestedFilename(), 'Pleyades.fit', 'terminado: descargar el FITS (nombre sin acentos)');
+  igualTexto(await pagina.evaluate(async () => (await import('./vista-procesar.js')).nombreDescarga('M42: Orión/Trapecio ñ', 'fit')),
+    'M42_ Orion_Trapecio n.fit', 'nombre de descarga seguro');
+  await capturar(pagina, `${pref}-procesar-terminado`, tema);
+}
+
 function igualTexto(a, b, texto) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
@@ -547,6 +634,7 @@ try {
       await flujoProyectos(pagina, pref, tema);
       await flujoImportar(pagina, pref, tema);
       await flujoMiniaturas(pagina, pref, tema);
+      await flujoProcesado(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

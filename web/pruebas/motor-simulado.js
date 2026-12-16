@@ -9,13 +9,41 @@
 //   pausarEn(/patrón/)   el próximo comando que coincida se queda a medias (progreso 42 %)
 //                        hasta reanudar(); devuelve una promesa que se cumple al llegar ahí
 //   fallarEn(/patrón/)   el próximo comando que coincida falla con un registro de error
+//   lineas               todos los comandos recibidos, en orden (E8)
+// Lleva la carpeta actual (cd) y guarda lo que «escribe» Siril con su ruta absoluta; al
+// convertir cuenta las tomas que haya de verdad en el OPFS de la página (proyectos, E8).
 (() => {
   const control = { pausa: null, fallo: null, esperando: null, cancelado: false };
   globalThis.SirilSimulado = {
+    lineas: [],
     pausarEn(re) { return new Promise((llegar) => { control.pausa = { re, llegar }; }); },
     reanudar() { const r = control.esperando; control.esperando = null; r?.(); },
     fallarEn(re) { control.fallo = re; },
   };
+
+  // ruta absoluta normalizada (sin «.» ni «..»)
+  function unir(base, r) {
+    const partes = [];
+    for (const x of (r.startsWith('/') ? r : `${base}/${r}`).split('/')) {
+      if (x === '..') partes.pop();
+      else if (x && x !== '.') partes.push(x);
+    }
+    return `/${partes.join('/')}`;
+  }
+
+  // archivos de una carpeta del OPFS de la página (/opfs/… es la raíz del OPFS, como en wasm)
+  async function contarOpfs(ruta) {
+    if (!ruta.startsWith('/opfs/')) return 0;
+    try {
+      let d = await navigator.storage.getDirectory();
+      for (const x of ruta.slice(6).split('/').filter(Boolean)) d = await d.getDirectoryHandle(x);
+      let n = 0;
+      for await (const [, h] of d.entries()) if (h.kind === 'file') n++;
+      return n;
+    } catch {
+      return 0;
+    }
+  }
 
   // imagen "apilada" de prueba: cielo con estrellas y una nebulosa, siempre la misma
   async function jpegDePrueba(ancho = 1200, alto = 800) {
@@ -48,8 +76,9 @@
     alRegistro = null;
     alProgreso = null;
     alSalida = null;
-    #archivos = new Map();
+    #archivos = new Map();   // ruta absoluta → datos
     #fotos = 0;
+    #dir = this.carpeta;
 
     static async crear() { return new MotorSimulado(); }
 
@@ -59,9 +88,17 @@
       return e;
     }
 
+    #abs(r) { return unir(this.carpeta, r); }
+
     async ejecutar(linea) {
+      globalThis.SirilSimulado.lineas.push(linea);
       const reg = [this.#registro(`> ${linea}`, 'green')];
-      const fotos = [...this.#archivos.keys()].filter((r) => r.startsWith('lights/')).length || this.#fotos;
+      const [orden, ...args] = linea.split(' ');
+      if (orden === 'cd') this.#dir = unir(this.#dir, args[0]);
+      if (orden === 'convert') {
+        this.#fotos = [...this.#archivos.keys()].filter((k) => k.startsWith(`${this.#dir}/`)).length + await contarOpfs(this.#dir);
+      }
+      const fotos = this.#fotos;
       if (control.pausa?.re.test(linea)) {
         const { llegar } = control.pausa;
         control.pausa = null;
@@ -80,14 +117,17 @@
         reg.push(this.#registro('Registration aborted.', 'red'));
         return { estado: 'error', codigo: 1, registro: reg };
       }
-      const orden = linea.split(' ')[0];
-      if (orden === 'convert') { this.#fotos = fotos; reg.push(this.#registro(`Conversion succeeded: ${fotos} images converted.`)); }
+      const salida = args.find((a) => a.startsWith('-out='))?.slice(5);
+      if (orden === 'convert') reg.push(this.#registro(`Conversion succeeded: ${fotos} images converted.`));
+      if (orden === 'calibrate') reg.push(this.#registro(`Calibration succeeded: ${fotos} images calibrated.`));
       if (orden === 'register') reg.push(this.#registro(`Registration finished. Total: 0 failed, ${this.#fotos} registered.`));
-      if (orden === 'stack') reg.push(this.#registro('Stacking result: ../result.fit', 'green'));
-      if (orden === 'load') reg.push(this.#registro('Reading FITS: file result.fit, 1 layer(s), 1200x800 pixels'));
-      if (orden === 'savejpg') this.#archivos.set('vista.jpg', await jpegDePrueba());
-      if (orden === 'savepng') this.#archivos.set('resultado-estirado.png', new Uint8Array(64));
-      if (orden === 'stack') this.#archivos.set('result.fit', new Uint8Array(2880));
+      if (orden === 'stack') {
+        reg.push(this.#registro(`Stacking result: ${salida}.fit`, 'green'));
+        this.#archivos.set(unir(this.#dir, `${salida}.fit`), new Uint8Array(2880));
+      }
+      if (orden === 'load') reg.push(this.#registro(`Reading FITS: file ${args[0]}.fit, 1 layer(s), 1200x800 pixels`));
+      if (orden === 'savejpg') this.#archivos.set(unir(this.#dir, `${args[0]}.jpg`), await jpegDePrueba());
+      if (orden === 'savepng') this.#archivos.set(unir(this.#dir, `${args[0]}.png`), new Uint8Array(64));
       this.alProgreso?.({ tipo: 'progreso', fraccion: 1, texto: `${orden}: hecho` });
       return { estado: 'ok', codigo: 0, registro: reg };
     }
@@ -103,23 +143,24 @@
 
     async escribir(ruta, datos) {
       const b = datos instanceof Blob ? datos.size : datos.byteLength;
-      this.#archivos.set(ruta, new Uint8Array(Math.min(b, 16)));
+      this.#archivos.set(this.#abs(ruta), new Uint8Array(Math.min(b, 16)));
     }
 
     async leer(ruta) {
-      const d = this.#archivos.get(ruta);
+      const d = this.#archivos.get(this.#abs(ruta));
       if (!d) throw new Error(`no existe ${ruta}`);
       return d;
     }
 
     async listar(ruta = '.') {
-      const pre = ruta === '.' ? '' : `${ruta.replace(/\/$/, '')}/`;
+      const pre = `${this.#abs(ruta)}/`;
       return [...new Set([...this.#archivos.keys()].filter((k) => k.startsWith(pre))
         .map((k) => k.slice(pre.length).split('/')[0]))].sort();
     }
 
     async borrar(ruta) {
-      for (const k of [...this.#archivos.keys()]) if (k === ruta || k.startsWith(`${ruta}/`)) this.#archivos.delete(k);
+      const r = this.#abs(ruta);
+      for (const k of [...this.#archivos.keys()]) if (k === r || k.startsWith(`${r}/`)) this.#archivos.delete(k);
     }
 
     async memoria() {

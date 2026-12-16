@@ -1,0 +1,119 @@
+// test-procesado-web.mjs — la pantalla de procesado (E8) con el motor wasm real, en Chromium.
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Uso (lo llama tools/test-procesado-web.sh): node tools/test-procesado-web.mjs URL CARPETA_TOMAS SALIDA
+//   CARPETA_TOMAS tiene lights/, darks/, flats/ y biases/ (tools/tomas-calibracion.py generar).
+//   Crea un proyecto en la página, importa las tomas con el selector, abre «Procesar», lo procesa
+//   de principio a fin con Siril dentro de la carpeta del proyecto en OPFS, comprueba los pasos,
+//   la vista previa y lo que queda en el disco del navegador, y descarga el FITS en
+//   SALIDA/resultado.fit para medirlo fuera. Sale con 1 al primer fallo.
+import { createRequire } from 'module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const [url, carpetaTomas, salida] = process.argv.slice(2);
+const tomas = [];
+for (const sub of ['lights', 'darks', 'flats', 'biases']) {
+  for (const n of fs.readdirSync(path.join(carpetaTomas, sub)).sort()) tomas.push(path.join(carpetaTomas, sub, n));
+}
+const cuenta = (sub) => fs.readdirSync(path.join(carpetaTomas, sub)).length;
+const N = { lights: cuenta('lights'), darks: cuenta('darks'), flats: cuenta('flats'), biases: cuenta('biases') };
+
+function comprobar(cond, texto) {
+  if (!cond) throw new Error(`FALLO: ${texto}`);
+  console.log(`  OK   ${texto}`);
+}
+
+// perfil persistente: OPFS en disco, como el Chrome del móvil (ver test-pagina-web.mjs)
+const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-procesado-'));
+const ejecutable = process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {};
+const ctx = await chromium.launchPersistentContext(perfil, {
+  ...ejecutable, viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, acceptDownloads: true,
+});
+const pagina = await ctx.newPage();
+const errores = [];
+pagina.on('pageerror', (e) => errores.push(e.message));
+pagina.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+let rc = 0;
+try {
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.waitForSelector('#lista-proyectos[data-listo="si"]', { state: 'attached' });
+
+  // proyecto nuevo e importación por la interfaz
+  await pagina.click('#nuevo-proyecto');
+  await pagina.fill('#dn-nombre', 'Calibración sintética');
+  await pagina.press('#dn-nombre', 'Enter');
+  await pagina.waitForSelector('#dialogo-nombre', { state: 'hidden' });
+  await pagina.click('.proyecto a.abrir:has-text("Calibración sintética")');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Calibración sintética');
+  await pagina.waitForSelector('#proyecto-tipos[data-listo="si"] li', { state: 'attached' });
+  await pagina.setInputFiles('#importar', tomas);
+  await pagina.waitForFunction((n) => document.querySelectorAll('#revision-lista li').length === n, tomas.length);
+  await pagina.click('#importar-ya');
+  await pagina.waitForSelector('#importar-resultado:not([hidden])', { timeout: 60_000 });
+  console.log(`  ${await pagina.textContent('#importar-resultado')}`);
+  await pagina.waitForFunction((n) => document.querySelector('#proyecto-tipos li')?.textContent === `${n} luz`, N.lights)
+    .catch(() => {});
+  const recuento = await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent));
+  comprobar(JSON.stringify(recuento) === JSON.stringify([`${N.lights} luz`, `${N.darks} oscuras`, `${N.flats} planas`, `${N.biases} bias`]),
+    `importar: ${recuento.join(' · ')}`);
+
+  // pantalla de procesado
+  await pagina.waitForFunction(() => document.getElementById('ir-procesar').href.endsWith(location.hash.split('/').pop()));
+  await pagina.click('#ir-procesar');
+  await pagina.waitForSelector('.vista[data-vista="procesar"]:not([hidden]) #procesar-pasos[data-listo="si"]', { state: 'attached' });
+  const camara = await pagina.getAttribute('#procesar-camara [aria-pressed="true"]', 'data-valor');
+  comprobar(camara === 'mono', `procesar: cámara deducida ${camara} ${await pagina.textContent('#procesar-motivo')}`);
+  await pagina.waitForSelector('#procesar-empezar:not([disabled])', { timeout: 120_000 });   // el motor arranca
+  const t0 = Date.now();
+  await pagina.click('#procesar-empezar');
+  await pagina.waitForSelector('#procesar-estado[data-estado="terminado"], #procesar-estado[data-estado="error"]',
+    { state: 'attached', timeout: 600_000 });
+  const estado = await pagina.getAttribute('#procesar-estado', 'data-estado');
+  if (estado !== 'terminado') {
+    console.log(await pagina.textContent('#procesar-error'));
+    console.log((await pagina.textContent('#procesar-log')).split('\n').slice(-40).join('\n'));
+  }
+  comprobar(estado === 'terminado', `procesar: terminado en ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  const estados = await pagina.$$eval('#procesar-pasos li', (l) => l.map((x) => x.dataset.estado));
+  comprobar(estados.length === 10 && estados.every((e) => e === 'hecha'), `procesar: los ${estados.length} pasos hechos`);
+  const datos = await pagina.textContent('#procesar-datos');
+  comprobar(datos.startsWith(`240×160 px · ${N.lights} de ${N.lights} luces alineadas`), `resultado: ${datos}`);
+  const vista = await pagina.$eval('#procesar-vista', (i) => ({ w: i.naturalWidth, h: i.naturalHeight, src: i.src }));
+  comprobar(vista.w === 240 && vista.h === 160 && vista.src.startsWith('blob:'), `vista previa JPEG ${vista.w}×${vista.h}`);
+  await pagina.screenshot({ path: path.join(salida, 'procesar-terminado.png'), fullPage: true });
+
+  // lo que queda en la carpeta del proyecto (OPFS): maestros y resultado, sin la carpeta de trabajo
+  const opfs = await pagina.evaluate(async () => {
+    const id = location.hash.split('/').pop();
+    let d = await navigator.storage.getDirectory();
+    for (const p of ['proyectos', id]) d = await d.getDirectoryHandle(p);
+    const r = [];
+    for await (const [n, h] of d.entries()) {
+      if (h.kind === 'file') r.push(n);
+      else { for await (const [m] of h.entries()) r.push(`${n}/${m}`); }
+    }
+    return r.sort();
+  });
+  const raiz = opfs.filter((n) => !n.includes('/'));
+  const carpetas = [...new Set(opfs.filter((n) => n.includes('/')).map((n) => n.split('/')[0]))].sort();
+  console.log(`  OPFS del proyecto: ${raiz.join(', ')}; carpetas ${carpetas.join(', ')}`);
+  comprobar(raiz.includes('resultado.fit') && raiz.includes('vista.jpg') && !carpetas.includes('process') &&
+    opfs.filter((n) => n.startsWith('masters/')).length === 3, 'OPFS: resultado.fit, vista.jpg y 3 maestros; sin process/');
+
+  // descarga
+  const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#procesar-bajar')]);
+  comprobar(descarga.suggestedFilename() === 'Calibracion sintetica.fit', `descarga: ${descarga.suggestedFilename()}`);
+  await descarga.saveAs(path.join(salida, 'resultado.fit'));
+  comprobar(errores.length === 0, `sin errores en la consola${errores.length ? `: ${errores.join(' | ')}` : ''}`);
+} catch (e) {
+  console.error(e.message);
+  await pagina.screenshot({ path: path.join(salida, 'fallo.png'), fullPage: true }).catch(() => {});
+  rc = 1;
+} finally {
+  await ctx.close();
+  fs.rmSync(perfil, { recursive: true, force: true });
+}
+process.exit(rc);

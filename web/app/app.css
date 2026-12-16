@@ -127,6 +127,14 @@ button {
   border: 1px solid var(--borde); background: transparent; color: var(--texto);
 }
 button.primario { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); font-weight: 600; }
+/* enlace con aspecto de botón (p. ej. «Procesar» en el proyecto, E8) */
+a.boton {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px;
+  border-radius: 12px; border: 1px solid var(--borde); color: var(--texto); text-decoration: none;
+}
+a.boton.primario { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); font-weight: 600; }
+a.boton[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+a.boton:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 button:disabled { opacity: .4; cursor: not-allowed; }
 button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 button.enlace {
@@ -273,6 +281,41 @@ body.con-seleccion { padding-bottom: calc(var(--nav-alto) + 150px + env(safe-are
   .barra-seleccion { bottom: 0; max-width: 760px; margin: 0 auto; border: 1px solid var(--acento); border-bottom: 0; border-radius: 14px 14px 0 0; }
   body.con-seleccion { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 }
+
+/* Procesar un proyecto (E8) */
+.vista[data-vista="proyecto"] .tipos + .botones { margin-top: 14px; }
+#procesar-opciones { margin: 10px 0 14px; }
+.etiqueta { margin: 0 0 6px; }
+.etiqueta .motivo { font-size: .8rem; }
+.elegir-tipo.tres { grid-template-columns: repeat(3, 1fr); }
+.avisos-script { margin: 0 0 12px; padding-left: 18px; color: var(--aviso); font-size: .85rem; }
+.reloj { font-variant-numeric: tabular-nums; }
+.pasos { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.pasos li {
+  display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px;
+  border-radius: 10px; border: 1px solid var(--borde); color: var(--tenue); font-size: .9rem;
+}
+.pasos .marca { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--borde); display: grid; place-items: center; font-size: .7rem; font-weight: 700; }
+.pasos .tiempo { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.pasos li[data-estado="activa"] { color: var(--texto); border-color: var(--acento); }
+.pasos li[data-estado="activa"] .marca { border-color: var(--acento); border-top-color: transparent; animation: girar 1s linear infinite; }
+.pasos li[data-estado="hecha"] .marca { background: var(--ok); border-color: var(--ok); color: var(--acento-texto); }
+.pasos li[data-estado="hecha"] .marca::after { content: "✓"; }
+.pasos li[data-estado="fallo"] { color: var(--error); border-color: var(--error); }
+.pasos li[data-estado="fallo"] .marca { border-color: var(--error); color: var(--error); }
+.pasos li[data-estado="fallo"] .marca::after { content: "✗"; }
+.pasos li[data-estado="cancelada"] .marca::after { content: "–"; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pasos li[data-estado="activa"] .marca { animation: none; } }
+.texto-progreso { display: block; margin-top: 6px; font-size: .85rem; color: var(--tenue); overflow-wrap: anywhere; }
+#procesar-error { white-space: normal; }
+#procesar-error pre { margin: 6px 0 0; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue); }
+.script-siril pre, .registro #procesar-log {
+  margin: 10px 0 0; max-height: 280px; overflow: auto; font-size: .75rem; line-height: 1.35;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue);
+}
+#procesar-vista { display: block; width: 100%; height: auto; border-radius: 10px; background: #000; }
+code { font-size: .85em; }
 
 /* Diálogos */
 dialog {

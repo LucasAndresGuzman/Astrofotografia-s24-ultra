@@ -69,6 +69,10 @@
     <a href="#/proyectos" class="volver">‹ Proyectos</a>
     <h2 id="proyecto-nombre"></h2>
     <ul id="proyecto-tipos" class="tipos"></ul>
+    <div class="botones">
+      <a id="ir-procesar" class="boton primario" href="#/procesar">Procesar</a>
+    </div>
+    <p id="nota-procesar" class="nota" hidden>Para procesar hacen falta al menos 2 tomas de luz.</p>
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
   </section>
 
@@ -125,6 +129,67 @@
   </section>
   </div>
 
+  <!-- ── Vista: procesar un proyecto (#/procesar/<id>; E8) ─────────────── -->
+  <div class="vista" data-vista="procesar" hidden>
+  <section class="tarjeta" aria-labelledby="procesar-nombre">
+    <a id="procesar-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
+    <h2 id="procesar-nombre"></h2>
+    <p id="procesar-tomas" class="nota"></p>
+    <div id="procesar-opciones">
+      <p class="nota etiqueta">Cámara <span id="procesar-motivo" class="motivo"></span></p>
+      <div id="procesar-camara" class="elegir-tipo tres" role="group" aria-label="Tipo de cámara">
+        <button type="button" data-valor="color" aria-pressed="false" title="Color, RAW de sensor Bayer (móvil, réflex, cámara astro color)">RAW color</button>
+        <button type="button" data-valor="rgb" aria-pressed="false" title="Color ya revelado (JPEG, TIFF, PNG)">JPEG/TIFF</button>
+        <button type="button" data-valor="mono" aria-pressed="false" title="Cámara monocromo">Mono</button>
+      </div>
+    </div>
+    <ul id="procesar-avisos" class="avisos-script" hidden></ul>
+    <div class="botones">
+      <button id="procesar-empezar" class="primario" type="button">Procesar</button>
+      <button id="procesar-cancelar" type="button" hidden>Cancelar</button>
+    </div>
+    <p id="procesar-ocupado" class="nota aviso-suave" hidden></p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-pasos">
+    <div class="titulo-con-accion">
+      <h2 id="t-pasos">Pasos</h2>
+      <span id="procesar-reloj" class="nota reloj"></span>
+    </div>
+    <ol id="procesar-pasos" class="pasos"></ol>
+    <div id="procesar-progreso" class="progreso" hidden>
+      <div class="barra"><div id="procesar-barra"></div></div>
+      <span id="procesar-texto" class="texto-progreso"></span>
+    </div>
+    <p id="procesar-estado" class="nota resultado-importar" role="status" hidden></p>
+    <div id="procesar-error" class="aviso" role="alert" hidden>
+      <strong id="procesar-error-titulo"></strong>
+      <pre id="procesar-error-detalle"></pre>
+    </div>
+    <details id="procesar-script" class="script-siril">
+      <summary>Script de Siril</summary>
+      <pre id="procesar-texto-script"></pre>
+    </details>
+    <details id="procesar-registro" class="registro">
+      <summary>Registro <span id="procesar-lineas"></span></summary>
+      <pre id="procesar-log"></pre>
+    </details>
+  </section>
+
+  <section id="procesar-resultado" class="tarjeta" aria-labelledby="t-procesado" hidden>
+    <h2 id="t-procesado">Resultado</h2>
+    <figure>
+      <img id="procesar-vista" alt="Resultado del procesado, estirado para verlo">
+      <figcaption id="procesar-datos"></figcaption>
+    </figure>
+    <div class="botones">
+      <button id="procesar-bajar" class="primario" type="button">Descargar FITS</button>
+    </div>
+    <p class="nota">Se guarda en el proyecto como <code>resultado.fit</code> (lineal, 32 bits) junto a
+      los maestros de calibración (<code>masters/</code>); los intermedios se borran.</p>
+  </section>
+  </div>
+
   <!-- ── Vista: apilar ─────────────────────────────────────────────────── -->
   <div class="vista" data-vista="apilar">
   <section class="tarjeta" aria-labelledby="t-fotos">
@@ -152,6 +217,7 @@
       <button id="apilar" class="primario" disabled>Apilar</button>
       <button id="cancelar" hidden>Cancelar</button>
     </div>
+    <p id="apilar-ocupado" class="nota aviso-suave" hidden></p>
     <ol id="etapas" class="etapas" hidden>
       <li data-etapa="convertir">Convertir</li>
       <li data-etapa="alinear">Alinear</li>

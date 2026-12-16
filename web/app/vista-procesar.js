@@ -1,0 +1,362 @@
+// vista-procesar.js — pantalla de procesado de un proyecto (E8): el script de Siril del
+// generador (E6) ejecutado paso a paso con el motor, con progreso, registro desplegable,
+// cancelar, y el resultado (o el error) al final.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// #/procesar/<id>. Antes de empezar se ve el plan (los pasos que hará Siril según las tomas) y
+// la cámara, que se deduce de las luces (formato RAW, JPEG/TIFF o cabecera FITS) y se puede
+// cambiar. El procesado sigue aunque se cambie de vista: al volver se ve cómo va. El motor es
+// uno solo (motor-compartido.js): mientras procesa, la página de apilar espera, y al revés.
+//
+// En el proyecto quedan resultado.fit (lineal, 32 bits), vista.jpg (estirada) y masters/; los
+// intermedios (process/) se borran al terminar bien.
+import { Proyectos, TIPOS } from './proyectos.js';
+import { alAbrir, parametroVista, vistaActual } from './vistas.js';
+import { generarScript } from './script-siril.js';
+import { cabeceraFits } from './clasificar.js';
+import { AlmacenMemoria } from './almacen.js';
+import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
+import { tamañoLegible } from './vista-proyectos.js';
+
+const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
+const RGB = /\.(jpe?g|png|tiff?)$/i;
+const MAX_VISTA = 2048;     // lado mayor de la vista previa
+const MAX_LINEAS = 3000;    // del registro
+const PLURAL = { lights: 'luz', darks: 'oscuras', flats: 'planas', biases: 'bias' };
+
+/** Nombre de archivo para descargar: sin acentos (Chromium cambia por «download» los nombres
+ *  con caracteres fuera de ASCII en descargas de blob) ni caracteres prohibidos. */
+export function nombreDescarga(nombre, ext) {
+  const base = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]|[\\/:*?"<>|]/g, '_').trim();
+  return `${base || 'resultado'}.${ext}`;
+}
+
+/** «1 min 05 s», «12 s», «850 ms». */
+export function duracion(ms) {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ${String(s % 60).padStart(2, '0')} s`;
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
+class FalloPaso extends Error {
+  constructor(linea, r, cancelado) {
+    super(cancelado ? 'cancelado' : `Siril no pudo ejecutar «${linea}»`);
+    this.cancelado = cancelado;
+    this.registro = r?.registro ?? [];
+  }
+}
+
+export function iniciarProcesar(almacen) {
+  const repo = new Proyectos(almacen);
+  const $ = (x) => document.getElementById(x);
+  const enDisco = !(almacen instanceof AlmacenMemoria);
+
+  let id = null;            // proyecto en pantalla
+  let ficha = null;         // su ficha con recuento
+  let camara = null;        // elegida
+  let deducida = null;      // {camara, motivo}
+  let plan = null;          // generarScript(...) o {error}
+  let trabajo = null;       // el último procesado (en curso o terminado), de cualquier proyecto
+  let reloj = null;
+
+  // ── pintar ────────────────────────────────────────────────────────────────
+  const visible = (t) => vistaActual() === 'procesar' && t && t.id === id;
+
+  function pasosDe(t) {
+    if (t) return t.pasos;
+    if (!plan?.pasos) return [];
+    return [...plan.pasos, { id: 'vista', titulo: 'Vista previa' }].map((p) => ({ ...p, estado: 'pendiente' }));
+  }
+
+  function pintarPasos() {
+    const t = trabajo?.id === id ? trabajo : null;
+    $('procesar-pasos').replaceChildren(...pasosDe(t).map((p) => {
+      const li = document.createElement('li');
+      li.dataset.paso = p.id;
+      li.dataset.estado = p.estado;
+      const marca = Object.assign(document.createElement('span'), { className: 'marca' });
+      const titulo = Object.assign(document.createElement('span'), { className: 'titulo-paso', textContent: p.titulo });
+      const tiempo = Object.assign(document.createElement('span'), { className: 'tiempo',
+        textContent: p.estado === 'hecha' ? duracion(p.ms) : p.estado === 'activa' && t?.fraccion >= 0 ? `${Math.round(t.fraccion * 100)} %` : '' });
+      li.append(marca, titulo, tiempo);
+      return li;
+    }));
+  }
+
+  function pintarProgreso(t) {
+    const caja = $('procesar-progreso');
+    caja.hidden = !t || t.estado !== 'en-curso';
+    if (caja.hidden) return;
+    const n = t.pasos.length;
+    const p = t.pasos[t.actual];
+    const dentro = p ? (t.subpaso + Math.max(0, t.fraccion)) / Math.max(1, p.comandos?.length ?? 1) : 0;
+    const total = Math.min(1, (t.actual + dentro) / n);
+    $('procesar-barra').style.width = `${Math.round(total * 100)}%`;
+    $('procesar-texto').textContent = [`Paso ${t.actual + 1} de ${n}: ${p?.titulo ?? ''}`, t.texto, `${Math.round(total * 100)} %`]
+      .filter(Boolean).join(' · ');
+  }
+
+  function pintarReloj(t) {
+    $('procesar-reloj').textContent = t ? duracion((t.fin ?? performance.now()) - t.inicio) : '';
+  }
+
+  function pintarRegistro(t) {
+    const lineas = t?.lineas ?? [];
+    $('procesar-log').replaceChildren(...lineas.map(lineaRegistro));
+    $('procesar-lineas').textContent = lineas.length ? `(${lineas.length} líneas)` : '';
+  }
+
+  function lineaRegistro(e) {
+    const s = document.createElement('span');
+    if (e.color) s.className = e.color;
+    s.textContent = e.texto + '\n';
+    return s;
+  }
+
+  function pintar() {
+    const t = trabajo?.id === id ? trabajo : null;
+    const ocupado = ocupadoPor();
+    const motor = motorActual();
+    const enCurso = t?.estado === 'en-curso';
+    for (const b of $('procesar-camara').querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(b.dataset.valor === camara));
+      b.disabled = enCurso;
+    }
+    $('procesar-motivo').textContent = deducida && camara === deducida.camara ? `— ${deducida.motivo}` : deducida ? '— elegida a mano' : '';
+    const avisos = plan?.error ? [plan.error] : plan?.avisos ?? [];
+    $('procesar-avisos').hidden = !avisos.length;
+    $('procesar-avisos').replaceChildren(...avisos.map((a) => Object.assign(document.createElement('li'), { textContent: a })));
+    $('procesar-texto-script').textContent = plan?.texto ?? '';
+    $('procesar-script').hidden = !plan?.texto;
+
+    let motivo = null;
+    if (!enDisco || (motor && motor.almacenamiento !== 'opfs'))
+      motivo = 'Procesar necesita guardar los archivos en el disco del navegador (OPFS), y este navegador no lo permite (¿navegación privada?).';
+    else if (!motor) motivo = 'Esperando a que arranque el motor de Siril…';
+    else if (ocupado && !(t && enCurso)) motivo = `El motor está ocupado: ${ocupado.nombre}. Espera a que termine.`;
+    $('procesar-ocupado').hidden = !motivo;
+    $('procesar-ocupado').textContent = motivo ?? '';
+    $('procesar-empezar').disabled = Boolean(motivo) || enCurso || !plan?.pasos;
+    $('procesar-empezar').hidden = enCurso;
+    $('procesar-empezar').textContent = t && !enCurso ? 'Procesar de nuevo' : 'Procesar';
+    $('procesar-cancelar').hidden = !enCurso;
+    $('procesar-cancelar').disabled = Boolean(t?.cancelando);
+
+    pintarPasos();
+    pintarProgreso(t);
+    pintarReloj(t);
+    const estado = $('procesar-estado');
+    estado.hidden = !t || enCurso || t.estado === 'error';
+    estado.dataset.estado = t?.estado ?? '';   // para las pruebas
+    estado.textContent = !t ? '' : t.estado === 'terminado' ? `Terminado en ${duracion(t.fin - t.inicio)}.`
+      : t.estado === 'cancelado' ? 'Procesado cancelado. Lo que ya estaba hecho se borra al volver a procesar.' : '';
+    $('procesar-error').hidden = t?.estado !== 'error';
+    if (t?.estado === 'error') {
+      $('procesar-error-titulo').textContent = t.error.titulo;
+      $('procesar-error-detalle').textContent = t.error.detalle;
+    }
+    pintarRegistro(t);
+    $('procesar-resultado').hidden = t?.estado !== 'terminado';
+    if (t?.estado === 'terminado') {
+      $('procesar-datos').textContent = t.resultado.datos;
+      if ($('procesar-vista').src !== t.resultado.url) $('procesar-vista').src = t.resultado.url;
+    }
+  }
+
+  // ── abrir un proyecto ─────────────────────────────────────────────────────
+  async function deducirCamara(luces) {
+    const n = luces[0]?.nombre ?? '';
+    if (RAW.test(n)) return { camara: 'color', motivo: `por el formato (${n.split('.').pop().toUpperCase()})` };
+    if (RGB.test(n)) return { camara: 'rgb', motivo: `por el formato (${n.split('.').pop().toUpperCase()})` };
+    const cab = await cabeceraFits(await repo.archivoToma(id, 'lights', n)).catch(() => null);
+    if (cab?.BAYERPAT) return { camara: 'color', motivo: `cabecera FITS: BAYERPAT = ${cab.BAYERPAT}` };
+    if (Number(cab?.NAXIS3) === 3) return { camara: 'rgb', motivo: 'cabecera FITS: 3 canales' };
+    return { camara: 'mono', motivo: cab ? 'cabecera FITS sin BAYERPAT' : 'sin pistas: monocromo' };
+  }
+
+  function rehacerPlan() {
+    try {
+      plan = generarScript({ tomas: ficha.recuento, camara, carpeta: `/opfs/proyectos/${id}` });
+    } catch (e) {
+      plan = { error: e.message };
+    }
+  }
+
+  async function abrir() {
+    const nuevo = parametroVista();
+    $('procesar-volver').href = `#/proyecto/${encodeURIComponent(nuevo)}`;
+    try {
+      const f = await repo.obtener(nuevo);
+      const luces = await repo.tomas(nuevo, 'lights');
+      const cambia = nuevo !== id;
+      id = nuevo;
+      ficha = f;
+      $('procesar-nombre').textContent = f.nombre;
+      const bytes = (await Promise.all(TIPOS.map((t) => repo.tomas(id, t.clave)))).flat().reduce((s, x) => s + x.tamaño, 0);
+      $('procesar-tomas').textContent = `${TIPOS.map((t) => `${f.recuento[t.clave]} ${PLURAL[t.clave]}`).join(' · ')} · ${tamañoLegible(bytes)}`;
+      document.title = `Siril · procesar ${f.nombre}`;
+      if (trabajo?.id === id && trabajo.estado === 'en-curso') {
+        // en curso: se ve tal cual (plan y cámara son los del trabajo)
+        ({ camara, plan, deducida } = trabajo);
+      } else {
+        if (cambia || !deducida) {
+          deducida = await deducirCamara(luces);
+          camara = deducida.camara;
+        }
+        rehacerPlan();
+      }
+    } catch (e) {
+      id = nuevo;
+      ficha = null;
+      plan = { error: e.codigo === 'no-existe' ? 'Ese proyecto ya no existe.' : `No se pudo abrir: ${e.message}` };
+      $('procesar-nombre').textContent = 'Proyecto no encontrado';
+      $('procesar-tomas').textContent = '';
+    }
+    pintar();
+    $('procesar-pasos').dataset.listo = 'si';
+  }
+
+  // ── procesar ──────────────────────────────────────────────────────────────
+  async function ejecutar(motor, t, linea) {
+    const r = await motor.ejecutar(linea);
+    if (r.estado !== 'ok') throw new FalloPaso(linea, r, r.estado === 'cancelado' || t.cancelando);
+    return r;
+  }
+
+  async function procesar() {
+    const motor = motorActual();
+    if (!plan?.pasos || !motor) return;
+    const t = {
+      id, nombre: ficha.nombre, camara, plan, deducida, estado: 'en-curso', inicio: performance.now(), fin: null,
+      pasos: pasosDe(null), actual: 0, subpaso: 0, fraccion: 0, texto: '', lineas: [],
+      cancelando: false, error: null, resultado: null,
+    };
+    const dueño = {
+      nombre: `procesando «${t.nombre}»`,
+      registro: (e) => {
+        t.lineas.push(e);
+        if (t.lineas.length > MAX_LINEAS) t.lineas.shift();
+        if (!visible(t)) return;
+        const pre = $('procesar-log');
+        pre.append(lineaRegistro(e));
+        while (pre.childNodes.length > MAX_LINEAS) pre.firstChild.remove();
+        pre.scrollTop = pre.scrollHeight;
+        $('procesar-lineas').textContent = `(${t.lineas.length} líneas)`;
+      },
+      progreso: (e) => {
+        t.fraccion = e.fraccion;
+        if (e.texto) t.texto = e.texto.trim();
+        if (visible(t)) { pintarProgreso(t); pintarPasos(); }
+      },
+    };
+    if (!ocupar(dueño)) { pintar(); return; }
+    if (trabajo?.resultado?.url) URL.revokeObjectURL(trabajo.resultado.url);
+    trabajo = t;
+    reloj = setInterval(() => { if (visible(t)) pintarReloj(t); }, 1000);
+    pintar();
+    const c = `/opfs/proyectos/${t.id}`;
+    let alineadas = null, dim = null;
+    try {
+      // lo de un procesado anterior estorba (secuencias con otro número de tomas)
+      for (const r of ['process', 'masters', 'resultado.fit', 'vista.jpg']) await motor.borrar(`${c}/${r}`).catch(() => {});
+      for (const [i, p] of t.pasos.entries()) {
+        Object.assign(t, { actual: i, subpaso: 0, fraccion: 0, texto: '' });
+        p.estado = 'activa';
+        const t0 = performance.now();
+        if (visible(t)) pintar();
+        if (p.id === 'vista') {
+          // vista previa estirada (el resultado es lineal y se vería casi negro)
+          p.comandos = ['load resultado', 'autostretch', 'savejpg vista 90', 'close'];
+          const carga = await ejecutar(motor, t, p.comandos[0]);
+          const m = carga.registro.map((e) => /(\d+)x(\d+) pixels/.exec(e.texto)).find(Boolean);
+          dim = m ? [Number(m[1]), Number(m[2])] : null;
+          if (dim && Math.max(...dim) > MAX_VISTA) p.comandos.splice(2, 0, `resample -maxdim=${MAX_VISTA}`);
+          for (const [j, linea] of p.comandos.entries()) {
+            if (j === 0) continue;
+            Object.assign(t, { subpaso: j, fraccion: 0 });
+            await ejecutar(motor, t, linea);
+          }
+          const jpg = await motor.leer(`${c}/vista.jpg`);
+          t.resultado = { url: URL.createObjectURL(new Blob([jpg], { type: 'image/jpeg' })) };
+        } else {
+          for (const [j, linea] of p.comandos.entries()) {
+            Object.assign(t, { subpaso: j, fraccion: 0 });
+            const r = await ejecutar(motor, t, linea);
+            if (linea.startsWith('register ')) {
+              const m = r.registro.map((e) => /Total: (\d+) failed, (\d+) registered/.exec(e.texto)).find(Boolean);
+              if (m) alineadas = Number(m[2]);
+            }
+          }
+        }
+        p.estado = 'hecha';
+        p.ms = performance.now() - t0;
+      }
+      await motor.borrar(`${c}/process`).catch(() => {});
+      t.estado = 'terminado';
+      t.fin = performance.now();
+      const luces = t.pasos.find((p) => p.id === 'apilar')?.titulo.replace(/^Apilar /, '');
+      t.resultado.datos = [dim ? `${dim[0]}×${dim[1]} px` : null,
+        alineadas !== null ? `${alineadas} de ${ficha?.recuento.lights ?? '?'} luces alineadas` : luces,
+        `en ${duracion(t.fin - t.inicio)}`].filter(Boolean).join(' · ');
+    } catch (e) {
+      const p = t.pasos[t.actual];
+      if (e.cancelado) {
+        t.estado = 'cancelado';
+        p.estado = 'cancelada';
+      } else {
+        t.estado = 'error';
+        p.estado = 'fallo';
+        // lo útil del registro: las líneas en rojo, y si no hay, las últimas
+        const reg = e.registro ?? [];
+        const rojas = reg.filter((x) => x.color === 'red' || x.color === 'rojo').map((x) => x.texto);
+        t.error = {
+          titulo: `Falló el paso «${p.titulo}»: ${e.message}.`,
+          detalle: (rojas.length ? rojas : reg.slice(-6).map((x) => x.texto)).slice(-6).join('\n'),
+        };
+      }
+      t.fin = performance.now();
+    } finally {
+      clearInterval(reloj);
+      soltar(dueño);
+      if (visible(t)) pintar();
+    }
+  }
+
+  function cancelar() {
+    if (trabajo?.estado !== 'en-curso') return;
+    trabajo.cancelando = true;
+    motorActual()?.cancelar();
+    pintar();
+  }
+
+  async function bajar() {
+    const motor = motorActual();
+    const datos = await motor.leer(`/opfs/proyectos/${trabajo.id}/resultado.fit`);
+    const url = URL.createObjectURL(new Blob([datos], { type: 'image/fits' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: nombreDescarga(trabajo.nombre, 'fit') });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  // ── enlazar ───────────────────────────────────────────────────────────────
+  $('procesar-camara').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-valor]');
+    if (!b || !ficha) return;
+    camara = b.dataset.valor;
+    rehacerPlan();
+    // un trabajo terminado de este proyecto ya no corresponde a lo que se ve
+    if (trabajo?.id === id && trabajo.estado !== 'en-curso') trabajo = null;
+    pintar();
+  });
+  $('procesar-empezar').addEventListener('click', procesar);
+  $('procesar-cancelar').addEventListener('click', cancelar);
+  $('procesar-bajar').addEventListener('click', bajar);
+  alCambiar(() => { if (vistaActual() === 'procesar') pintar(); });
+  alAbrir('procesar', abrir);
+  if (vistaActual() === 'procesar') abrir();
+}

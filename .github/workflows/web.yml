@@ -107,12 +107,15 @@ jobs:
           df -h / /tmp
           SITIO=1 tools/test-pagina-web.sh
 
+      - name: Pantalla de procesado con el motor real (E8)
+        run: tools/test-procesado-web.sh
+
       # comprobaciones de la interfaz con el motor simulado (navegación, modo rojo); sin
       # comparar con web/pruebas/capturas/: las fuentes del runner no son las de referencia
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas y scripts; E2-E6)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas y scripts; E2-E8)
         run: tools/test-proyectos.sh
 
       - name: Sitio publicable
@@ -133,6 +136,8 @@ jobs:
             build/prueba-pagina/escritorio/*.png
             build/prueba-pagina/servidor.log
             build/prueba-pagina/*/metrics.json
+            build/prueba-procesado/*.png
+            build/prueba-procesado/medida.txt
             build/capturas/png/*.png
           if-no-files-found: ignore
 

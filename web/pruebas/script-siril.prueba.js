@@ -69,6 +69,13 @@ const casos = {
       '# Apilar 20 luces', '# Guardar el resultado'], 'títulos');
   },
 
+  'fotos ya en color (JPEG, TIFF): sin debayer pero con los fondos igualados'() {
+    const r = generarScript({ tomas: { lights: 10, darks: 4 }, camara: 'rgb' });
+    igual([r.comandos[6], r.pasos.find((p) => p.id === 'calibrar').comandos[0], r.pasos.find((p) => p.id === 'apilar').comandos[0]], [
+      'convert light -out=../process', 'calibrate light -dark=../masters/dark_stacked -cc=dark',
+      'stack r_pp_light rej s 3 3 -norm=addscale -output_norm -rgb_equal -32b -out=../resultado'], 'rgb');
+  },
+
   'mono completo: sin CFA ni debayer'() {
     const r = generarScript({ tomas: { lights: 20, darks: 10, flats: 15, biases: 30 }, camara: 'mono' });
     igual(r.pasos.find((p) => p.id === 'calibrar').comandos,

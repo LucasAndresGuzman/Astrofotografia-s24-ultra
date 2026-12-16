@@ -7,9 +7,9 @@
 // siguientes (proyectos, visor, edición…) solo tienen que añadir su <div> y, si necesitan
 // preparar algo al abrirse, registrarse con alAbrir().
 
-const TITULOS = { proyectos: 'proyectos', proyecto: 'proyecto', apilar: 'apilado', ajustes: 'ajustes' };
+const TITULOS = { proyectos: 'proyectos', proyecto: 'proyecto', procesar: 'procesado', apilar: 'apilado', ajustes: 'ajustes' };
 // vistas que cuelgan de otra: su pestaña de la barra se marca como la actual
-const PADRE = { proyecto: 'proyectos' };
+const PADRE = { proyecto: 'proyectos', procesar: 'proyectos' };
 const POR_DEFECTO = 'apilar';
 const alAbrirVista = new Map();
 

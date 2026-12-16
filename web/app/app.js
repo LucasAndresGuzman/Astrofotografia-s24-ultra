@@ -11,6 +11,8 @@ import { AlmacenOpfs, AlmacenMemoria } from './almacen.js';
 import { iniciarProyectos } from './vista-proyectos.js';
 import { iniciarProyecto } from './vista-proyecto.js';
 import { generarScript } from './script-siril.js';
+import { iniciarProcesar } from './vista-procesar.js';
+import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 
 const $ = (id) => document.getElementById(id);
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
@@ -30,13 +32,23 @@ function estadoMotor(estado, texto) {
   chip.textContent = texto;
 }
 
+// el motor es uno para toda la interfaz (motor-compartido.js): este es el trabajo de esta página
+const TRABAJO_APILAR = {
+  nombre: 'apilando en la página Apilar',
+  registro: (e) => registrar(e),
+  progreso: (e) => progreso(e.fraccion, e.texto),
+};
+
 function actualizarBotones() {
-  $('apilar').disabled = !motor || ocupado || subiendo || fotos.length < 2;
-  $('fotos').disabled = !motor || ocupado || subiendo;
-  $('ejemplo').disabled = !motor || ocupado || subiendo;
+  const otro = ocupadoPor() && ocupadoPor() !== TRABAJO_APILAR ? ocupadoPor() : null;
+  $('apilar').disabled = !motor || ocupado || subiendo || fotos.length < 2 || Boolean(otro);
+  $('fotos').disabled = !motor || ocupado || subiendo || Boolean(otro);
+  $('ejemplo').disabled = !motor || ocupado || subiendo || Boolean(otro);
   $('cancelar').hidden = !ocupado;
+  $('apilar-ocupado').hidden = !otro;
+  $('apilar-ocupado').textContent = otro ? `El motor está ocupado: ${otro.nombre}. Espera a que termine.` : '';
   estadoMotor(...(!motor ? [$('estado-motor').dataset.estado, $('estado-motor').textContent]
-    : ocupado || subiendo ? ['ocupado', subiendo ? 'Cargando fotos…' : 'Trabajando…'] : ['listo', 'Motor listo']));
+    : ocupado || subiendo || otro ? ['ocupado', subiendo ? 'Cargando fotos…' : otro ? 'Procesando…' : 'Trabajando…'] : ['listo', 'Motor listo']));
 }
 
 function aviso(texto) {
@@ -130,6 +142,7 @@ async function ejecutar(nombreEtapa, linea) {
 }
 
 async function apilar() {
+  if (!ocupar(TRABAJO_APILAR)) { actualizarBotones(); return; }
   ocupado = true;
   cancelando = false;
   aviso(null);
@@ -205,6 +218,7 @@ async function apilar() {
     $('progreso').hidden = true;  // el aviso ya dice qué pasó
   } finally {
     ocupado = false;
+    soltar(TRABAJO_APILAR);
     actualizarBotones();
   }
 }
@@ -290,6 +304,8 @@ async function arrancar() {
   const almacen = await AlmacenOpfs.abrir().catch(() => new AlmacenMemoria());
   iniciarProyectos(almacen);
   iniciarProyecto(almacen);
+  iniciarProcesar(almacen);
+  alCambiar(actualizarBotones);
   try {
     // OPFS por defecto (W11b): las fotos y los intermedios quedan en el disco del navegador y
     // no en la memoria de wasm, que en el móvil es lo que se acaba. Si el navegador no tiene
@@ -302,10 +318,10 @@ async function arrancar() {
       console.warn(`OPFS no disponible (${e.message}): archivos en memoria`);
       motor = await obtenerMotor({ almacenamiento: 'memoria' });
     }
-    motor.alRegistro = registrar;
     // stderr del motor (errores de Emscripten, de OPFS…): a la consola, para depurar
     motor.alSalida = (e) => { if (e.error) console.warn(`[motor] ${e.texto}`); };
-    motor.alProgreso = (e) => { if (ocupado) progreso(e.fraccion, e.texto); };
+    // registro y progreso van al trabajo que ocupa el motor; sin trabajo, al registro de Apilar
+    ponerMotor(motor, { registro: registrar });
     $('version').textContent = motor.version.replace(/^unreleased /, '');
     // versión publicada del sitio (la pone tools/montar-web.sh), para los informes de prueba
     const web = document.querySelector('meta[name="version-web"]')?.content;

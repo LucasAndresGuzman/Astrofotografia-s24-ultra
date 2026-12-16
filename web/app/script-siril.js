@@ -46,7 +46,8 @@ const ALINEADOS = ['estrellas', 'dos-pasadas', 'no'];
 export const OPCIONES_DEFECTO = Object.freeze({
   carpeta: null,          // carpeta del proyecto para el «cd» inicial (null: la actual)
   tomas: Object.freeze({ lights: 0, darks: 0, flats: 0, biases: 0 }),
-  camara: 'color',        // 'color' (sensor Bayer: móvil, réflex, cámara astro color) o 'mono'
+  camara: 'color',        // 'color' (RAW de sensor Bayer: móvil, réflex, cámara astro color),
+                          // 'rgb' (fotos ya en color: JPEG, TIFF, PNG) o 'mono'
   offset: null,           // bias sintético en ADU si no hay tomas de bias (p. ej. 2048)
   cosmetica: true,        // corrección cosmética de píxeles calientes con el maestro de oscuras
   alineado: 'estrellas',  // 'estrellas', 'dos-pasadas' (permite encuadre y filtrar) o 'no'
@@ -85,7 +86,7 @@ function comprobar(o) {
   for (const [k, v] of Object.entries(o.tomas)) if (!entero(v)) mal('valor-no-valido', `Número de tomas no válido (${k}: ${v}).`);
   if (o.carpeta !== null && !/^[\w/.-]+$/.test(o.carpeta)) mal('valor-no-valido', 'La carpeta solo puede tener letras, números, «/», «.», «_» y «-».');
   if (!/^[\w.-]{1,80}$/.test(o.salida)) mal('valor-no-valido', 'El nombre del resultado solo puede tener letras, números, «.», «_» y «-».');
-  if (!['color', 'mono'].includes(o.camara)) mal('valor-no-valido', `Cámara no válida: ${o.camara}.`);
+  if (!['color', 'rgb', 'mono'].includes(o.camara)) mal('valor-no-valido', `Cámara no válida: ${o.camara}.`);
   if (!ALINEADOS.includes(o.alineado)) mal('valor-no-valido', `Alineado no válido: ${o.alineado}.`);
   if (!(o.encuadre in ENCUADRES)) mal('valor-no-valido', `Encuadre no válido: ${o.encuadre}.`);
   if (!(o.metodo in METODOS)) mal('valor-no-valido', `Método de apilado no válido: ${o.metodo}.`);
@@ -115,7 +116,8 @@ export function generarScript(opciones = {}) {
   const o = { ...OPCIONES_DEFECTO, ...opciones, tomas: { ...OPCIONES_DEFECTO.tomas, ...opciones.tomas } };
   comprobar(o);
   const t = o.tomas;
-  const color = o.camara === 'color';
+  const color = o.camara === 'color';     // hay que revelar el mosaico Bayer
+  const tresCanales = o.camara !== 'mono';
   const avisos = [];
   const pasos = [];
   const paso = (id, titulo, ...comandos) => pasos.push({ id, titulo, comandos });
@@ -226,7 +228,7 @@ export function generarScript(opciones = {}) {
   }
   if (o.metodo === 'media' || o.metodo === 'mediana') {
     apilado.push('-norm=addscale', '-output_norm');
-    if (color) apilado.push('-rgb_equal');
+    if (tresCanales) apilado.push('-rgb_equal');
   }
   if (o.peso) apilado.push(`-weight=${PESOS[o.peso]}`);
   if (filtroEnStack) apilado.push(filtroEnStack);

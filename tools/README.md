@@ -53,12 +53,14 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   otro Chrome.
 - `capturas-web.sh` + `capturas-web.mjs` (E1): capturas de la interfaz con el motor simulado
   (`web/pruebas/motor-simulado.js`), en móvil y escritorio y con los dos temas. Cada vista y
-  tema pasa por 17 estados: apilar (inicio, con fotos, en curso, resultado, error), ajustes,
+  tema pasa por 21 estados: apilar (inicio, con fotos, en curso, resultado, error), ajustes,
   proyectos (vacío, lista, error al crear, confirmar borrado) y proyecto (vacío, revisión,
-  importando, importado, miniaturas, selección, confirmar quitar). También prueba el flujo
+  importando, importado, miniaturas, selección, confirmar quitar) y procesado (listo, error,
+  en curso, terminado). También prueba el flujo
   completo de proyectos (E3: crear, renombrar, borrar y recargar), de importación (E4: 50
   fotos, cancelar a mitad, repetidas y archivos en OPFS) y de tomas (E5: miniaturas de FITS,
-  JPEG y DNG fabricados en la página, pasar de tipo y quitar).
+  JPEG y DNG fabricados en la página, pasar de tipo y quitar) y de procesado (E8: plan,
+  cámara, error, en curso, cancelar y terminado).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
   - Comprueba la navegación, el tema guardado y que el modo rojo no tiene ningún píxel con
     verde o azul.
@@ -67,8 +69,13 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `test-proyectos.sh` + `test-proyectos.mjs` (E2): pruebas unitarias del repositorio de
   proyectos (`web/pruebas/proyectos.prueba.js`), del clasificador de tomas
   (`clasificar.prueba.js`, E4), de las miniaturas (`miniaturas.prueba.js`, E5) y del
-  generador de scripts de Siril (`script-siril.prueba.js`, E6). Los mismos casos corren en
+  generador de scripts de Siril (`script-siril.prueba.js`, E6 y E8). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
+- `test-procesado-web.sh` + `test-procesado-web.mjs` (E8): la pantalla de procesado con el
+  motor wasm real en Chromium. Crea un proyecto, importa por la interfaz un proyecto
+  sintético de `tomas-calibracion.py` (8 luces, 5 oscuras, 5 planas, 5 bias), lo procesa,
+  comprueba pasos, vista previa y OPFS, y mide el FITS descargado (viñeteo corregido).
+  Resultados en `build/prueba-procesado/`.
 - `test-scripts-siril.sh` (E6): ejecuta con siril-cli de Linux los scripts que genera la app
   para 5 combinaciones de tomas y opciones, sobre proyectos sintéticos, y comprueba que la
   calibración quita el viñeteo (y una contraprueba sin calibrar). Usa:
