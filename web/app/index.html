@@ -145,6 +145,8 @@
         <button type="button" data-valor="rgb" aria-pressed="false" title="Color ya revelado (JPEG, TIFF, PNG)">JPEG/TIFF</button>
         <button type="button" data-valor="mono" aria-pressed="false" title="Cámara monocromo">Mono</button>
       </div>
+      <p class="nota etiqueta">Ajustes <a id="procesar-ir-ajustes" href="#/ajustes" class="motivo">cambiar</a></p>
+      <p id="procesar-ajustes" class="nota"></p>
     </div>
     <ul id="procesar-avisos" class="avisos-script" hidden></ul>
     <div class="botones">
@@ -465,6 +467,53 @@
       </label>
     </fieldset>
     <p class="nota">Consejo: con el modo rojo, baja también el brillo de la pantalla al mínimo.</p>
+  </section>
+
+  <section id="ajustes-procesado" class="tarjeta" aria-labelledby="t-procesado-ajustes">
+    <h2 id="t-procesado-ajustes">Procesado</h2>
+    <p class="nota">Se aplican desde el próximo procesado de cualquier proyecto.</p>
+    <div class="deslizador">
+      <label for="ajustes-hilos">Hilos</label><output id="ajustes-hilos-valor" for="ajustes-hilos"></output>
+      <input id="ajustes-hilos" type="range" min="1" max="16" step="1" disabled>
+    </div>
+    <p class="nota">Menos hilos: el móvil se calienta menos y queda libre para otras cosas, pero
+      tarda más.</p>
+    <div class="deslizador">
+      <label for="ajustes-memoria">Memoria para apilar</label><output id="ajustes-memoria-valor" for="ajustes-memoria"></output>
+      <input id="ajustes-memoria" type="range" min="0.1" max="0.9" step="0.05">
+    </div>
+    <p class="nota">Parte de la memoria libre que Siril usa al apilar. Bájala si el navegador se
+      cierra solo al procesar muchas tomas.</p>
+
+    <h3 class="etiqueta-paso">Resolución</h3>
+    <div id="ajustes-escala" class="elegir-tipo tres" role="group" aria-label="Resolución de procesado">
+      <button type="button" data-ajuste="escala" data-valor="1" aria-pressed="false">Completa</button>
+      <button type="button" data-ajuste="escala" data-valor="0.5" aria-pressed="false" title="La mitad de ancho y de alto">Mitad</button>
+      <button type="button" data-ajuste="escala" data-valor="0.25" aria-pressed="false" title="Un cuarto de ancho y de alto">Un cuarto</button>
+    </div>
+    <p class="nota">Las luces se reducen después de calibrarlas: a la mitad, el apilado tarda y
+      ocupa unas 4 veces menos. Para fotos de 50 o 200 MP del móvil; con fotos pequeñas pueden
+      quedar pocas estrellas para alinear.</p>
+
+    <h3 class="etiqueta-paso">Profundidad</h3>
+    <div id="ajustes-bits" class="elegir-tipo dos" role="group" aria-label="Bits por canal al procesar">
+      <button type="button" data-ajuste="bits" data-valor="32" aria-pressed="false" title="Coma flotante">32 bits</button>
+      <button type="button" data-ajuste="bits" data-valor="16" aria-pressed="false">16 bits</button>
+    </div>
+    <p class="nota">32 bits conserva más detalle en las zonas débiles; 16 bits ocupa la mitad de
+      disco y de memoria.</p>
+
+    <div class="opcion-edicion">
+      <input id="ajustes-borrar" type="checkbox">
+      <label for="ajustes-borrar">Borrar los intermedios al terminar</label>
+    </div>
+    <p class="nota">Los intermedios (carpeta process/) son las tomas calibradas y alineadas:
+      ocupan varias veces lo que las fotos. Solo hacen falta para revisarlas.</p>
+
+    <p id="ajustes-resumen" class="nota resumen-ajustes"></p>
+    <div class="botones">
+      <button id="ajustes-defecto" type="button">Valores por defecto</button>
+    </div>
   </section>
 
   <section class="tarjeta" aria-labelledby="t-motor">

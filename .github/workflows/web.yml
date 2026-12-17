@@ -116,7 +116,7 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición y exportar; E2-E12)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar y ajustes; E2-E13)
         run: tools/test-proyectos.sh
 
       # referencia nativa con los mismos parches que el motor wasm (unos 2 minutos)
@@ -128,6 +128,9 @@ jobs:
 
       - name: Exportar con el motor real; los cuatro formatos se abren fuera de Siril (E12)
         run: tools/test-exportar-web.sh
+
+      - name: Ajustes de procesado con el motor real; los valores llegan a Siril (E13)
+        run: tools/test-ajustes-web.sh
 
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio
@@ -151,6 +154,8 @@ jobs:
             build/prueba-procesado/medida.txt
             build/prueba-edicion/*.png
             build/prueba-exportar/*.png
+            build/prueba-ajustes/*.png
+            build/prueba-ajustes/*.log
             build/capturas/png/*.png
           if-no-files-found: ignore
 

@@ -69,7 +69,8 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   cada deslizador, LP empuja a SP, error de Siril, aplicar, descarga, visor y recargar; E11:
   fondo, saturación y curvas, la curva dibujada y el visor con la edición entera) y de
   **exportar** (E12: opciones y comandos, preparar, compartir con el menú simulado, FITS sin
-  compartir, descarga).
+  compartir, descarga) y de los **ajustes de procesado** (E13: elegirlos, el plan con el paso
+  de reducir y los comandos que recibe el motor, valores por defecto).
   `SOLO=movil-oscuro` corre una sola combinación. Si la prueba se corta, muestra los errores de
   JavaScript de la página (`PILA=1`: con la pila).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
@@ -81,7 +82,7 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   proyectos (`web/pruebas/proyectos.prueba.js`), del clasificador de tomas
   (`clasificar.prueba.js`, E4), de las miniaturas (`miniaturas.prueba.js`, E5) y del
   generador de scripts de Siril (`script-siril.prueba.js`, E6 y E8) y del encuadre del visor
-  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11) y de exportar (`exportar.prueba.js`, E12). Los mismos casos corren en
+  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11), de exportar (`exportar.prueba.js`, E12) y de los ajustes (`ajustes.prueba.js`, E13). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
 - `test-procesado-web.sh` + `test-procesado-web.mjs` (E8): la pantalla de procesado con el
   motor wasm real en Chromium. Crea un proyecto, importa por la interfaz un proyecto
@@ -105,8 +106,16 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   compara con el FITS de origen (tamaño, bits, orientación y valores; dos contrapruebas).
   Necesita `pip install tifffile astropy` (o los paquetes de Ubuntu) e ImageMagick. Resultados
   en `build/prueba-exportar/`.
+- `test-ajustes-web.sh` + `test-ajustes-web.mjs` (E13): los ajustes de procesado con el motor
+  wasm real en Chromium. Elige en «Ajustes» 2 hilos, 25 % de memoria, resolución mitad, 16 bits
+  y conservar los intermedios (y comprueba que siguen al recargar), procesa un proyecto
+  sintético en color de 480×320 y comprueba que Siril los recibió: su registro (`setcpu`,
+  `setmem`, `set16bits`, luces de 240×160, memoria del apilado), lo que el motor tiene puesto
+  después (hilos, `get core.mem_ratio`, `get core.force_16bit`), el FITS (240×160, 16 bits) y
+  que `process/` sigue en OPFS. Contraprueba con los valores por defecto (todos los hilos, 0,9,
+  480×320 a 32 bits, sin `process/`). Resultados en `build/prueba-ajustes/`.
 - `test-scripts-siril.sh` (E6): ejecuta con siril-cli de Linux los scripts que genera la app
-  para 5 combinaciones de tomas y opciones, sobre proyectos sintéticos, y comprueba que la
+  para 6 combinaciones de tomas y opciones (E13: a la mitad de resolución y en 16 bits), sobre proyectos sintéticos, y comprueba que la
   calibración quita el viñeteo (y una contraprueba sin calibrar). Usa:
   - `tomas-calibracion.py`: genera un proyecto sintético (lights, darks, flats, biases; mono
     o Bayer RGGB) con offset, corriente oscura, píxeles calientes y viñeteo, y mide el

@@ -165,6 +165,26 @@ const casos = {
     igual(r.comandos.slice(3, 6), LUCES.map((l) => l.replace('convert light', 'convert light -debayer')), 'después, las luces');
   },
 
+  'resolución reducida y modo de 16 bits (E13)'() {
+    // con calibración: se reduce la secuencia calibrada (ya revelada), antes de alinear
+    const r = generarScript({ tomas: { lights: 8, darks: 3 }, escala: 0.5, modoBits: 16, bits32: false, hilos: 2, memoria: 0.6 });
+    igual(r.pasos[0].comandos, ['setcpu 2', 'setmem 0.6', 'set16bits'], 'preparar');
+    igual(pasos(r), ['ajustes', 'oscuras', 'luces', 'calibrar', 'reducir', 'alinear', 'apilar', 'resultado'], 'pasos');
+    igual(r.pasos.find((p) => p.id === 'reducir').comandos, ['seqresample pp_light -scale=0.5 -interp=area -prefix=res_'], 'reducir');
+    igual(r.pasos.find((p) => p.id === 'alinear').comandos, ['register res_pp_light'], 'alinear lo reducido');
+    igual(r.pasos.find((p) => p.id === 'apilar').comandos[0],
+      'stack r_res_pp_light rej s 3 3 -norm=addscale -output_norm -rgb_equal -out=../resultado', 'apilar sin -32b');
+    // sin calibrar ni alinear, a un cuarto, y 32 bits explícitos
+    const s = generarScript({ tomas: { lights: 4 }, camara: 'mono', alineado: 'no', escala: 0.25, modoBits: 32 });
+    igual(s.pasos[0].comandos, ['set32bits'], 'preparar 32');
+    igual(s.pasos.find((p) => p.id === 'reducir').comandos, ['seqresample light -scale=0.25 -interp=area -prefix=res_'], 'reducir luces');
+    igual(s.pasos.find((p) => p.id === 'reducir').titulo, 'Reducir a un cuarto de resolución', 'título');
+    igual(s.pasos.find((p) => p.id === 'apilar').comandos[0].split(' ').slice(0, 2), ['stack', 'res_light'], 'apila lo reducido');
+    // por defecto, nada de esto
+    const d = generarScript({ tomas: { lights: 4 } });
+    igual([pasos(d).includes('reducir'), d.comandos.some((c) => /^set(16|32)bits/.test(c))], [false, false], 'por defecto');
+  },
+
   'errores: pocas luces, valores no válidos y combinaciones imposibles'() {
     falla({ tomas: { lights: 1, darks: 10 } }, 'pocas-luces');
     falla({ tomas: { lights: 3 }, mejores: 10 }, 'pocas-luces');
@@ -176,6 +196,8 @@ const casos = {
     falla({ tomas: { lights: 9 }, offset: 70000 }, 'valor-no-valido');
     falla({ tomas: { lights: 9 }, rechazo: 'gesd', umbrales: [3, 3] }, 'valor-no-valido');
     falla({ tomas: { lights: 9 }, memoria: 2 }, 'valor-no-valido');
+    falla({ tomas: { lights: 9 }, escala: 0.3 }, 'valor-no-valido');
+    falla({ tomas: { lights: 9 }, modoBits: 8 }, 'valor-no-valido');
     falla({ tomas: { lights: 9 }, encuadre: 'max' }, 'incompatible');
     falla({ tomas: { lights: 9 }, metodo: 'mediana', peso: 'ruido' }, 'incompatible');
     falla({ tomas: { lights: 9 }, metodo: 'suma', mejores: 80 }, 'incompatible');

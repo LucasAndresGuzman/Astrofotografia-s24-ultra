@@ -512,8 +512,11 @@ async function flujoProcesado(pagina, pref, tema) {
   await capturar(pagina, `${pref}-procesar-listo`, tema);
   const plan = await pagina.evaluate(async () => {
     const { generarScript } = await import('./script-siril.js');
+    const { leerAjustes, opcionesScript } = await import('./ajustes.js');
     const id = location.hash.split('/').pop();
-    return generarScript({ tomas: { lights: 20, darks: 10, flats: 15, biases: 5 }, camara: 'mono', carpeta: `/opfs/proyectos/${id}` }).comandos;
+    // ajustes por defecto (E13) con los 8 hilos del motor simulado
+    return generarScript({ tomas: { lights: 20, darks: 10, flats: 15, biases: 5 }, camara: 'mono', carpeta: `/opfs/proyectos/${id}`,
+      ...opcionesScript(leerAjustes(), 8) }).comandos;
   });
   const VISTA = ['load resultado', 'autostretch', 'savejpg vista 90', 'close'];
 
@@ -569,6 +572,53 @@ async function flujoProcesado(pagina, pref, tema) {
   igualTexto(await pagina.evaluate(async () => (await import('./vista-procesar.js')).nombreDescarga('M42: Orión/Trapecio ñ', 'fit')),
     'M42_ Orion_Trapecio n.fit', 'nombre de descarga seguro');
   await capturar(pagina, `${pref}-procesar-terminado`, tema);
+}
+
+// ── Ajustes de procesado (E13) ───────────────────────────────────────────────
+async function flujoAjustes(pagina, pref, tema) {
+  await pagina.click('.navegacion a[data-vista="ajustes"]');
+  await pagina.waitForSelector('.vista[data-vista="ajustes"]:not([hidden])');
+  igualTexto([await pagina.textContent('#ajustes-hilos-valor'), await pagina.textContent('#ajustes-memoria-valor'),
+    await pagina.textContent('#ajustes-resumen'), await pagina.isDisabled('#ajustes-defecto')],
+  ['todos (8)', '90 %', 'Próximo procesado: 8 hilos · 90 % de memoria · resolución completa · 32 bits.', true], 'ajustes: por defecto');
+  await pagina.fill('#ajustes-hilos', '3');
+  await pagina.fill('#ajustes-memoria', '0.5');
+  await pagina.click('#ajustes-escala [data-valor="0.5"]');
+  await pagina.click('#ajustes-bits [data-valor="16"]');
+  await pagina.uncheck('#ajustes-borrar');
+  igualTexto([await pagina.textContent('#ajustes-hilos-valor'), await pagina.textContent('#ajustes-memoria-valor'),
+    await pagina.textContent('#ajustes-resumen'), await pagina.isDisabled('#ajustes-defecto'),
+    await pagina.evaluate(() => JSON.parse(localStorage.getItem('siril-ajustes')))],
+  ['3', '50 %', 'Próximo procesado: 3 hilos · 50 % de memoria · resolución mitad · 16 bits · se guardan los intermedios.', false,
+    { hilos: 3, memoria: 0.5, escala: 0.5, bits: 16, borrarIntermedios: false }], 'ajustes: elegidos y guardados');
+  await capturar(pagina, `${pref}-ajustes-procesado`, tema);
+
+  // procesar Pléyades con ellos: el plan los lleva y el motor los recibe primero
+  await pagina.goto(`${url}#/proyectos`);
+  await listaLista(pagina);
+  await pagina.click('.proyecto a.abrir:has-text("Pléyades")');
+  await pagina.waitForFunction(() => document.getElementById('ir-procesar').href.endsWith(location.hash.split('/').pop()));
+  await pagina.click('#ir-procesar');
+  await pagina.waitForSelector('.vista[data-vista="procesar"]:not([hidden]) #procesar-pasos[data-listo="si"]', { state: 'attached' });
+  await pagina.waitForFunction(() => document.getElementById('procesar-ajustes').textContent.startsWith('3 hilos'));
+  igualTexto([await pagina.textContent('#procesar-ajustes'),
+    await pagina.$$eval('#procesar-pasos .titulo-paso', (l) => l.map((x) => x.textContent)).then((t) => t.slice(5, 8))],
+  ['3 hilos · 50 % de memoria · resolución mitad · 16 bits · se guardan los intermedios',
+    ['Calibrar las luces', 'Reducir a la mitad de resolución', 'Alinear por estrellas']], 'procesar: con los ajustes, un paso más');
+  await capturar(pagina, `${pref}-procesar-ajustes`, tema);
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
+  await pagina.click('#procesar-empezar');
+  await pagina.waitForSelector('#procesar-resultado:not([hidden])');
+  const lineas = await pagina.evaluate(() => SirilSimulado.lineas);
+  igualTexto([lineas.slice(0, 3), lineas.filter((l) => /^(seqresample|register|stack r_)/.test(l))],
+    [['setcpu 3', 'setmem 0.5', 'set16bits'], ['seqresample pp_light -scale=0.5 -interp=area -prefix=res_', 'register res_pp_light',
+      'stack r_res_pp_light rej w 3 3 -norm=addscale -output_norm -out=../resultado']], 'procesar: el motor recibe los ajustes');
+  // la vista de Ajustes vuelve a los valores por defecto
+  await pagina.click('.navegacion a[data-vista="ajustes"]');
+  await pagina.waitForSelector('.vista[data-vista="ajustes"]:not([hidden])');
+  await pagina.click('#ajustes-defecto');
+  igualTexto([await pagina.textContent('#ajustes-resumen'), await pagina.isChecked('#ajustes-borrar')],
+    ['Próximo procesado: 8 hilos · 90 % de memoria · resolución completa · 32 bits.', true], 'ajustes: valores por defecto');
 }
 
 // ── Visor (E9): gestos de verdad sobre el resultado de Pléyades ──────────────
@@ -1004,6 +1054,7 @@ try {
       await flujoVisor(pagina, pref, tema, Boolean(opciones.hasTouch));
       await flujoEdicion(pagina, pref, tema);
       await flujoExportar(pagina, pref, tema);
+      await flujoAjustes(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

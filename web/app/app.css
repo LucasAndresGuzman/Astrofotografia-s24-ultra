@@ -443,3 +443,13 @@ dialog p { margin: 0 0 12px; }
 .exportado p { margin: 0 0 10px; overflow-wrap: anywhere; }
 .exportado p:last-child { margin: 10px 0 0; }
 #exportar-cuerpo .script-siril { margin: 14px 0; }
+
+/* ── Ajustes de procesado (E13) ─────────────────────────────────────────── */
+#procesar-opciones .etiqueta:not(:first-child) { margin-top: 12px; }
+#procesar-ajustes { margin: 0; }
+#ajustes-procesado .deslizador { margin-top: 14px; }
+#ajustes-procesado .deslizador + .nota { margin-top: 4px; }
+#ajustes-procesado .opcion-edicion { margin-top: 18px; }
+.resumen-ajustes { margin-top: 16px; color: var(--texto); }
+.sin-corte { white-space: nowrap; }
+#procesar-ir-ajustes { color: var(--acento); }

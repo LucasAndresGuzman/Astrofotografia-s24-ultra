@@ -34,6 +34,8 @@ const edicion = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/edicion.
 const nd = informe('Node · comandos de edición (E10-E11)', await edicion.ejecutar());
 const exportar = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/exportar.prueba.js')));
 const nx = informe('Node · comandos de exportar (E12)', await exportar.ejecutar());
+const ajustes = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/ajustes.prueba.js')));
+const na = informe('Node · ajustes de procesado (E13)', await ajustes.ejecutar());
 
 const base = process.argv[2];
 if (base) {
@@ -71,11 +73,14 @@ if (base) {
     const mx = informe('Chromium · comandos de exportar (E12)', await pagina.evaluate(async () =>
       (await import('/pruebas/exportar.prueba.js')).ejecutar()));
     if (mx !== nx) { console.log(`  FALLO distinto número de casos de exportar (${mx} frente a ${nx})`); fallos++; }
+    const ma = informe('Chromium · ajustes de procesado (E13)', await pagina.evaluate(async () =>
+      (await import('/pruebas/ajustes.prueba.js')).ejecutar()));
+    if (ma !== na) { console.log(`  FALLO distinto número de casos de ajustes (${ma} frente a ${na})`); fallos++; }
     if (m !== n) { console.log(`  FALLO distinto número de casos (${m} frente a ${n})`); fallos++; }
     if (errores.length) { console.log(`  FALLO errores en la página: ${errores.join(' | ')}`); fallos++; }
   } finally {
     await navegador.close();
   }
 }
-console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''}, clasificador ${nc}${base ? ' × 2' : ''}, miniaturas ${nm}${base ? ' × 2' : ''}, scripts de Siril ${ns}${base ? ' × 2' : ''}, encuadre ${ne}${base ? ' × 2' : ''}, edición ${nd}${base ? ' × 2' : ''}, exportar ${nx}${base ? ' × 2' : ''})`);
+console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''}, clasificador ${nc}${base ? ' × 2' : ''}, miniaturas ${nm}${base ? ' × 2' : ''}, scripts de Siril ${ns}${base ? ' × 2' : ''}, encuadre ${ne}${base ? ' × 2' : ''}, edición ${nd}${base ? ' × 2' : ''}, exportar ${nx}${base ? ' × 2' : ''}, ajustes ${na}${base ? ' × 2' : ''})`);
 process.exit(fallos ? 1 : 0);

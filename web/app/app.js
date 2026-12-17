@@ -15,6 +15,7 @@ import { iniciarProcesar } from './vista-procesar.js';
 import { iniciarVisor } from './vista-visor.js';
 import { iniciarEditar } from './vista-editar.js';
 import { iniciarExportar } from './vista-exportar.js';
+import { iniciarAjustes } from './vista-ajustes.js';
 import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 
 const $ = (id) => document.getElementById(id);
@@ -250,7 +251,9 @@ async function datosMotor() {
     ? 'disco del navegador (OPFS)' : 'memoria (se pierden al cerrar)');
   try {
     const m = await motor.memoria();
-    dato('hilos', String(m.hilos));
+    // tras un procesado con menos hilos (E13), los que usa ahora de los que tiene
+    const max = motor.hilosMaximos;
+    dato('hilos', max && m.hilos !== max ? `${m.hilos} de ${max}` : String(m.hilos));
     dato('memoria', m.reservada !== undefined
       ? `${MB(m.reservada)} reservados de ${MB(m.maxima)} · Siril cree disponibles ${MB(m.disponible)}`
       : `Siril cree disponibles ${MB(m.disponible)}`);
@@ -297,7 +300,9 @@ async function ejemplo() {
 async function arrancar() {
   iniciarTema();
   iniciarVistas();
-  alAbrir('ajustes', datosMotor);
+  // alAbrir guarda una función por vista: la tarjeta de procesado (E13) y los datos del motor
+  const abrirAjustes = iniciarAjustes();
+  alAbrir('ajustes', () => { abrirAjustes(); datosMotor(); });
   enlazar();
   actualizarBotones();
   // en GitHub Pages, el service worker pone el aislamiento que necesitan los hilos (W12);
@@ -327,6 +332,8 @@ async function arrancar() {
     // stderr del motor (errores de Emscripten, de OPFS…): a la consola, para depurar
     motor.alSalida = (e) => { if (e.error) console.warn(`[motor] ${e.texto}`); };
     // registro y progreso van al trabajo que ocupa el motor; sin trabajo, al registro de Apilar
+    // hilos del motor antes de que nadie mande setcpu: el máximo de los ajustes (E13)
+    motor.hilosMaximos = (await motor.memoria().catch(() => null))?.hilos ?? null;
     ponerMotor(motor, { registro: registrar });
     $('version').textContent = motor.version.replace(/^unreleased /, '');
     // versión publicada del sitio (la pone tools/montar-web.sh), para los informes de prueba

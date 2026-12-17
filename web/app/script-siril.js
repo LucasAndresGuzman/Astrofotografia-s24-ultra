@@ -8,7 +8,7 @@
 //   bias     → masters/bias_stacked     (apilado sin normalizar)
 //   planas   → masters/pp_flat_stacked  (calibradas con el bias o un offset; normalización ×)
 //   oscuras  → masters/dark_stacked     (apilado sin normalizar; llevan el bias dentro)
-//   luces    → convertir, calibrar con lo que haya, alinear y apilar con rechazo
+//   luces    → convertir, calibrar con lo que haya, (reducir), alinear y apilar con rechazo
 //   resultado → <salida>.fit en la carpeta del proyecto
 //
 // Se trabaja en la carpeta del proyecto (lights/, darks/, flats/, biases/ como en E2), con los
@@ -62,7 +62,13 @@ export const OPCIONES_DEFECTO = Object.freeze({
   voltear: true,          // guardarlo de abajo arriba como hacen los scripts oficiales
   hilos: null,            // setcpu
   memoria: null,          // setmem (fracción de la memoria libre, 0,05–0,9)
+  modoBits: null,         // set16bits / set32bits: profundidad de los intermedios (null: la que tenga Siril)
+  escala: 1,              // resolución de procesado: <1 reduce las luces ya calibradas (seqresample)
 });
+
+// Resoluciones de procesado que se ofrecen (E13): las fotos de 50 o 200 MP de un móvil se
+// apilan mucho antes y con mucha menos memoria a la mitad o a un cuarto de lado.
+export const ESCALAS = [1, 0.5, 0.25];
 
 /**
  * Rechazo recomendado según cuántas tomas se apilan (reglas del manual de Siril): percentil
@@ -76,6 +82,7 @@ export function rechazoAuto(n) {
   return 'gesd';
 }
 
+const ESCALA_TEXTO = { 0.5: 'la mitad', 0.25: 'un cuarto' };
 const num = (x) => String(Number(x.toFixed(4)));
 const entero = (x) => Number.isInteger(x) && x >= 0;
 
@@ -96,6 +103,8 @@ function comprobar(o) {
   if (o.mejores !== null && !(Number.isFinite(o.mejores) && o.mejores > 0 && o.mejores <= 100)) mal('valor-no-valido', 'El porcentaje de mejores tomas tiene que estar entre 1 y 100.');
   if (o.hilos !== null && !(Number.isInteger(o.hilos) && o.hilos >= 1 && o.hilos <= 256)) mal('valor-no-valido', 'Los hilos tienen que ser un entero entre 1 y 256.');
   if (o.memoria !== null && !(Number.isFinite(o.memoria) && o.memoria >= 0.05 && o.memoria <= 0.9)) mal('valor-no-valido', 'La memoria tiene que estar entre 0,05 y 0,9.');
+  if (o.modoBits !== null && o.modoBits !== 16 && o.modoBits !== 32) mal('valor-no-valido', 'Los bits de procesado son 16 o 32.');
+  if (!ESCALAS.includes(o.escala)) mal('valor-no-valido', `La escala tiene que ser una de ${ESCALAS.join(', ')}.`);
   // combinaciones que Siril ignoraría en silencio o no puede hacer
   if (o.encuadre !== 'referencia' && o.alineado !== 'dos-pasadas') mal('incompatible', 'El encuadre solo se puede elegir con alineado en dos pasadas.');
   if (o.metodo !== 'media' && (o.rechazo !== 'auto' || o.umbrales || o.peso))
@@ -109,7 +118,7 @@ function comprobar(o) {
 /**
  * Genera el script. Devuelve:
  *   { pasos: [{id, titulo, comandos}], texto, comandos, avisos, resultado, rechazo }
- * pasos: los de arriba que hagan falta, más 'ajustes' (setcpu/setmem) y 'resultado'.
+ * pasos: los de arriba que hagan falta, más 'ajustes' (setcpu/setmem/set16bits) y 'resultado'.
  * texto: el .ssf con comentarios. comandos: todas las líneas, en orden.
  */
 export function generarScript(opciones = {}) {
@@ -131,6 +140,7 @@ export function generarScript(opciones = {}) {
   const inicio = [];
   if (o.hilos !== null) inicio.push(`setcpu ${o.hilos}`);
   if (o.memoria !== null) inicio.push(`setmem ${num(o.memoria)}`);
+  if (o.modoBits !== null) inicio.push(`set${o.modoBits}bits`);
   if (o.carpeta !== null) inicio.push(`cd ${o.carpeta}`);
   if (inicio.length) paso('ajustes', 'Preparar', ...inicio);
 
@@ -192,6 +202,13 @@ export function generarScript(opciones = {}) {
     if (color) c.push('-cfa', ...(plana ? ['-equalize_cfa'] : []), '-debayer');
     paso('calibrar', 'Calibrar las luces', c.join(' '));
     seq = 'pp_light';
+  }
+
+  // 4b. Reducir: después de revelar el mosaico Bayer (reducir los píxeles del sensor sin
+  // revelar mezclaría colores) y antes de alinear, que es lo que más tarda
+  if (o.escala !== 1) {
+    paso('reducir', `Reducir a ${ESCALA_TEXTO[o.escala]} de resolución`, `seqresample ${seq} -scale=${o.escala} -interp=area -prefix=res_`);
+    seq = `res_${seq}`;
   }
 
   // 5. Alinear

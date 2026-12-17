@@ -32,7 +32,7 @@ caso() {
 
 caso mono-completo "--luces 8 --oscuras 5 --planas 5 --bias 5" \
   '{"tomas":{"lights":8,"darks":5,"flats":5,"biases":5},"camara":"mono"}' \
-  'm["canales"] == 1 and (m["ancho"], m["alto"]) == (240, 160) and abs(m["gradiente"]) < 0.003'
+  'm["canales"] == 1 and (m["ancho"], m["alto"]) == (240, 160) and m["bitpix"] == -32 and abs(m["gradiente"]) < 0.003'
 # color sin bias (offset sintético), 2 oscuras (sin rechazo), dos pasadas con encuadre máximo,
 # el 80 % mejor, setcpu y setmem
 caso color-offset-dos-pasadas "--luces 6 --oscuras 2 --planas 3 --color" \
@@ -46,6 +46,10 @@ caso color-una-toma-mediana "--luces 5 --oscuras 1 --planas 1 --bias 1 --color" 
 caso mono-sin-alinear-suma "--luces 4 --planas 3 --bias 3" \
   '{"tomas":{"lights":4,"flats":3,"biases":3},"camara":"mono","alineado":"no","metodo":"suma","voltear":false}' \
   'm["canales"] == 1 and abs(m["gradiente"]) < 0.003'
+# ajustes de E13: a la mitad de resolución (después de calibrar y revelar) y en 16 bits
+caso color-mitad-16bits "--luces 6 --oscuras 3 --planas 3 --bias 3 --color --tamano 480x320" \
+  '{"tomas":{"lights":6,"darks":3,"flats":3,"biases":3},"escala":0.5,"modoBits":16,"bits32":false,"hilos":2,"memoria":0.5}' \
+  'm["canales"] == 3 and (m["ancho"], m["alto"]) == (240, 160) and m["bitpix"] == 16 and abs(m["gradiente"]) < 0.003'
 # contraprueba: sin calibrar, el viñeteo se queda
 caso contraprueba-sin-calibrar "--luces 8" \
   '{"tomas":{"lights":8},"camara":"mono"}' \
@@ -54,4 +58,4 @@ caso contraprueba-sin-calibrar "--luces 8" \
 echo "== avisos de los scripts"
 for f in "$O"/*.avisos; do [[ -s $f ]] && sed "s|^|  $(basename "$f" .avisos): |" "$f"; done
 if ((fallos)); then echo "$fallos fallo(s)"; exit 1; fi
-echo "Scripts de Siril OK (5 casos ejecutados con siril-cli)"
+echo "Scripts de Siril OK (6 casos ejecutados con siril-cli)"

@@ -8,11 +8,13 @@
 // cambiar. El procesado sigue aunque se cambie de vista: al volver se ve cómo va. El motor es
 // uno solo (motor-compartido.js): mientras procesa, la página de apilar espera, y al revés.
 //
-// En el proyecto quedan resultado.fit (lineal, 32 bits), vista.jpg (estirada) y masters/; los
-// intermedios (process/) se borran al terminar bien.
+// En el proyecto quedan resultado.fit (lineal, 32 o 16 bits), vista.jpg (estirada) y masters/;
+// los intermedios (process/) se borran al terminar bien, salvo que los ajustes digan otra cosa.
+// Los ajustes (E13: hilos, memoria, resolución, bits) entran en el paso «Preparar» del script.
 import { Proyectos, TIPOS } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { generarScript } from './script-siril.js';
+import { leerAjustes, opcionesScript, resumirAjustes, pintarResumen } from './ajustes.js';
 import { cabeceraFits } from './clasificar.js';
 import { AlmacenMemoria } from './almacen.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
@@ -59,6 +61,7 @@ export function iniciarProcesar(almacen) {
   let camara = null;        // elegida
   let deducida = null;      // {camara, motivo}
   let plan = null;          // generarScript(...) o {error}
+  let ajustes = leerAjustes();  // los del plan (E13)
   let trabajo = null;       // el último procesado (en curso o terminado), de cualquier proyecto
   let reloj = null;
 
@@ -125,6 +128,8 @@ export function iniciarProcesar(almacen) {
       b.setAttribute('aria-pressed', String(b.dataset.valor === camara));
       b.disabled = enCurso;
     }
+    pintarResumen($('procesar-ajustes'), resumirAjustes(ajustes, motor?.hilosMaximos ?? null));
+    $('procesar-ir-ajustes').hidden = enCurso;
     $('procesar-motivo').textContent = deducida && camara === deducida.camara ? `— ${deducida.motivo}` : deducida ? '— elegida a mano' : '';
     const avisos = plan?.error ? [plan.error] : plan?.avisos ?? [];
     $('procesar-avisos').hidden = !avisos.length;
@@ -179,8 +184,10 @@ export function iniciarProcesar(almacen) {
   }
 
   function rehacerPlan() {
+    ajustes = leerAjustes();
     try {
-      plan = generarScript({ tomas: ficha.recuento, camara, carpeta: `/opfs/proyectos/${id}` });
+      plan = generarScript({ tomas: ficha.recuento, camara, carpeta: `/opfs/proyectos/${id}`,
+        ...opcionesScript(ajustes, motorActual()?.hilosMaximos ?? null) });
     } catch (e) {
       plan = { error: e.message };
     }
@@ -201,7 +208,7 @@ export function iniciarProcesar(almacen) {
       document.title = `Siril · procesar ${f.nombre}`;
       if (trabajo?.id === id && trabajo.estado === 'en-curso') {
         // en curso: se ve tal cual (plan y cámara son los del trabajo)
-        ({ camara, plan, deducida } = trabajo);
+        ({ camara, plan, deducida, ajustes } = trabajo);
       } else {
         if (cambia || !deducida) {
           deducida = await deducirCamara(luces);
@@ -231,7 +238,7 @@ export function iniciarProcesar(almacen) {
     const motor = motorActual();
     if (!plan?.pasos || !motor) return;
     const t = {
-      id, nombre: ficha.nombre, camara, plan, deducida, estado: 'en-curso', inicio: performance.now(), fin: null,
+      id, nombre: ficha.nombre, camara, plan, deducida, ajustes, estado: 'en-curso', inicio: performance.now(), fin: null,
       pasos: pasosDe(null), actual: 0, subpaso: 0, fraccion: 0, texto: '', lineas: [],
       cancelando: false, error: null, resultado: null,
     };
@@ -295,7 +302,7 @@ export function iniciarProcesar(almacen) {
         p.estado = 'hecha';
         p.ms = performance.now() - t0;
       }
-      await motor.borrar(`${c}/process`).catch(() => {});
+      if (t.ajustes.borrarIntermedios) await motor.borrar(`${c}/process`).catch(() => {});
       t.estado = 'terminado';
       t.fin = performance.now();
       const luces = t.pasos.find((p) => p.id === 'apilar')?.titulo.replace(/^Apilar /, '');
@@ -357,7 +364,12 @@ export function iniciarProcesar(almacen) {
   $('procesar-empezar').addEventListener('click', procesar);
   $('procesar-cancelar').addEventListener('click', cancelar);
   $('procesar-bajar').addEventListener('click', bajar);
-  alCambiar(() => { if (vistaActual() === 'procesar') pintar(); });
+  alCambiar(() => {
+    if (vistaActual() !== 'procesar') return;
+    // al llegar el motor se saben sus hilos (setcpu del plan, E13)
+    if (ficha && !(trabajo?.id === id && trabajo.estado === 'en-curso')) rehacerPlan();
+    pintar();
+  });
   alAbrir('procesar', abrir);
   if (vistaActual() === 'procesar') abrir();
 }

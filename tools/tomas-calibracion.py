@@ -7,7 +7,7 @@
 # 40 % de la luz). Las luces son un campo de estrellas con fondo de cielo y un pequeño desplazamiento
 # entre tomas (como el «dithering»). Con --color, el sensor es Bayer RGGB (BAYERPAT).
 #
-#   generar CARPETA --luces N --oscuras N --planas N --bias N [--color] [--semilla S]
+#   generar CARPETA --luces N --oscuras N --planas N --bias N [--color] [--semilla S] [--tamano AxH]
 #   medir RESULTADO.fit  → JSON con tamaño, canales y el viñeteo que queda (gradiente)
 import argparse, json, os, sys
 import numpy as np
@@ -55,7 +55,7 @@ def leer_fits(ruta):
     return a.reshape(ejes[::-1]), cab
 
 
-def generar(carpeta, n_luces, n_oscuras, n_planas, n_bias, color, semilla):
+def generar(carpeta, n_luces, n_oscuras, n_planas, n_bias, color, semilla, W=W, H=H):
     rng = np.random.default_rng(semilla)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
     r2 = ((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2
@@ -70,7 +70,7 @@ def generar(carpeta, n_luces, n_oscuras, n_planas, n_bias, color, semilla):
         canal[0::2, 0::2], canal[1::2, 1::2] = 0.55, 0.8
         tarjetas = [('BAYERPAT', "'RGGB'"), ('XBAYROFF', f'{0:>20}'), ('YBAYROFF', f'{0:>20}')]
     ganancia = vineteo * prnu * canal
-    estrellas = [(rng.uniform(10, W - 10), rng.uniform(10, H - 10), rng.uniform(800, 20000)) for _ in range(70)]
+    estrellas = [(rng.uniform(10, W - 10), rng.uniform(10, H - 10), rng.uniform(800, 20000)) for _ in range(round(70 * W * H / (240 * 160)))]
 
     def ruido(img):
         return img + rng.normal(0, 1, img.shape) * np.sqrt(np.maximum(img - OFFSET, 0) + 64)
@@ -105,7 +105,7 @@ def medir(ruta):
         img[h - m - b:h - m, m:m + b], img[h - m - b:h - m, w - m - b:w - m])]))
     senal = float(np.percentile(img, 99.9)) - centro
     return {'ancho': w, 'alto': h, 'canales': int(a.shape[0]) if a.ndim == 3 else 1,
-            'gradiente': round((centro - esquinas) / senal, 4)}
+            'bitpix': int(cab['BITPIX']), 'gradiente': round((centro - esquinas) / senal, 4)}
 
 
 if __name__ == '__main__':
@@ -117,11 +117,13 @@ if __name__ == '__main__':
         g.add_argument(f'--{k}', type=int, default=0)
     g.add_argument('--color', action='store_true')
     g.add_argument('--semilla', type=int, default=6)
+    g.add_argument('--tamano', default=f'{W}x{H}', help='ancho x alto (más grande para probar la reducción, E13)')
     m = s.add_parser('medir')
     m.add_argument('resultado')
     a = p.parse_args()
     if a.orden == 'generar':
-        generar(a.carpeta, a.luces, a.oscuras, a.planas, a.bias, a.color, a.semilla)
+        ancho, alto = (int(x) for x in a.tamano.lower().split('x'))
+        generar(a.carpeta, a.luces, a.oscuras, a.planas, a.bias, a.color, a.semilla, ancho, alto)
     else:
         json.dump(medir(a.resultado), sys.stdout)
         print()
