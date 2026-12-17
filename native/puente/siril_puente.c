@@ -292,14 +292,41 @@ char *siril_puente_memoria(void) {
 #ifdef __EMSCRIPTEN__
 	/* la memoria de wasm solo crece: su tamaño es el máximo que se ha necesitado */
 	struct mallinfo mi = mallinfo();
-	g_string_append_printf(e, "\"reservada\":%zu,\"en_uso\":%zu,\"maxima\":%zu",
-			emscripten_get_heap_size(), (size_t) mi.uordblks, emscripten_get_heap_max());
+	g_string_append_printf(e, "\"reservada\":%zu,\"en_uso\":%zu,\"maxima\":%zu,\"limite\":%" G_GUINT64_FORMAT,
+			emscripten_get_heap_size(), (size_t) mi.uordblks, emscripten_get_heap_max(),
+			(guint64) g_atomic_int_get(&siril_web_limite_mb) * BYTES_IN_A_MB);
 	g_string_append_c(e, ',');
 #endif
 	/* lo que Siril cree que puede usar (decide cuántas imágenes procesa a la vez) */
 	g_string_append_printf(e, "\"disponible\":%" G_GUINT64_FORMAT ",\"hilos\":%d}",
 			(guint64) get_available_memory(), com.max_thread);
 	return g_string_free(e, FALSE);
+}
+
+int siril_puente_limitar_memoria(int mb) {
+#ifdef __EMSCRIPTEN__
+	if (mb < 0) mb = 0;
+	gint antes = g_atomic_int_get(&siril_web_limite_mb);
+	g_atomic_int_set(&siril_web_limite_mb, mb);   /* parche 0013 (OS_utils.c) */
+	if (mb != antes) {
+		if (mb) siril_log_message(_("Memory limit of the web engine: %d MB\n"), mb);
+		else siril_log_message(_("Memory limit of the web engine: none (WebAssembly maximum)\n"));
+	}
+	return 0;
+#else
+	(void) mb;
+	return -1;
+#endif
+}
+
+int siril_puente_espacio_libre(int mb) {
+#ifdef __EMSCRIPTEN__
+	g_atomic_int_set(&siril_web_disco_libre_mb, mb < 0 ? -1 : mb);   /* parche 0013 (OS_utils.c) */
+	return 0;
+#else
+	(void) mb;
+	return -1;
+#endif
 }
 
 int siril_puente_ocupado(void) {

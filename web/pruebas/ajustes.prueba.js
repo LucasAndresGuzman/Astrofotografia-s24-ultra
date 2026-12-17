@@ -5,7 +5,7 @@
 // ejecutar() → [{nombre, ok, error?}].
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { AJUSTES_DEFECTO, normalizarAjustes, leerAjustes, guardarAjustes, opcionesScript, resumirAjustes,
-  hilosEfectivos } from '../app/ajustes.js';
+  hilosEfectivos, limiteAutomatico, limiteEfectivo, describirLimite } from '../app/ajustes.js';
 import { generarScript } from '../app/script-siril.js';
 
 function igual(a, b, que) {
@@ -37,7 +37,7 @@ const casos = {
   'guardar y volver a leer'() {
     const a = almacen();
     const g = guardarAjustes({ hilos: 3, memoria: 0.5, escala: 0.25, bits: 16, borrarIntermedios: false, otro: 1 }, a);
-    igual(g, { hilos: 3, memoria: 0.5, escala: 0.25, bits: 16, borrarIntermedios: false }, 'guardado (sin claves desconocidas)');
+    igual(g, { hilos: 3, memoria: 0.5, escala: 0.25, bits: 16, borrarIntermedios: false, limite: null }, 'guardado (sin claves desconocidas)');
     igual(leerAjustes(a), g, 'leído');
   },
 
@@ -59,6 +59,17 @@ const casos = {
     igual(s.comandos.some((c) => c.startsWith('seqresample light -scale=0.5')), true, 'reduce');
     igual(s.comandos.some((c) => c.includes('-32b')), false, 'sin -32b');
     igual(opcionesScript(normalizarAjustes({}), null).hilos, null, 'sin hilos del motor no hay setcpu');
+  },
+
+  'límite de memoria del motor (E14): un cuarto de la RAM o el elegido'() {
+    igual([0.25, 1, 2, 4, 8, 16].map(limiteAutomatico), [256, 256, 512, 1024, 2048, 3072], 'automático según la RAM');
+    igual([undefined, null, 0, NaN].map(limiteAutomatico), [1024, 1024, 1024, 1024], 'sin el dato de la RAM');
+    igual(limiteEfectivo(normalizarAjustes({}), 8), { mb: 2048, automatico: true, gb: 8 }, 'automático con 8 GB');
+    igual(limiteEfectivo(normalizarAjustes({ limite: 1024 }), 8), { mb: 1024, automatico: false, gb: 8 }, 'elegido');
+    igual(normalizarAjustes({ limite: 1500 }).limite, null, 'valor que no se ofrece');
+    igual([describirLimite(limiteEfectivo(normalizarAjustes({}), 8)), describirLimite(limiteEfectivo(normalizarAjustes({}), null)),
+      describirLimite(limiteEfectivo(normalizarAjustes({ limite: 3072 }), 4))],
+    ['2048 MB (automático: 8 GB de RAM)', '1024 MB (automático: el navegador no dice la RAM)', '3072 MB (elegido)'], 'descripción');
   },
 
   'resumen'() {

@@ -124,11 +124,30 @@ export class MotorSiril {
   }
 
   /**
-   * Memoria del motor en bytes: {reservada (máximo usado en wasm), en_uso, maxima,
-   * disponible (lo que Siril cree que puede usar), hilos}.
-   * @returns {Promise<{reservada?:number,en_uso?:number,maxima?:number,disponible:number,hilos:number}>}
+   * Memoria del motor en bytes: {reservada (máximo usado en wasm), en_uso, maxima, limite (el
+   * de limitarMemoria; 0 sin límite), disponible (lo que Siril cree que puede usar), hilos}.
+   * @returns {Promise<{reservada?:number,en_uso?:number,maxima?:number,limite?:number,disponible:number,hilos:number}>}
    */
   memoria() { return this.#pedir({ op: 'memoria' }); }
+
+  /**
+   * Límite de memoria del motor en MB (E14; 0: sin límite). Siril reparte su trabajo (bloques
+   * del apilado, hilos) para no pasar de él. Vale desde el siguiente comando.
+   */
+  limitarMemoria(mb) { return this.#pedir({ op: 'limitar', mb }); }
+
+  /**
+   * Espacio libre del disco de los proyectos, en MB (E14; −1: no se sabe). Siril lo mira antes
+   * de escribir una secuencia; en wasm no tiene otra forma de saberlo. Con OPFS lo calcula
+   * solo con navigator.storage.estimate(). Resuelve a false si el motor no lo admite.
+   */
+  async espacioLibre(mb) {
+    if (mb === undefined) {
+      const e = await navigator.storage?.estimate?.().catch(() => null);
+      mb = e?.quota ? Math.floor((e.quota - e.usage) / 2 ** 20) : -1;
+    }
+    return this.#pedir({ op: 'espacio', mb });
+  }
 
   /** Cancela el comando en marcha y los que esperan en la cola. */
   cancelar() { return this.#pedir({ op: 'cancelar' }); }

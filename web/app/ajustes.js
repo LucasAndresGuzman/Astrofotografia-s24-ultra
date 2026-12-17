@@ -6,6 +6,10 @@
 // paso «Preparar» de cada procesado: setcpu, setmem y set16bits/set32bits van siempre, con el
 // valor elegido o el de por defecto, porque el motor sigue vivo entre procesados y recuerda lo
 // que se le dijo la vez anterior.
+//
+// El límite de memoria del motor (E14) no es un comando de Siril: la página se lo pone al
+// motor (motor.limitarMemoria) al arrancar y cada vez que cambia. Por defecto sale de la RAM
+// del dispositivo (navigator.deviceMemory).
 import { ESCALAS } from './script-siril.js';
 
 const CLAVE = 'siril-ajustes';
@@ -18,7 +22,13 @@ export const AJUSTES_DEFECTO = Object.freeze({
   escala: 1,                // resolución de procesado: 1, 0,5 o 0,25
   bits: 32,                 // profundidad de los intermedios y del resultado
   borrarIntermedios: true,  // borrar process/ al terminar bien
+  limite: null,             // límite de memoria del motor en MB; null: automático (E14)
 });
+
+// Límites que se pueden elegir a mano (MB). wasm32 llega a 4 GB, pero Siril de 32 bits no
+// pasa de 1900 MB por operación y el navegador necesita su parte.
+export const LIMITES = [1024, 2048, 3072];
+const LIMITE_MIN = 256, LIMITE_MAX = 3072, LIMITE_SIN_DATO = 1024;
 
 export const ESCALA_NOMBRE = { 1: 'completa', 0.5: 'mitad', 0.25: 'un cuarto' };
 
@@ -34,7 +44,32 @@ export function normalizarAjustes(a) {
   if (ESCALAS.includes(a.escala)) o.escala = a.escala;
   if (a.bits === 16 || a.bits === 32) o.bits = a.bits;
   if (typeof a.borrarIntermedios === 'boolean') o.borrarIntermedios = a.borrarIntermedios;
+  if (LIMITES.includes(a.limite)) o.limite = a.limite;
   return o;
+}
+
+/**
+ * Límite automático de la memoria del motor, en MB, con la RAM del dispositivo en GB
+ * (navigator.deviceMemory: Chrome la redondea a una potencia de 2; solo en https). Un cuarto
+ * de la RAM, entre 256 MB y 3 GB: el sistema, el navegador y las otras apps necesitan el
+ * resto, y en Android la pestaña que se pasa es la primera que se cierra. Sin el dato
+ * (Firefox, Safari): 1 GB.
+ */
+export function limiteAutomatico(gb) {
+  if (!(Number.isFinite(gb) && gb > 0)) return LIMITE_SIN_DATO;
+  return Math.min(LIMITE_MAX, Math.max(LIMITE_MIN, Math.round((gb * 1024) / 4)));
+}
+
+/** {mb, automatico, gb}: el límite que se le pone al motor con estos ajustes. */
+export function limiteEfectivo(a, gb = globalThis.navigator?.deviceMemory) {
+  const automatico = a.limite === null;
+  return { mb: automatico ? limiteAutomatico(gb) : a.limite, automatico, gb: Number.isFinite(gb) ? gb : null };
+}
+
+/** «2048 MB (automático: 8 GB de RAM)», «1024 MB (elegido)». */
+export function describirLimite(l) {
+  if (!l.automatico) return `${l.mb} MB (elegido)`;
+  return `${l.mb} MB (automático: ${l.gb ? `${l.gb} GB de RAM` : 'el navegador no dice la RAM'})`;
 }
 
 export function leerAjustes(almacen = globalThis.localStorage) {
@@ -94,4 +129,14 @@ export function resumirAjustes(a, maximos = null) {
     `${a.bits} bits`,
     a.borrarIntermedios ? null : 'se guardan los intermedios',
   ].filter(Boolean).join(' · ');
+}
+
+/**
+ * Le dice al motor cuánto disco queda (E14), antes de procesar: Siril lo comprueba antes de
+ * escribir una secuencia y en wasm no lo sabe por sí mismo. Solo con OPFS; sin el dato o con
+ * un motor que no lo admite, nada.
+ */
+export async function espacioLibre(motor) {
+  if (motor?.almacenamiento !== 'opfs' || !motor.espacioLibre) return;
+  await motor.espacioLibre().catch(() => {});
 }

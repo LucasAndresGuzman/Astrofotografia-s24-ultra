@@ -1,0 +1,87 @@
+Asunto: límite de memoria y espacio libre de verdad en el motor web (Emscripten).
+
+1. Memoria. En wasm, get_available_memory() (parche 0008) devolvía lo que aún podía crecer
+   el montón hasta MAXIMUM_MEMORY (4 GB). En un móvil eso es mucho más de lo que el
+   navegador deja usar a una pestaña: Siril calculaba bloques de apilado y número de hilos
+   para 4 GB (con el tope de 1900 MB de 32 bits) y el montón crecía hasta donde Chrome
+   podía cerrar la página. Ahora hay un límite en MB, siril_web_limite_mb (0: sin límite),
+   y get_available_memory() devuelve lo que el montón aún puede crecer hasta el límite más
+   el hueco libre del final (los huecos de dentro, troceados, no cuentan). Todo lo que Siril ya
+   reparte por memoria (bloques del apilado, hilos de la alineación y la normalización,
+   trozos de la deconvolución, comprobación de memoria de los filtros) se adapta solo.
+2. Disco. El statvfs de Emscripten es inventado: siempre ~1,9 GiB libres. Siril abortaba
+   la alineación («Not enough free disk space … 1.9 GiB available») en cuanto los
+   intermedios pasaban de ahí, aunque el disco del navegador tuviera mucho más. Ahora
+   find_space() devuelve siril_web_disco_libre_mb (-1: no se sabe, y entonces no frena).
+
+Los dos valores los pone la página a través del puente del motor web
+(siril_puente_limitar_memoria y siril_puente_espacio_libre): el límite con la RAM del
+dispositivo y el espacio con navigator.storage.estimate(). Solo afecta a la compilación
+para Emscripten.
+
+--- a/src/core/OS_utils.h
++++ b/src/core/OS_utils.h
+@@ -43,6 +43,13 @@
+ 
+ guint64 get_available_memory();
+ int get_max_memory_in_MB();
++#ifdef __EMSCRIPTEN__
++/* Web: límite de memoria del motor en MB (0: sin límite, el máximo del montón de wasm). Lo
++ * pone la página según la RAM del dispositivo; get_available_memory() no pasa de él. */
++extern gint siril_web_limite_mb;
++/* Web: espacio libre en el disco del navegador en MB (-1: no se sabe; no se frena nada). */
++extern gint siril_web_disco_libre_mb;
++#endif
+ void log_used_mem(gchar *when);
+ 
+ int get_available_cpu_cgroups();
+--- a/src/core/OS_utils.c
++++ b/src/core/OS_utils.c
+@@ -221,6 +221,17 @@
+ 
+ 	return result;
+ }
++#elif defined(__EMSCRIPTEN__)
++/* Web: el statvfs de Emscripten es inventado (siempre ~1,9 GiB libres), y Siril se negaba a
++ * alinear o convertir en cuanto los intermedios pasaban de ahí. La página le pasa al motor el
++ * espacio libre de verdad del disco del navegador (navigator.storage.estimate(): cuota menos
++ * uso), en MB; sin el dato, no se frena nada. */
++gint siril_web_disco_libre_mb = -1;
++
++static gint64 find_space(const gchar *name) {
++	gint mb = g_atomic_int_get(&siril_web_disco_libre_mb);
++	return mb < 0 ? G_MAXINT64 / 2 : (gint64) mb * BYTES_IN_A_MB;
++}
+ #elif HAVE_SYS_STATVFS_H
+ static gint64 find_space(const gchar *name) {
+ 	struct statvfs st;
+@@ -674,13 +685,25 @@
+  * Gets available memory in bytes.
+  * @return available memory in Bytes, 0 if it fails.
+  */
++#ifdef __EMSCRIPTEN__
++gint siril_web_limite_mb = 0;
++#endif
++
+ guint64 get_available_memory() {
+ #if defined(__EMSCRIPTEN__)
+-	/* Web: lo que aún puede crecer el montón de WebAssembly (hasta MAXIMUM_MEMORY) más lo
+-	 * libre dentro de lo ya reservado. No hay /proc/meminfo. */
++	/* Web: lo que aún puede crecer el montón de WebAssembly hasta el techo (MAXIMUM_MEMORY o
++	 * el límite del motor, el menor), más el hueco libre del final del montón. Los huecos
++	 * libres de dentro no cuentan: suelen estar troceados (p. ej. tras normalizar 60 tomas de
++	 * 12 MP con 4 hilos: 622 MB libres en 611 trozos) y los bloques grandes del apilado no
++	 * caben en ellos, así que el montón crecería por encima del límite. No hay /proc/meminfo;
++	 * el límite lo pone la página con la RAM del dispositivo. */
+ 	struct mallinfo mi = mallinfo();
+-	size_t max = emscripten_get_heap_max(), size = emscripten_get_heap_size();
+-	return (guint64) (max > size ? max - size : 0) + (guint64) mi.fordblks;
++	gint64 techo = emscripten_get_heap_max();
++	gint limite = g_atomic_int_get(&siril_web_limite_mb);
++	if (limite > 0 && (gint64) limite * BYTES_IN_A_MB < techo)
++		techo = (gint64) limite * BYTES_IN_A_MB;
++	gint64 libre = techo - (gint64) emscripten_get_heap_size() + (gint64) mi.keepcost;
++	return libre > 0 ? (guint64) libre : 0;
+ #elif defined(__linux__) || defined(__CYGWIN__)
+ 	static super_bool initialized_cgroups = BOOL_NOT_SET;
+ 	static gboolean initialized_meminfo = FALSE;

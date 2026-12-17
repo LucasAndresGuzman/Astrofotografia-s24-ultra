@@ -42,7 +42,7 @@ for a in args:
     if a.endswith("main-cli.c.o"): a = f"{o}/siril_puente.o"
     nuevo.append(a)
 exportadas = ",".join("_siril_puente_" + f for f in
-                      ("iniciar", "montar_opfs", "enviar", "eventos", "liberar", "memoria", "ocupado",
+                      ("iniciar", "montar_opfs", "enviar", "eventos", "liberar", "memoria", "limitar_memoria", "espacio_libre", "ocupado",
                        "cancelar"))
 nuevo += ["-o", f"{o}/siril-motor.js",
           "-sMODULARIZE=1", "-sEXPORT_ES6=1", "-sEXPORT_NAME=crearMotorSiril",

@@ -74,7 +74,12 @@ async function analizar(png, refPng) {
   }, [png.toString('base64'), refPng?.toString('base64')]);
 }
 
-async function capturar(pagina, nombre, tema) {
+// Capturas del visor con imagen: Chromium reduce la imagen (miles de estrellas de 1 px) de forma
+// algo distinta de una carga a otra, también con dos capturas seguidas iguales: una pasada de
+// cada varias salía un 0,1 % distinta. Margen un poco mayor solo para ellas.
+const IMAGEN = { tolerancia: 0.003 };
+
+async function capturar(pagina, nombre, tema, { tolerancia = 0.001 } = {}) {
   // sin animaciones ni cursor; espera a las fuentes para que el texto salga igual siempre
   await pagina.evaluate(() => document.fonts.ready);
   // página entera: se agranda la ventana hasta la altura de la página en vez de fullPage, que
@@ -98,7 +103,7 @@ async function capturar(pagina, nombre, tema) {
   if (referencias) {
     if (!ref) comprobar(false, `${nombre}: falta la referencia`);
     else if (a.distintos === undefined) comprobar(false, `${nombre}: tamaño ${a.w}×${a.h}, la referencia mide ${a.ref}`);
-    else comprobar(a.distintos <= 0.001, `${nombre}: igual que la referencia (${(a.distintos * 100).toFixed(3)} % distinto)`);
+    else comprobar(a.distintos <= tolerancia, `${nombre}: igual que la referencia (${(a.distintos * 100).toFixed(3)} % distinto)`);
   }
 }
 
@@ -590,7 +595,14 @@ async function flujoAjustes(pagina, pref, tema) {
     await pagina.textContent('#ajustes-resumen'), await pagina.isDisabled('#ajustes-defecto'),
     await pagina.evaluate(() => JSON.parse(localStorage.getItem('siril-ajustes')))],
   ['3', '50 %', 'Próximo procesado: 3 hilos · 50 % de memoria · resolución mitad · 16 bits · se guardan los intermedios.', false,
-    { hilos: 3, memoria: 0.5, escala: 0.5, bits: 16, borrarIntermedios: false }], 'ajustes: elegidos y guardados');
+    { hilos: 3, memoria: 0.5, escala: 0.5, bits: 16, borrarIntermedios: false, limite: null }], 'ajustes: elegidos y guardados');
+  // límite de memoria del motor (E14): automático con 8 GB → 2048 MB; elegir 1 GB se lo pone al motor
+  igualTexto([await pagina.textContent('#ajustes-limite-texto'), await pagina.evaluate(() => [...new Set(SirilSimulado.limites)])],
+    ['Ahora: 2048 MB (automático: 8 GB de RAM).', [2048]], 'ajustes: límite automático puesto al arrancar');
+  await pagina.click('#ajustes-limite [data-valor="1024"]');
+  await pagina.waitForFunction(() => SirilSimulado.limites.at(-1) === 1024);
+  await pagina.waitForFunction(() => document.querySelector('#datos-motor [data-dato="limite"]').textContent === '1024 MB (elegido)');
+  igualTexto(await pagina.textContent('#ajustes-limite-texto'), 'Ahora: 1024 MB (elegido).', 'ajustes: límite elegido, puesto al motor');
   await capturar(pagina, `${pref}-ajustes-procesado`, tema);
 
   // procesar Pléyades con ellos: el plan los lleva y el motor los recibe primero
@@ -657,7 +669,7 @@ async function flujoVisor(pagina, pref, tema, tactil) {
   comprobar(e0.ajustada && cerca(e0.s, ajuste, 1e-4) && cerca(e0.x, (e0.w - 1200 * ajuste) / 2, 0.01) && cerca(e0.y, (e0.h - 800 * ajuste) / 2, 0.01) &&
     e0.zoom === `${Math.round(ajuste * 100)} %` && await pagina.isDisabled('#visor-ajustar') && await pagina.isDisabled('#visor-menos'),
   `visor: ajustada y centrada (${e0.zoom})`);
-  await capturar(pagina, `${pref}-visor-ajustado`, tema);
+  await capturar(pagina, `${pref}-visor-ajustado`, tema, IMAGEN);
 
   let [cx, cy] = [e0.w / 2, e0.h / 2];        // punto del marco donde se hacen los gestos
   // en la ventana, en píxeles enteros (los toques de CDP se redondean)
@@ -769,7 +781,7 @@ async function flujoVisor(pagina, pref, tema, tactil) {
   await pagina.click('#visor-1a1');
   comprobar((await estadoVisor(pagina)).zoom === '100 %' && await pagina.isDisabled('#visor-1a1') && !(await pagina.isDisabled('#visor-ajustar')),
     'botones: 1:1');
-  await capturar(pagina, `${pref}-visor-zoom`, tema);
+  await capturar(pagina, `${pref}-visor-zoom`, tema, IMAGEN);
 
   // el proyecto ya tiene resultado: «Ver resultado»; otro sin procesar: el visor lo explica
   await pagina.click('#visor-volver');
@@ -889,10 +901,7 @@ async function flujoEdicion(pagina, pref, tema) {
   await pagina.waitForSelector('.vista[data-vista="visor"]:not([hidden]) #visor-marco[data-listo="si"]', { state: 'attached' });
   comprobar(await pagina.textContent('#visor-datos') === '1200×800 px · editado (GHT + fondo + color + curvas)' &&
     (await pagina.getAttribute('#visor-datos', 'title')).startsWith('Fondo automático · suavidad 5; GHT · fuerza (d) 4'), 'visor: muestra la edición aplicada');
-  // recién abierto: un momento para que Chromium termine de dibujar la imagen (una vez de cada
-  // varias pasadas salía con un 0,1 % distinto)
-  await pagina.waitForTimeout(500);
-  await capturar(pagina, `${pref}-visor-editado`, tema);
+  await capturar(pagina, `${pref}-visor-editado`, tema, IMAGEN);
 
   // al volver (también tras recargar) están los valores guardados
   await pagina.reload();
@@ -1000,6 +1009,8 @@ try {
       // reloj parado: el tiempo del apilado sale siempre "0.0 s" en las capturas
       await ctx.addInitScript(() => { performance.now = () => 0; });
       await ctx.addInitScript((t) => localStorage.setItem('siril-tema', t), tema);
+      // RAM del dispositivo fija (E14: límite automático de memoria del motor = 2048 MB)
+      await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 8 }));
       // fecha fija (la de los proyectos creados en la prueba); los temporizadores siguen
       await ctx.clock.setFixedTime(new Date('2026-12-14T21:30:00+01:00'));
       const pagina = await ctx.newPage();

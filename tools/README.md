@@ -114,6 +114,16 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   después (hilos, `get core.mem_ratio`, `get core.force_16bit`), el FITS (240×160, 16 bits) y
   que `process/` sigue en OPFS. Contraprueba con los valores por defecto (todos los hilos, 0,9,
   480×320 a 32 bits, sin `process/`). Resultados en `build/prueba-ajustes/`.
+- `test-memoria-web.sh` + `test-memoria-web.mjs` (E14): 60 tomas de 12 MP con el motor wasm
+  real en Chromium, que dice tener 4 GB de RAM (límite automático: 1024 MB). Las importa y
+  procesa desde la interfaz midiendo `memoria()` cada segundo. Comprueba que el montón de wasm
+  no pasa del límite, lo que dice Siril (memoria y bloques del apilado) y que no se queja del
+  disco. Contrapruebas: sin límite, el mismo apilado usa más memoria y el montón pasa de
+  1024 MB; con 500 MB de disco, `seqresample` se niega. Necesita unos 7 GB de disco y tarda
+  ~3 min. Resultados en `build/prueba-memoria/` (`memoria.json` con las medidas, registros).
+  Usa:
+  - `tomas-grandes.py`: genera N tomas mono de 16 bits con estrellas, rápido (60 de
+    4000×3000 en ~20 s): `python3 tools/tomas-grandes.py dir --luces 60 --tamano 4000x3000`.
 - `test-scripts-siril.sh` (E6): ejecuta con siril-cli de Linux los scripts que genera la app
   para 6 combinaciones de tomas y opciones (E13: a la mitad de resolución y en 16 bits), sobre proyectos sintéticos, y comprueba que la
   calibración quita el viñeteo (y una contraprueba sin calibrar). Usa:

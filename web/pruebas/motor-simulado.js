@@ -10,14 +10,17 @@
 //                        hasta reanudar(); devuelve una promesa que se cumple al llegar ahí
 //   fallarEn(/patrón/)   el próximo comando que coincida falla con un registro de error
 //   lineas               todos los comandos recibidos, en orden (E8)
+//   limites              cada límite de memoria que le pone la página, en MB (E14)
 // Lleva la carpeta actual (cd) y guarda lo que «escribe» Siril con su ruta absoluta; al
 // convertir cuenta las tomas que haya de verdad en el OPFS de la página (proyectos, E8).
 // resultado.fit y vista.jpg se escriben también en el OPFS de verdad (visor, E9), igual que lo
 // que se guarda con save (edición, E10). El último estirado (y las curvas, E11) cambia el brillo de los JPEG.
 (() => {
   const control = { pausa: null, fallo: null, esperando: null, cancelado: false };
+  let limite = 0;   // límite de memoria del motor en MB (E14; 0: sin límite)
   globalThis.SirilSimulado = {
     lineas: [],
+    limites: [],          // cada limitarMemoria (E14)
     pausarEn(re) { return new Promise((llegar) => { control.pausa = { re, llegar }; }); },
     reanudar() { const r = control.esperando; control.esperando = null; r?.(); },
     fallarEn(re) { control.fallo = re; },
@@ -224,7 +227,13 @@
     }
 
     async memoria() {
-      return { reservada: 256 * 2 ** 20, en_uso: 180 * 2 ** 20, maxima: 4096 * 2 ** 20, disponible: 3072 * 2 ** 20, hilos: 8 };
+      return { reservada: 256 * 2 ** 20, en_uso: 180 * 2 ** 20, maxima: 4096 * 2 ** 20, limite: limite * 2 ** 20,
+        disponible: (limite ? limite - 180 : 3072) * 2 ** 20, hilos: 8 };
+    }
+
+    async limitarMemoria(mb) {
+      limite = mb;
+      SirilSimulado.limites.push(mb);
     }
 
     async cancelar() {

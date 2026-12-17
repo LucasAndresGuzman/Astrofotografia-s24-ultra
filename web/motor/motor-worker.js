@@ -3,7 +3,7 @@
 //
 // Protocolo con la página (siril.js):
 //   página → worker  {id, op, ...}        op: iniciar | ejecutar | escribir | leer | listar |
-//                                              borrar | memoria | cancelar
+//                                              borrar | memoria | limitar | espacio | cancelar
 //   worker → página  {id, ok, resultado}  o  {id, ok:false, error}
 //                    {evento}             registro, progreso, comando (ver siril_puente.h)
 // El motor corre en un hilo propio dentro del módulo (siril_puente.c); este worker solo
@@ -73,6 +73,9 @@ async function iniciar(msg) {
     ocupado: M.cwrap('siril_puente_ocupado', 'number', []),
     cancelar: M.cwrap('siril_puente_cancelar', null, []),
     memoria: M.cwrap('siril_puente_memoria', 'number', []),
+    // motores de antes de E14 no la tienen
+    limitar: M._siril_puente_limitar_memoria ? M.cwrap('siril_puente_limitar_memoria', 'number', ['number']) : null,
+    espacio: M._siril_puente_espacio_libre ? M.cwrap('siril_puente_espacio_libre', 'number', ['number']) : null,
     opfs: M._siril_puente_montar_opfs ? M.cwrap('siril_puente_montar_opfs', 'number', ['string']) : null,
   };
   if (msg.almacenamiento === 'opfs') {
@@ -149,6 +152,15 @@ onmessage = async ({ data: msg }) => {
         responder(id, m);
         break;
       }
+      case 'limitar':
+        if (!api.limitar) throw new Error('este motor no se puede limitar (es anterior a E14)');
+        api.limitar(Math.max(0, Math.round(msg.mb)));
+        responder(id, true);
+        break;
+      case 'espacio':
+        if (api.espacio) api.espacio(Math.round(msg.mb));
+        responder(id, Boolean(api.espacio));
+        break;
       case 'cancelar':
         api.cancelar();
         responder(id, true);

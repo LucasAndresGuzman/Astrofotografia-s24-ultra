@@ -482,8 +482,19 @@
       <label for="ajustes-memoria">Memoria para apilar</label><output id="ajustes-memoria-valor" for="ajustes-memoria"></output>
       <input id="ajustes-memoria" type="range" min="0.1" max="0.9" step="0.05">
     </div>
-    <p class="nota">Parte de la memoria libre que Siril usa al apilar. Bájala si el navegador se
-      cierra solo al procesar muchas tomas.</p>
+    <p class="nota">Parte de la memoria libre del motor que Siril usa al apilar.</p>
+
+    <h3 class="etiqueta-paso">Límite de memoria del motor</h3>
+    <div id="ajustes-limite" class="elegir-tipo" role="group" aria-label="Límite de memoria del motor">
+      <button type="button" data-ajuste="limite" data-valor="null" aria-pressed="false" title="La cuarta parte de la RAM del dispositivo">Automático</button>
+      <button type="button" data-ajuste="limite" data-valor="1024" aria-pressed="false">1 GB</button>
+      <button type="button" data-ajuste="limite" data-valor="2048" aria-pressed="false">2 GB</button>
+      <button type="button" data-ajuste="limite" data-valor="3072" aria-pressed="false">3 GB</button>
+    </div>
+    <p id="ajustes-limite-texto" class="nota"></p>
+    <p class="nota">Siril reparte el apilado en bloques para no pasar de aquí. Automático: la
+      cuarta parte de la RAM del dispositivo. Si el navegador se cierra al procesar muchas
+      tomas, bájalo.</p>
 
     <h3 class="etiqueta-paso">Resolución</h3>
     <div id="ajustes-escala" class="elegir-tipo tres" role="group" aria-label="Resolución de procesado">
@@ -524,6 +535,7 @@
       <dt>Archivos</dt><dd data-dato="almacenamiento">—</dd>
       <dt>Hilos</dt><dd data-dato="hilos">—</dd>
       <dt>Memoria</dt><dd data-dato="memoria">—</dd>
+      <dt>Límite</dt><dd data-dato="limite">—</dd>
     </dl>
   </section>
   </div>

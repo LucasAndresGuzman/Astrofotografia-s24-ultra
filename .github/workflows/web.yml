@@ -116,7 +116,7 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar y ajustes; E2-E13)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes y memoria; E2-E14)
         run: tools/test-proyectos.sh
 
       # referencia nativa con los mismos parches que el motor wasm (unos 2 minutos)
@@ -131,6 +131,14 @@ jobs:
 
       - name: Ajustes de procesado con el motor real; los valores llegan a Siril (E13)
         run: tools/test-ajustes-web.sh
+
+      - name: Liberar disco para la prueba de memoria (unos 7 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup
+          df -h .
+
+      - name: Memoria; 60 tomas de 12 MP sin pasar del límite (E14)
+        run: tools/test-memoria-web.sh
 
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio
@@ -156,6 +164,9 @@ jobs:
             build/prueba-exportar/*.png
             build/prueba-ajustes/*.png
             build/prueba-ajustes/*.log
+            build/prueba-memoria/*.json
+            build/prueba-memoria/*.log
+            build/prueba-memoria/*.png
             build/capturas/png/*.png
           if-no-files-found: ignore
 

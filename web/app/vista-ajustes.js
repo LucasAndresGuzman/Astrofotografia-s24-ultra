@@ -3,7 +3,8 @@
 // aplican en el próximo procesado (vista-procesar.js los pasa al generador del script).
 // iniciarAjustes() devuelve la función que app.js llama al abrir la vista.
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { AJUSTES_DEFECTO, MEMORIA, guardarAjustes, leerAjustes, resumirAjustes, pintarResumen } from './ajustes.js';
+import { AJUSTES_DEFECTO, MEMORIA, guardarAjustes, leerAjustes, resumirAjustes, pintarResumen, limiteEfectivo,
+  describirLimite } from './ajustes.js';
 import { vistaActual } from './vistas.js';
 import { motorActual, alCambiar } from './motor-compartido.js';
 
@@ -28,6 +29,7 @@ export function iniciarAjustes() {
     for (const b of document.querySelectorAll('#ajustes-procesado button[data-ajuste]'))
       b.setAttribute('aria-pressed', String(String(a[b.dataset.ajuste]) === b.dataset.valor));
     $('ajustes-borrar').checked = a.borrarIntermedios;
+    $('ajustes-limite-texto').textContent = `Ahora: ${describirLimite(limiteEfectivo(a))}.`;
     pintarResumen($('ajustes-resumen'), `Próximo procesado: ${resumirAjustes(a, max)}.`);
     $('ajustes-defecto').disabled = JSON.stringify(a) === JSON.stringify(AJUSTES_DEFECTO);
   }
@@ -44,7 +46,7 @@ export function iniciarAjustes() {
   $('ajustes-memoria').addEventListener('input', (e) => cambiar({ memoria: Number(e.target.value) }));
   $('ajustes-procesado').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-ajuste]');
-    if (b) cambiar({ [b.dataset.ajuste]: Number(b.dataset.valor) });
+    if (b) cambiar({ [b.dataset.ajuste]: b.dataset.valor === 'null' ? null : Number(b.dataset.valor) });
   });
   $('ajustes-borrar').addEventListener('change', (e) => cambiar({ borrarIntermedios: e.target.checked }));
   $('ajustes-defecto').addEventListener('click', () => cambiar(AJUSTES_DEFECTO));

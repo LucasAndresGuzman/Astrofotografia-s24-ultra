@@ -52,6 +52,12 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     los convierte en opciones del script: `setcpu`, `setmem`, `set16bits`/`set32bits` en el paso
     «Preparar» y `seqresample` antes de alinear. La pantalla de procesado los resume con un
     enlace para cambiarlos.
+  - Memoria (E14): límite de memoria del motor (automático, la cuarta parte de la RAM que dice
+    `navigator.deviceMemory`, o 1, 2 o 3 GB) en la misma tarjeta. `app.js` lo pasa al motor
+    (`motor.limitarMemoria`) al arrancar y al cambiar los ajustes, y antes de cada procesado le
+    dice el espacio libre de verdad del disco del navegador (`motor.espacioLibre`, de
+    `navigator.storage.estimate()`). Con el parche 0013, Siril reparte el apilado en bloques y
+    elige hilos para no pasar del límite.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
@@ -59,7 +65,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     sin wasm.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12) y `ajustes.prueba.js` (E13):
+    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12) y `ajustes.prueba.js` (E13, E14):
     pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.

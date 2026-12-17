@@ -16,6 +16,7 @@ import { iniciarVisor } from './vista-visor.js';
 import { iniciarEditar } from './vista-editar.js';
 import { iniciarExportar } from './vista-exportar.js';
 import { iniciarAjustes } from './vista-ajustes.js';
+import { leerAjustes, alCambiarAjustes, limiteEfectivo, describirLimite, espacioLibre } from './ajustes.js';
 import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 
 const $ = (id) => document.getElementById(id);
@@ -159,6 +160,7 @@ async function apilar() {
   try {
     for (const r of ['process', 'result.fit', 'resultado-estirado.png', 'vista.jpg'])
       await motor.borrar(r).catch(() => {});
+    await espacioLibre(motor);
 
     // el script lo arma el generador (E6): solo luces, sin voltear y con el nombre de siempre
     const script = generarScript({ tomas: { lights: fotos.length }, camara: $('debayer').checked ? 'color' : 'mono',
@@ -257,7 +259,21 @@ async function datosMotor() {
     dato('memoria', m.reservada !== undefined
       ? `${MB(m.reservada)} reservados de ${MB(m.maxima)} · Siril cree disponibles ${MB(m.disponible)}`
       : `Siril cree disponibles ${MB(m.disponible)}`);
+    // el que tiene puesto el motor (E14), y de dónde sale
+    const l = limiteEfectivo(leerAjustes());
+    dato('limite', !m.limite ? 'sin límite' : m.limite === l.mb * 2 ** 20 ? describirLimite(l) : MB(m.limite));
   } catch { /* motor ocupado o sin el dato: se queda el guion */ }
+}
+
+/** Pone al motor el límite de memoria de los ajustes (E14). Un motor sin límite (anterior a
+ *  E14, o el nativo de la app) sigue como estaba. */
+async function limitarMemoria(a) {
+  if (!motor?.limitarMemoria) return;
+  try {
+    await motor.limitarMemoria(limiteEfectivo(a).mb);
+  } catch (e) {
+    console.warn(`sin límite de memoria: ${e.message}`);
+  }
 }
 
 // ── Arranque ────────────────────────────────────────────────────────────────
@@ -334,6 +350,12 @@ async function arrancar() {
     // registro y progreso van al trabajo que ocupa el motor; sin trabajo, al registro de Apilar
     // hilos del motor antes de que nadie mande setcpu: el máximo de los ajustes (E13)
     motor.hilosMaximos = (await motor.memoria().catch(() => null))?.hilos ?? null;
+    // límite de memoria (E14): con la RAM del dispositivo o el elegido en Ajustes
+    await limitarMemoria(leerAjustes());
+    alCambiarAjustes(async (a) => {
+      await limitarMemoria(a);
+      if (document.documentElement.dataset.vista === 'ajustes') datosMotor();
+    });
     ponerMotor(motor, { registro: registrar });
     $('version').textContent = motor.version.replace(/^unreleased /, '');
     // versión publicada del sitio (la pone tools/montar-web.sh), para los informes de prueba

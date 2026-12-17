@@ -42,8 +42,22 @@ void siril_puente_liberar(char *texto);
 /* Memoria en JSON (liberar con siril_puente_liberar), en bytes: {"reservada": memoria wasm
  * reservada (solo crece: es el máximo usado), "en_uso": la ocupada por malloc ahora,
  * "maxima": límite de la memoria wasm, "disponible": la que Siril cree que puede usar,
- * "hilos": hilos de OpenMP de Siril}. Fuera de wasm solo "disponible" e "hilos". */
+ * "hilos": hilos de OpenMP de Siril, "limite": el de siril_puente_limitar_memoria en bytes,
+ * 0 sin límite}. Fuera de wasm solo "disponible" e "hilos". */
 char *siril_puente_memoria(void);
+
+/* Límite de memoria del motor en MB (E14): Siril no cree tener más que esto, menos lo que ya
+ * ocupa, y reparte su trabajo (bloques del apilado, hilos…) para no pasar de ahí. 0: sin
+ * límite (el máximo de wasm). Se puede cambiar en cualquier momento; vale desde el siguiente
+ * cálculo de memoria de Siril. Devuelve 0, o -1 fuera de wasm (en la app lo decidirá el
+ * sistema). También sale en siril_puente_memoria() como "limite". */
+int siril_puente_limitar_memoria(int mb);
+
+/* Espacio libre en el disco donde Siril escribe, en MB (E14), para que compruebe si caben los
+ * intermedios antes de convertir o alinear. -1: no se sabe (no frena nada). Solo hace falta en
+ * wasm, donde el statvfs de Emscripten es inventado (~1,9 GiB siempre). Devuelve 0, o -1 fuera
+ * de wasm (allí Siril lo mira en el sistema). */
+int siril_puente_espacio_libre(int mb);
 
 /* 1 si hay un comando en marcha o en cola, 0 si no. */
 int siril_puente_ocupado(void);

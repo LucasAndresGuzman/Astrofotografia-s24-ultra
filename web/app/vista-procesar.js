@@ -14,7 +14,7 @@
 import { Proyectos, TIPOS } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { generarScript } from './script-siril.js';
-import { leerAjustes, opcionesScript, resumirAjustes, pintarResumen } from './ajustes.js';
+import { leerAjustes, opcionesScript, resumirAjustes, pintarResumen, espacioLibre } from './ajustes.js';
 import { cabeceraFits } from './clasificar.js';
 import { AlmacenMemoria } from './almacen.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
@@ -270,6 +270,7 @@ export function iniciarProcesar(almacen) {
     try {
       // lo de un procesado anterior estorba (secuencias con otro número de tomas)
       for (const r of ['process', 'masters', 'resultado.fit', 'vista.jpg']) await motor.borrar(`${c}/${r}`).catch(() => {});
+      await espacioLibre(motor);   // lo que queda en el disco del navegador, para Siril (E14)
       for (const [i, p] of t.pasos.entries()) {
         Object.assign(t, { actual: i, subpaso: 0, fraccion: 0, texto: '' });
         p.estado = 'activa';
