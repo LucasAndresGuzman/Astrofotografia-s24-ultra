@@ -166,6 +166,8 @@ export function iniciarEditar(almacen) {
     $('editar-bajar').hidden = !aplicado;
     $('editar-ver').hidden = !aplicado;
     $('editar-ver').href = `#/visor/${encodeURIComponent(id ?? '')}`;
+    $('editar-exportar').hidden = !aplicado;
+    $('editar-exportar').href = `#/exportar/${encodeURIComponent(id ?? '')}`;
     $('editar-previa').dataset.previas = String(nPrevias);
     $('editar-previa').dataset.listo = listo && !calculando && !pendiente ? 'si' : 'no';
     if (valores) {

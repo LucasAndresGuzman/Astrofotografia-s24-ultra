@@ -73,6 +73,7 @@
       <a id="ir-procesar" class="boton primario" href="#/procesar">Procesar</a>
       <a id="ir-visor" class="boton" href="#/visor" hidden>Ver resultado</a>
       <a id="ir-editar" class="boton" href="#/editar" hidden>Editar</a>
+      <a id="ir-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
     </div>
     <p id="nota-procesar" class="nota" hidden>Para procesar hacen falta al menos 2 tomas de luz.</p>
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
@@ -200,7 +201,10 @@
     <div class="visor-cabecera">
       <div><h2 id="visor-nombre"></h2>
         <p id="visor-datos" class="nota"></p></div>
-      <a id="visor-editar" class="boton" href="#/editar" hidden>Editar</a>
+      <div class="visor-acciones">
+        <a id="visor-editar" class="boton" href="#/editar" hidden>Editar</a>
+        <a id="visor-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
+      </div>
     </div>
     <div id="visor-marco" class="visor-marco" tabindex="0" role="img"
       aria-label="Resultado. Pellizca o usa la rueda para acercar, arrastra para moverte; teclas + − 0 1 y flechas.">
@@ -306,6 +310,79 @@
     <div class="botones">
       <button id="editar-bajar" type="button" hidden>Descargar FITS editado</button>
       <a id="editar-ver" class="boton" href="#/visor" hidden>Ver en grande</a>
+      <a id="editar-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
+    </div>
+  </section>
+  </div>
+
+  <!-- ── Vista: exportar y compartir (#/exportar/<id>; E12) ─────────────── -->
+  <div class="vista" data-vista="exportar" hidden>
+  <section class="tarjeta" aria-labelledby="exportar-nombre">
+    <a id="exportar-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
+    <h2 id="exportar-nombre"></h2>
+    <p id="exportar-vacio" class="nota vacio-visor" hidden><span id="exportar-vacio-texto"></span>
+      <a id="exportar-ir-procesar" class="boton primario" href="#/procesar">Procesar</a></p>
+    <div id="exportar-cuerpo" hidden>
+      <h3 class="etiqueta-paso">Imagen</h3>
+      <div id="exportar-origen-grupo" class="elegir-tipo dos" role="group" aria-label="Imagen que se exporta">
+        <button type="button" data-opcion="origen" data-valor="editado" aria-pressed="false">Editada</button>
+        <button type="button" data-opcion="origen" data-valor="lineal" aria-pressed="false" title="El resultado del apilado, sin estirar">Lineal</button>
+      </div>
+      <p id="exportar-origen" class="nota"></p>
+      <p><a id="exportar-ir-editar" class="boton" href="#/editar" hidden>Editar</a></p>
+
+      <h3 class="etiqueta-paso">Formato</h3>
+      <div id="exportar-formato" class="elegir-tipo" role="group" aria-label="Formato">
+        <button type="button" data-opcion="formato" data-valor="jpg" aria-pressed="false">JPG</button>
+        <button type="button" data-opcion="formato" data-valor="png" aria-pressed="false">PNG</button>
+        <button type="button" data-opcion="formato" data-valor="tif" aria-pressed="false">TIFF</button>
+        <button type="button" data-opcion="formato" data-valor="fit" aria-pressed="false">FITS</button>
+      </div>
+      <p id="exportar-formato-texto" class="nota"></p>
+      <div id="exportar-opciones-jpg" class="deslizador">
+        <label for="exportar-calidad">Calidad</label><output id="exportar-calidad-valor" for="exportar-calidad"></output>
+        <input id="exportar-calidad" type="range" min="60" max="100" step="1">
+      </div>
+      <div id="exportar-opciones-tif" hidden>
+        <div id="exportar-bits" class="elegir-tipo tres" role="group" aria-label="Bits por canal">
+          <button type="button" data-opcion="bits" data-valor="8" aria-pressed="false">8 bits</button>
+          <button type="button" data-opcion="bits" data-valor="16" aria-pressed="false">16 bits</button>
+          <button type="button" data-opcion="bits" data-valor="32" aria-pressed="false" title="Coma flotante">32 bits</button>
+        </div>
+        <div class="opcion-edicion">
+          <input id="exportar-comprimir" type="checkbox">
+          <label for="exportar-comprimir">Comprimir sin pérdida (deflate)</label>
+        </div>
+      </div>
+
+      <h3 class="etiqueta-paso">Tamaño</h3>
+      <div id="exportar-tamano" class="elegir-tipo tres" role="group" aria-label="Tamaño">
+        <button type="button" data-opcion="tamano" data-valor="original" aria-pressed="false">Original</button>
+        <button type="button" data-opcion="tamano" data-valor="4096" aria-pressed="false">4096 px</button>
+        <button type="button" data-opcion="tamano" data-valor="2048" aria-pressed="false">2048 px</button>
+      </div>
+      <p id="exportar-medidas" class="nota"></p>
+
+      <details class="script-siril">
+        <summary>Comandos de Siril</summary>
+        <pre id="exportar-comandos"></pre>
+      </details>
+      <p id="exportar-ocupado" class="nota aviso-suave" hidden></p>
+      <div class="botones">
+        <button id="exportar-preparar" class="primario" type="button">Preparar archivo</button>
+      </div>
+      <div id="exportar-error" class="aviso" role="alert" hidden>
+        <strong id="exportar-error-titulo"></strong>
+        <pre id="exportar-error-detalle"></pre>
+      </div>
+      <div id="exportar-listo" class="exportado" role="status" hidden>
+        <p><strong id="exportar-listo-nombre"></strong><br><span id="exportar-listo-datos" class="nota"></span></p>
+        <div class="botones">
+          <button id="exportar-compartir" class="primario" type="button">Compartir</button>
+          <button id="exportar-bajar" type="button">Descargar</button>
+        </div>
+        <p id="exportar-nota-compartir" class="nota" hidden></p>
+      </div>
     </div>
   </section>
   </div>

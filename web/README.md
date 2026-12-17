@@ -42,6 +42,10 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     (`subsky`, automático o polinomio), saturación (`satu`) y curvas de tres puntos en RGB,
     luminancia o saturación (`curves`, comando que añade el parche 0012), con la curva
     dibujada con la misma interpolación que Siril.
+  - Exportar (E12): `vista-exportar.js` es `#/exportar/<id>`: la imagen editada o la lineal en
+    JPG, PNG, TIFF (8, 16 o 32 bits) o FITS, a tamaño original o reducida; «Preparar archivo»
+    (Siril lo escribe como `exportar.<ext>`) y después descargar o compartir (Web Share). Los
+    comandos salen de `exportar.js`, sin DOM.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
@@ -49,7 +53,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     sin wasm.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9) y `edicion.prueba.js` (E10, E11):
+    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11) y `exportar.prueba.js` (E12):
     pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.

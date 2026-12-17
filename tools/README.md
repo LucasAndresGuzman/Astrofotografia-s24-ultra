@@ -67,7 +67,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   arrastre y doble toque con toques reales por CDP en móvil; rueda, arrastre y doble clic en
   escritorio; botones y teclado) y de la **edición** (E10: valores por defecto, comando de
   cada deslizador, LP empuja a SP, error de Siril, aplicar, descarga, visor y recargar; E11:
-  fondo, saturación y curvas, la curva dibujada y el visor con la edición entera).
+  fondo, saturación y curvas, la curva dibujada y el visor con la edición entera) y de
+  **exportar** (E12: opciones y comandos, preparar, compartir con el menú simulado, FITS sin
+  compartir, descarga).
   `SOLO=movil-oscuro` corre una sola combinación. Si la prueba se corta, muestra los errores de
   JavaScript de la página (`PILA=1`: con la pila).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
@@ -79,7 +81,7 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   proyectos (`web/pruebas/proyectos.prueba.js`), del clasificador de tomas
   (`clasificar.prueba.js`, E4), de las miniaturas (`miniaturas.prueba.js`, E5) y del
   generador de scripts de Siril (`script-siril.prueba.js`, E6 y E8) y del encuadre del visor
-  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11). Los mismos casos corren en
+  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11) y de exportar (`exportar.prueba.js`, E12). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
 - `test-procesado-web.sh` + `test-procesado-web.mjs` (E8): la pantalla de procesado con el
   motor wasm real en Chromium. Crea un proyecto, importa por la interfaz un proyecto
@@ -96,6 +98,13 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   la vista previa. Resultados en `build/prueba-edicion/`. Usa `edicion-siril.py`: `lineal`
   fabrica un FITS lineal RGB (fondo, gradiente, nebulosa, estrellas, ruido) y `comparar`
   compara dos FITS.
+- `test-exportar-web.sh` + `test-exportar-web.mjs` (E12): exportar con el motor wasm real en
+  Chromium: 9 casos (JPG, PNG, TIFF de 8, 16 y 32 bits, FITS, JPG reducido y la imagen lineal
+  en PNG y FITS) sobre una imagen de 2400×1600. Chromium abre los JPG y PNG, y
+  `exportar-verificar.py` abre cada archivo con Pillow/tifffile/astropy y con ImageMagick y lo
+  compara con el FITS de origen (tamaño, bits, orientación y valores; dos contrapruebas).
+  Necesita `pip install tifffile astropy` (o los paquetes de Ubuntu) e ImageMagick. Resultados
+  en `build/prueba-exportar/`.
 - `test-scripts-siril.sh` (E6): ejecuta con siril-cli de Linux los scripts que genera la app
   para 5 combinaciones de tomas y opciones, sobre proyectos sintéticos, y comprueba que la
   calibración quita el viñeteo (y una contraprueba sin calibrar). Usa:

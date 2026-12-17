@@ -428,4 +428,18 @@ dialog p { margin: 0 0 12px; }
 /* sin esto, el texto de una línea ensancharía la columna de la vista (y la tarjeta) */
 .vista[data-vista="visor"] { grid-template-columns: minmax(0, 1fr); }
 .visor-cabecera .nota:empty { display: none; }
-#visor-editar { flex: none; }
+.visor-acciones { flex: none; display: flex; gap: 6px; }
+.visor-acciones .boton { padding-left: 12px; padding-right: 12px; }
+
+/* Exportar (E12) */
+.elegir-tipo.dos { grid-template-columns: repeat(2, 1fr); }
+.elegir-tipo button:disabled { opacity: .45; cursor: default; }
+.etiqueta-paso { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--tenue); margin: 18px 0 8px; }
+#exportar-cuerpo > .etiqueta-paso:first-child { margin-top: 6px; }
+#exportar-opciones-jpg, #exportar-opciones-tif { margin: 4px 0 6px; display: grid; gap: 12px; }
+#exportar-opciones-jpg[hidden], #exportar-opciones-tif[hidden] { display: none; }
+#exportar-error pre { margin: 6px 0 0; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue); }
+.exportado { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--acento); border-radius: 10px; }
+.exportado p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.exportado p:last-child { margin: 10px 0 0; }
+#exportar-cuerpo .script-siril { margin: 14px 0; }

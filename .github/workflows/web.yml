@@ -30,7 +30,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq meson ninja-build pkg-config \
-            gperf autoconf automake libtool libglib2.0-dev-bin python3-packaging python3-numpy python3-pil
+            gperf autoconf automake libtool libglib2.0-dev-bin python3-packaging python3-numpy python3-pil \
+            imagemagick python3-tifffile python3-astropy
 
       - name: Emscripten (versión fija, tools/setup-emsdk.sh)
         run: |
@@ -115,7 +116,7 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor y edición; E2-E11)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición y exportar; E2-E12)
         run: tools/test-proyectos.sh
 
       # referencia nativa con los mismos parches que el motor wasm (unos 2 minutos)
@@ -124,6 +125,9 @@ jobs:
 
       - name: Edición con el motor real igual a siril-cli (E10 y E11)
         run: tools/test-edicion-web.sh
+
+      - name: Exportar con el motor real; los cuatro formatos se abren fuera de Siril (E12)
+        run: tools/test-exportar-web.sh
 
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio
@@ -146,6 +150,7 @@ jobs:
             build/prueba-procesado/*.png
             build/prueba-procesado/medida.txt
             build/prueba-edicion/*.png
+            build/prueba-exportar/*.png
             build/capturas/png/*.png
           if-no-files-found: ignore
 

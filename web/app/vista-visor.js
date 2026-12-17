@@ -164,6 +164,7 @@ export function iniciarVisor(almacen) {
     $('visor-ir-procesar').hidden = !conEnlace;
     Object.assign($('visor-datos'), { textContent: '', title: '' });
     $('visor-editar').hidden = true;
+    $('visor-exportar').hidden = true;
     pintar();
   }
 
@@ -229,6 +230,7 @@ export function iniciarVisor(almacen) {
       (resumen ? ` · editado (${resumen.corto})` : ' · estirado para verlo');
     datos.title = resumen?.largo ?? '';
     Object.assign($('visor-editar'), { href: `#/editar/${encodeURIComponent(nuevo)}`, hidden: false });
+    Object.assign($('visor-exportar'), { href: `#/exportar/${encodeURIComponent(nuevo)}`, hidden: false });
     encuadre = new Encuadre({ ancho, alto, factor: ancho / original[0], dpr: devicePixelRatio || 1 });
     medir();
     marco.dataset.listo = 'si';

@@ -854,6 +854,85 @@ async function flujoEdicion(pagina, pref, tema) {
   await previaLista(1);
 }
 
+// ── Exportar y compartir (E12) del resultado editado de Pléyades ─────────────
+async function flujoExportar(pagina, pref, tema) {
+  const lineas = () => pagina.evaluate(() => SirilSimulado.lineas.splice(0));
+  const listo = (n) => pagina.waitForFunction((k) => Number(document.getElementById('exportar-listo').dataset.preparados) >= k, n);
+  await pagina.goto(`${url}#/proyectos`);
+  await listaLista(pagina);
+  await pagina.click('.proyecto a.abrir:has-text("Pléyades")');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Pléyades' && !document.getElementById('ir-exportar').hidden);
+  const id = await pagina.evaluate(() => location.hash.split('/').pop());
+  // el menú de compartir de Android, simulado: Chromium de escritorio no lo tiene. Como Chrome,
+  // no deja compartir FITS
+  await pagina.evaluate(() => {
+    window.compartidos = [];
+    navigator.share = async (d) => { window.compartidos.push(...d.files.map((f) => `${f.name} (${f.type})`)); };
+    navigator.canShare = (d) => !d.files.some((f) => f.type === 'application/fits');
+  });
+  await lineas();
+  await pagina.click('#ir-exportar');
+  await pagina.waitForSelector('.vista[data-vista="exportar"]:not([hidden]) #exportar-cuerpo[data-listo="si"]', { state: 'attached' });
+  const estado = () => pagina.evaluate(() => {
+    const t = (x) => document.getElementById(x).textContent;
+    const pulsado = (g) => document.querySelector(`#${g} [aria-pressed="true"]`)?.dataset.valor;
+    return [pulsado('exportar-origen-grupo'), pulsado('exportar-formato'), pulsado('exportar-tamano'), t('exportar-origen'),
+      t('exportar-formato-texto'), t('exportar-medidas'), t('exportar-comandos'),
+      [...document.querySelectorAll('#exportar-tamano button')].map((b) => b.disabled)];
+  });
+  igualTexto(await estado(), ['editado', 'jpg', 'original', 'La imagen editada (GHT + fondo + color + curvas).',
+    'Para compartir y verla en cualquier sitio. 8 bits, con pérdida.', '1200×800 px', 'load editado\nsavejpg exportar 95', [false, true, true]],
+  'exportar: por defecto JPG de la imagen editada; no se reduce lo que ya es pequeño');
+  comprobar(await pagina.textContent('.navegacion a[aria-current="page"]') !== null && await pagina.isVisible('#exportar-opciones-jpg') &&
+    await pagina.isHidden('#exportar-opciones-tif') && await pagina.isHidden('#exportar-listo') && (await lineas()).length === 0,
+  'exportar: abrir no ejecuta nada en Siril');
+  await capturar(pagina, `${pref}-exportar`, tema);
+
+  // TIFF de 32 bits y FITS lineal: comandos
+  await pagina.click('#exportar-formato [data-valor="tif"]');
+  await pagina.click('#exportar-bits [data-valor="32"]');
+  igualTexto([await pagina.textContent('#exportar-comandos'), await pagina.isVisible('#exportar-opciones-tif'), await pagina.isHidden('#exportar-opciones-jpg')],
+    ['load editado\nsavetif32 exportar -deflate', true, true], 'exportar: TIFF de 32 bits comprimido');
+  await pagina.click('#exportar-origen-grupo [data-valor="lineal"]');
+  await pagina.click('#exportar-formato [data-valor="fit"]');
+  igualTexto([await pagina.textContent('#exportar-comandos'), await pagina.textContent('#exportar-origen')],
+    ['load resultado\nsave exportar', 'El resultado del apilado sin estirar, para seguir procesando en otro programa.'], 'exportar: FITS lineal, sin estirar');
+  await pagina.click('#exportar-formato [data-valor="png"]');
+  igualTexto(await pagina.textContent('#exportar-comandos'), 'load resultado\nautostretch -linked\nsavepng exportar', 'exportar: PNG lineal, con el estirado automático');
+
+  // preparar el JPG de la imagen editada y compartirlo
+  await pagina.click('#exportar-origen-grupo [data-valor="editado"]');
+  await pagina.click('#exportar-formato [data-valor="jpg"]');
+  await pagina.fill('#exportar-calidad', '90');
+  await pagina.click('#exportar-preparar');
+  await listo(1);
+  const cd = `cd /opfs/proyectos/${id}`;
+  igualTexto([await lineas(), await pagina.textContent('#exportar-listo-nombre'), (await pagina.textContent('#exportar-listo-datos')).split(' · ')[0],
+    await pagina.isEnabled('#exportar-compartir'), await pagina.isHidden('#exportar-nota-compartir')],
+  [[cd, 'load editado', 'savejpg exportar 90', 'close'], 'Pleyades.jpg', '1200×800 px', true, true], 'exportar: JPG preparado, se puede compartir');
+  await pagina.click('#exportar-compartir');
+  await pagina.waitForFunction(() => window.compartidos.length > 0);
+  igualTexto(await pagina.evaluate(() => window.compartidos), ['Pleyades.jpg (image/jpeg)'], 'compartir: el menú recibe el JPG');
+  await capturar(pagina, `${pref}-exportar-listo`, tema);
+
+  // cambiar una opción deja de valer el archivo preparado; el FITS no se puede compartir
+  await pagina.click('#exportar-formato [data-valor="fit"]');
+  comprobar(await pagina.isHidden('#exportar-listo'), 'exportar: al cambiar el formato, hay que volver a preparar');
+  await pagina.click('#exportar-preparar');
+  await listo(2);
+  igualTexto([await lineas(), await pagina.isDisabled('#exportar-compartir'), await pagina.textContent('#exportar-nota-compartir')],
+    [[cd, 'load editado', 'save exportar', 'close'], true,
+      'El navegador no deja compartir archivos FITS: descárgalo y compártelo desde la carpeta de descargas.'], 'exportar: FITS, sin compartir y lo explica');
+  const bajada = pagina.waitForEvent('download');
+  await pagina.click('#exportar-bajar');
+  igualTexto((await bajada).suggestedFilename(), 'Pleyades.fit', 'exportar: descargar el FITS');
+  const quedan = await pagina.evaluate(async (i) => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    return (await (await AlmacenOpfs.abrir()).listar(`proyectos/${i}`)).map((e) => e.nombre).filter((n) => n.startsWith('exportar'));
+  }, id);
+  igualTexto(quedan, ['exportar.fit'], 'exportar: solo queda el último archivo preparado');
+}
+
 function igualTexto(a, b, texto) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
@@ -924,6 +1003,7 @@ try {
       await flujoProcesado(pagina, pref, tema);
       await flujoVisor(pagina, pref, tema, Boolean(opciones.hasTouch));
       await flujoEdicion(pagina, pref, tema);
+      await flujoExportar(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

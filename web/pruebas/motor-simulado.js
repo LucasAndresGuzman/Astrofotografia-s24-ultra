@@ -179,7 +179,14 @@
         this.#archivos.set(r, await jpegDePrueba(1200, 800, this.#brillo));
         await escribirOpfs(r, this.#archivos.get(r));
       }
-      if (orden === 'savepng') this.#archivos.set(unir(this.#dir, `${args[0]}.png`), new Uint8Array(64));
+      // PNG y TIFF (E12): bytes de relleno del tamaño que tendrían (1200×800, 3 canales); los de
+      // exportar se escriben en OPFS, de donde los lee la página para descargarlos
+      const relleno = { savepng: [2, 'png'], savetif: [2, 'tif'], savetif8: [1, 'tif'], savetif32: [4, 'tif'] }[orden];
+      if (relleno) {
+        const r = unir(this.#dir, `${args[0]}.${relleno[1]}`);
+        this.#archivos.set(r, new Uint8Array(1200 * 800 * 3 * relleno[0] / (args.includes('-deflate') ? 2 : 1)));
+        if (args[0] === 'exportar') await escribirOpfs(r, this.#archivos.get(r));
+      }
       this.alProgreso?.({ tipo: 'progreso', fraccion: 1, texto: `${orden}: hecho` });
       return { estado: 'ok', codigo: 0, registro: reg };
     }
@@ -213,7 +220,7 @@
     async borrar(ruta) {
       const r = this.#abs(ruta);
       for (const k of [...this.#archivos.keys()]) if (k === r || k.startsWith(`${r}/`)) this.#archivos.delete(k);
-      if (/\/(resultado\.fit|vista\.jpg)$/.test(r)) await borrarOpfs(r);
+      if (/\/(resultado\.fit|vista\.jpg|exportar\.\w+)$/.test(r)) await borrarOpfs(r);
     }
 
     async memoria() {
