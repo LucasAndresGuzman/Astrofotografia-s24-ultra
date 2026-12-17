@@ -13,6 +13,7 @@ import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { cabeceraFits } from './clasificar.js';
 import { Encuadre, esDobleToque } from './encuadre.js';
+import { describir } from './edicion.js';
 
 const PASO_ZOOM = 1.5;           // botones + y − y teclado
 const PASO_FLECHA = 60;          // px por pulsación de flecha
@@ -161,7 +162,8 @@ export function iniciarVisor(almacen) {
     $('visor-controles').hidden = true;
     $('visor-vacio-texto').textContent = texto;
     $('visor-ir-procesar').hidden = !conEnlace;
-    $('visor-datos').textContent = '';
+    Object.assign($('visor-datos'), { textContent: '', title: '' });
+    $('visor-editar').hidden = true;
     pintar();
   }
 
@@ -213,8 +215,17 @@ export function iniciarVisor(almacen) {
     marco.hidden = false;
     $('visor-vacio').hidden = true;
     $('visor-controles').hidden = false;
-    $('visor-datos').textContent = `${original[0]}×${original[1]} px` +
-      (original[0] !== ancho ? ` · vista previa de ${ancho}×${alto}` : '') + ' · estirado para verlo';
+    // con una edición aplicada (E10), vista.jpg es la editada
+    let edicion = null;
+    try { edicion = JSON.parse(await almacen.leerTexto(`proyectos/${nuevo}/edicion.json`)).aplicado ?? null; } catch { /* sin editar */ }
+    if (n !== generacion) return;
+    // solo el método, para que quepa en una línea; los valores, al pasar el dedo o el ratón
+    const datos = $('visor-datos');
+    datos.textContent = `${original[0]}×${original[1]} px` +
+      (original[0] !== ancho ? ` · vista previa de ${ancho}×${alto}` : '') +
+      (edicion ? ` · editado (${describir(edicion).split(' · ')[0]})` : ' · estirado para verlo');
+    datos.title = edicion ? describir(edicion) : '';
+    Object.assign($('visor-editar'), { href: `#/editar/${encodeURIComponent(nuevo)}`, hidden: false });
     encuadre = new Encuadre({ ancho, alto, factor: ancho / original[0], dpr: devicePixelRatio || 1 });
     medir();
     marco.dataset.listo = 'si';

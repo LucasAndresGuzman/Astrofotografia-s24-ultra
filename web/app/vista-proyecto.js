@@ -72,6 +72,7 @@ export function iniciarProyecto(almacen) {
       $('nota-procesar').hidden = procesable;
       // visor (E9): si ya hay un resultado procesado
       Object.assign($('ir-visor'), { href: `#/visor/${encodeURIComponent(id)}`, hidden: !hayResultado });
+      Object.assign($('ir-editar'), { href: `#/editar/${encodeURIComponent(id)}`, hidden: !hayResultado });
       document.title = `Siril · ${p.nombre}`;
       pintarTomas(p, listas);
     } catch (e) {
@@ -83,6 +84,7 @@ export function iniciarProyecto(almacen) {
       $('seccion-tomas').hidden = true;
       $('ir-procesar').hidden = true;
       $('ir-visor').hidden = true;
+      $('ir-editar').hidden = true;
       $('nota-procesar').hidden = true;
       elegidas.clear();
       pintarSeleccion();

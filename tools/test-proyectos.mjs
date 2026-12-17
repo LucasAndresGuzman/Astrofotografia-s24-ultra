@@ -1,6 +1,6 @@
 // test-proyectos.mjs — pruebas unitarias del repositorio de proyectos (E2), del clasificador
 // de tomas (E4), de las miniaturas (E5), del generador de scripts de Siril (E6) y del
-// encuadre del visor (E9).
+// encuadre del visor (E9) y de los comandos de edición (E10).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Uso (lo llama tools/test-proyectos.sh): node tools/test-proyectos.mjs [URL_BASE]
 //   Corre web/pruebas/proyectos.prueba.js en Node con AlmacenMemoria y, con URL_BASE (donde
@@ -30,6 +30,8 @@ const scripts = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/script-s
 const ns = informe('Node · scripts de Siril (E6)', await scripts.ejecutar());
 const encuadre = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/encuadre.prueba.js')));
 const ne = informe('Node · encuadre del visor (E9)', await encuadre.ejecutar());
+const edicion = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/edicion.prueba.js')));
+const nd = informe('Node · comandos de edición (E10)', await edicion.ejecutar());
 
 const base = process.argv[2];
 if (base) {
@@ -61,11 +63,14 @@ if (base) {
     const me = informe('Chromium · encuadre del visor (E9)', await pagina.evaluate(async () =>
       (await import('/pruebas/encuadre.prueba.js')).ejecutar()));
     if (me !== ne) { console.log(`  FALLO distinto número de casos del encuadre (${me} frente a ${ne})`); fallos++; }
+    const md = informe('Chromium · comandos de edición (E10)', await pagina.evaluate(async () =>
+      (await import('/pruebas/edicion.prueba.js')).ejecutar()));
+    if (md !== nd) { console.log(`  FALLO distinto número de casos de edición (${md} frente a ${nd})`); fallos++; }
     if (m !== n) { console.log(`  FALLO distinto número de casos (${m} frente a ${n})`); fallos++; }
     if (errores.length) { console.log(`  FALLO errores en la página: ${errores.join(' | ')}`); fallos++; }
   } finally {
     await navegador.close();
   }
 }
-console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''}, clasificador ${nc}${base ? ' × 2' : ''}, miniaturas ${nm}${base ? ' × 2' : ''}, scripts de Siril ${ns}${base ? ' × 2' : ''}, encuadre ${ne}${base ? ' × 2' : ''})`);
+console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''}, clasificador ${nc}${base ? ' × 2' : ''}, miniaturas ${nm}${base ? ' × 2' : ''}, scripts de Siril ${ns}${base ? ' × 2' : ''}, encuadre ${ne}${base ? ' × 2' : ''}, edición ${nd}${base ? ' × 2' : ''})`);
 process.exit(fallos ? 1 : 0);

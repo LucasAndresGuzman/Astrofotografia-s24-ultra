@@ -1,0 +1,31 @@
+Asunto: asinh: el comando leía el resultado del trabajo antes de que terminara.
+
+process_asinh() lanzaba generic_image_worker en otro hilo y leía args->retval justo
+después, mientras el trabajo seguía o después de que liberara args. En Linux, «asinh»
+fallaba tras «Asinh stretch succeeded» y paraba los scripts; en wasm salía bien por azar.
+Ahora se llama al trabajo directamente, como en autostretch. Encontrado en E10.
+Candidato a upstream.
+
+--- a/src/core/command.c
++++ b/src/core/command.c
+@@ -4346,14 +4346,12 @@
+ 	args->for_preview = FALSE;
+ 	args->for_roi = FALSE;
+ 
+-	// Run synchronously by calling the worker directly
+-	if (!start_in_new_thread(generic_image_worker, args)) {
+-		free_generic_img_args(args);
+-		return CMD_GENERIC_ERROR;
+-	}
+-
+-	// Check return value
+-	int retval = args->retval;
++	// Run synchronously by calling the worker directly, as autostretch does. It used to
++	// be started in a new thread and args->retval was read right away, while the worker
++	// was still running or after it had freed args: the result was random (on Linux the
++	// command reported a failure after "Asinh stretch succeeded" and stopped scripts).
++	gpointer result = generic_image_worker(args);
++	int retval = GPOINTER_TO_INT(result);
+ 
+ 	// Resources are freed at the end of the generic image worker
+ 

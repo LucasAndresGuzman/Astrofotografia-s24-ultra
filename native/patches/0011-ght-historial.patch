@@ -1,0 +1,23 @@
+Asunto: ght: el historial leía los parámetros después de que el trabajo los liberara.
+
+process_ghs() pasa params al trabajo (data->params_ght), que lo libera al terminar, y
+después los leía para el historial. Con glibc (_FORTIFY_SOURCE) siril-cli abortaba con
+«buffer overflow detected» tras «Generalised Hyperbolic Stretch succeeded» cuando la
+basura se imprimía larga; en wasm pasaba desapercibido. Ahora se copian antes.
+Encontrado en E10. Candidato a upstream.
+
+--- a/src/core/command.c
++++ b/src/core/command.c
+@@ -3764,6 +3764,12 @@
+ 	args->for_preview = FALSE;
+ 	args->for_roi = FALSE;
+ 
++	// The worker frees data, and params with it: keep a copy of the values for the
++	// history. Reading params after the worker read freed memory (with glibc's
++	// _FORTIFY_SOURCE, "buffer overflow detected" when the garbage printed long).
++	ght_params hist = *params;
++	params = &hist;
++
+ 	// Run worker synchronously - cleanup happens via destructor
+ 	gpointer result = generic_image_worker(args);
+ 	retval = GPOINTER_TO_INT(result);

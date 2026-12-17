@@ -371,3 +371,53 @@ dialog p { margin: 0 0 12px; }
 .datos dd { margin: 0; overflow-wrap: anywhere; }
 
 [hidden] { display: none !important; }
+
+/* Edición (E10): vista previa con aviso de «Calculando…» encima y deslizadores */
+.previa-edicion { position: relative; margin-top: 10px; border-radius: 10px; overflow: hidden; background: #000; min-height: 120px; }
+/* la vista previa queda arriba mientras se mueven los deslizadores */
+.fija-edicion { position: sticky; top: 0; z-index: 5; }
+#editar-previa { display: block; width: 100%; height: auto; max-height: 36dvh; object-fit: contain; }
+#editar-previa:not([src]) { aspect-ratio: 3 / 2; }
+.calculando {
+  position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 99px; font-size: .8rem;
+  background: color-mix(in srgb, var(--fondo) 80%, transparent); color: var(--texto); border: 1px solid var(--borde);
+}
+.calculando[hidden] { display: none; }
+#editar-error { white-space: normal; }
+#editar-error pre { margin: 6px 0 0; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue); }
+#editar-metodo { margin: 12px 0 4px; }
+#editar-estirado .script-siril { margin-bottom: 14px; }
+.controles-edicion { display: grid; gap: 14px; margin: 14px 0; }
+.deslizador { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+.deslizador label { font-size: .9rem; color: var(--texto); }
+.deslizador output { font-variant-numeric: tabular-nums; color: var(--tenue); font-size: .9rem; }
+/* dibujados a mano: los nativos tienen grises propios que romperían el modo rojo */
+.deslizador input[type="range"] {
+  grid-column: 1 / -1; width: 100%; margin: 0; height: 32px; background: transparent;
+  -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: pan-y;
+}
+.deslizador input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--borde); }
+.deslizador input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--borde); }
+.deslizador input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%;
+  background: var(--acento); border: 3px solid var(--tarjeta);
+}
+.deslizador input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--acento); border: 3px solid var(--tarjeta); }
+.deslizador input[type="range"]:focus-visible { outline: none; }
+.deslizador input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--acento-texto), 0 0 0 5px var(--acento); }
+.opcion-edicion { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .9rem; }
+.opcion-edicion input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin: 0; flex: none; cursor: pointer;
+  border: 2px solid var(--tenue); border-radius: 6px; background: var(--tarjeta); display: grid; place-items: center;
+}
+.opcion-edicion input[type="checkbox"]:checked { background: var(--acento); border-color: var(--acento); }
+.opcion-edicion input[type="checkbox"]:checked::after { content: "✓"; color: var(--acento-texto); font-size: 15px; font-weight: 700; line-height: 1; }
+.opcion-edicion input[type="checkbox"]:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.opcion-edicion .elegir-tipo { flex: 1 1 100%; }
+.opcion-edicion .etiqueta { margin: 0; }
+/* «Editar» al lado del nombre: así el visor sigue cabiendo en la pantalla */
+.visor-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.visor-cabecera > div { min-width: 0; }
+.visor-cabecera .nota { margin-bottom: 0; }
+.visor-cabecera .nota:empty { display: none; }
+#visor-editar { flex: none; }

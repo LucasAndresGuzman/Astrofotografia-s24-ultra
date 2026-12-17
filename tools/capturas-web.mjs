@@ -738,6 +738,97 @@ async function flujoVisor(pagina, pref, tema, tactil) {
   await capturar(pagina, `${pref}-visor-vacio`, tema);
 }
 
+// ── Edición 1: estirado (E10) sobre el resultado de Pléyades ────────────────
+async function flujoEdicion(pagina, pref, tema) {
+  const previaLista = (n) => pagina.waitForFunction((k) => {
+    const i = document.getElementById('editar-previa');
+    return i.dataset.listo === 'si' && Number(i.dataset.previas) >= k;
+  }, n);
+  const lineas = () => pagina.evaluate(() => SirilSimulado.lineas.splice(0));
+  await pagina.goto(`${url}#/proyectos`);
+  await listaLista(pagina);
+  await pagina.click('.proyecto a.abrir:has-text("Pléyades")');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Pléyades' && !document.getElementById('ir-editar').hidden);
+  const id = await pagina.evaluate(() => location.hash.split('/').pop());
+  const cd = `cd /opfs/proyectos/${id}`;
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
+  await pagina.click('#ir-editar');
+  await pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-cuerpo[data-listo="si"]', { state: 'attached' });
+  await previaLista(1);
+  igualTexto(await lineas(), [cd, 'load resultado', 'resample -maxdim=1024', 'save edicion-base', 'close',
+    cd, 'load edicion-base', 'autostretch -linked -2.8 0.25', 'savejpg edicion-previa 90', 'close'],
+  'edición: copia reducida del resultado y vista previa con el automático');
+  igualTexto([await pagina.textContent('#editar-nombre'), await pagina.textContent('#editar-estado'),
+    await pagina.getAttribute('#editar-metodo [aria-pressed="true"]', 'data-valor'), await pagina.textContent('#editar-comandos'),
+    await pagina.$$eval('#editar-controles output', (l) => l.map((x) => x.textContent)), await pagina.isChecked('#editar-enlazado'),
+    await pagina.isHidden('#editar-calculando'), await pagina.getAttribute('.navegacion a[data-vista="proyectos"]', 'aria-current')],
+  ['Pléyades', 'Vista previa reducida a 1024×683; «Aplicar» trabaja con el resultado entero (1200×800).', 'auto',
+    'autostretch -linked -2.8 0.25', ['-2,8 σ', '0,25'], true, true, 'page'], 'edición: valores de Siril por defecto');
+
+  // asinh: al soltar el deslizador se calcula enseguida
+  await pagina.click('#editar-metodo [data-valor="asinh"]');
+  await previaLista(2);
+  await pagina.fill('#editar-fuerza', '700');
+  await previaLista(3);
+  igualTexto([await pagina.textContent('#editar-comandos'), (await lineas()).filter((l) => /^asinh/.test(l)),
+    await pagina.$$eval('#editar-controles output', (l) => l.map((x) => x.textContent))],
+  ['asinh -human 126 0', ['asinh -human 50 0', 'asinh -human 126 0'], ['126', '0,000']], 'asinh: deslizador logarítmico y vista previa al soltar');
+  await capturar(pagina, `${pref}-editar-asinh`, tema);
+
+  // GHT: LP empuja a SP (Siril exige LP ≤ SP ≤ HP); color por canal
+  await pagina.click('#editar-metodo [data-valor="ght"]');
+  await previaLista(4);
+  await pagina.fill('#editar-LP', '300');
+  await previaLista(5);
+  await pagina.click('#editar-controles [data-valor="independiente"]');
+  await previaLista(6);
+  igualTexto(await pagina.textContent('#editar-comandos'), 'ght -D=3 -B=5 -SP=0.15 -LP=0.15 -HP=1 -independent', 'GHT: LP empuja SP y modo de color');
+  await capturar(pagina, `${pref}-editar-ght`, tema);
+
+  // un fallo de Siril se explica y no deja la pantalla colgada
+  await lineas();
+  await pagina.evaluate(() => SirilSimulado.fallarEn(/^ght/));
+  await pagina.fill('#editar-D', '500');
+  await pagina.waitForSelector('#editar-error:not([hidden])');
+  comprobar((await pagina.textContent('#editar-error-titulo')).startsWith('No se pudo calcular la vista previa: Siril no pudo ejecutar «ght -D=5') &&
+    !(await pagina.isDisabled('#editar-aplicar')), 'edición: un fallo de Siril se explica');
+  await pagina.fill('#editar-D', '394');   // 0,1 + 9,9 · 0,394 = 4,0
+  await previaLista(7);
+  comprobar(await pagina.isHidden('#editar-error'), 'edición: el error se quita con la siguiente vista previa');
+
+  // aplicar al resultado entero
+  await lineas();
+  await pagina.click('#editar-aplicar');
+  await pagina.waitForSelector('#editar-resultado:not([hidden])');
+  const ght = 'ght -D=4 -B=5 -SP=0.15 -LP=0.15 -HP=1 -independent';
+  igualTexto([await lineas(), await pagina.textContent('#editar-resultado')],
+    [[cd, 'load resultado', ght, 'save editado', 'savejpg vista 90', 'close'],
+      'Aplicado al resultado: GHT · fuerza (d) 4 · concentración (b) 5 · punto de simetría (sp) 0,15 · proteger sombras (lp) 0,15 · proteger luces (hp) 1. Guardado como editado.fit; el visor ya lo muestra.'],
+  'aplicar: el resultado entero con los mismos comandos');
+  const guardado = await pagina.evaluate(async (i) => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const a = await AlmacenOpfs.abrir();
+    return { json: JSON.parse(await a.leerTexto(`proyectos/${i}/edicion.json`)), editado: await a.existe(`proyectos/${i}/editado.fit`) };
+  }, id);
+  igualTexto([guardado.editado, guardado.json.metodo, guardado.json.aplicado.comandos, guardado.json.valores.asinh.fuerza],
+    [true, 'ght', [ght], 126], 'aplicar: editado.fit y edicion.json en el proyecto');
+  const bajada = pagina.waitForEvent('download');
+  await pagina.click('#editar-bajar');
+  igualTexto((await bajada).suggestedFilename(), 'Pleyades editado.fit', 'aplicar: descargar el FITS editado');
+  await pagina.click('#editar-ver');
+  await pagina.waitForSelector('.vista[data-vista="visor"]:not([hidden]) #visor-marco[data-listo="si"]', { state: 'attached' });
+  comprobar(await pagina.textContent('#visor-datos') === '1200×800 px · editado (GHT)' &&
+    (await pagina.getAttribute('#visor-datos', 'title')).startsWith('GHT · fuerza (d) 4'), 'visor: muestra la edición aplicada');
+
+  // al volver (también tras recargar) están los valores guardados
+  await pagina.reload();
+  await pagina.click('#visor-editar');
+  await pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-cuerpo[data-listo="si"]', { state: 'attached' });
+  igualTexto([await pagina.getAttribute('#editar-metodo [aria-pressed="true"]', 'data-valor'), await pagina.textContent('#editar-comandos')],
+    ['ght', ght], 'edición: al recargar sigue donde estaba');
+  await previaLista(1);
+}
+
 function igualTexto(a, b, texto) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
@@ -806,6 +897,7 @@ try {
       await flujoMiniaturas(pagina, pref, tema);
       await flujoProcesado(pagina, pref, tema);
       await flujoVisor(pagina, pref, tema, Boolean(opciones.hasTouch));
+      await flujoEdicion(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

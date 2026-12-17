@@ -12,7 +12,8 @@
 //   lineas               todos los comandos recibidos, en orden (E8)
 // Lleva la carpeta actual (cd) y guarda lo que «escribe» Siril con su ruta absoluta; al
 // convertir cuenta las tomas que haya de verdad en el OPFS de la página (proyectos, E8).
-// resultado.fit y vista.jpg se escriben también en el OPFS de verdad (visor, E9).
+// resultado.fit y vista.jpg se escriben también en el OPFS de verdad (visor, E9), igual que lo
+// que se guarda con save (edición, E10). El último estirado cambia el brillo de los JPEG.
 (() => {
   const control = { pausa: null, fallo: null, esperando: null, cancelado: false };
   globalThis.SirilSimulado = {
@@ -77,14 +78,15 @@
   }
 
   // imagen "apilada" de prueba: cielo con estrellas y una nebulosa, siempre la misma
-  async function jpegDePrueba(ancho = 1200, alto = 800) {
+  // brillo: lo cambia el último estirado (E10), para que la vista previa de la edición se mueva
+  async function jpegDePrueba(ancho = 1200, alto = 800, brillo = 1) {
     const c = new OffscreenCanvas(ancho, alto);
     const g = c.getContext('2d');
     g.fillStyle = '#05070c';
     g.fillRect(0, 0, ancho, alto);
     const neb = g.createRadialGradient(ancho * .55, alto * .45, 10, ancho * .55, alto * .45, alto * .45);
-    neb.addColorStop(0, 'rgba(255,120,150,.55)');
-    neb.addColorStop(.5, 'rgba(90,110,220,.25)');
+    neb.addColorStop(0, `rgba(255,120,150,${Math.min(1, .55 * brillo)})`);
+    neb.addColorStop(.5, `rgba(90,110,220,${Math.min(1, .25 * brillo)})`);
     neb.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = neb;
     g.fillRect(0, 0, ancho, alto);
@@ -92,7 +94,7 @@
     const azar = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
     for (let i = 0; i < 400; i++) {
       const x = azar() * ancho, y = azar() * alto, r = .6 + azar() ** 4 * 3.5;
-      const b = Math.round(150 + azar() * 105);
+      const b = Math.min(255, Math.round((150 + azar() * 105) * brillo));
       g.fillStyle = `rgb(${b},${b},${Math.min(255, b + 20)})`;
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
@@ -110,6 +112,7 @@
     #archivos = new Map();   // ruta absoluta → datos
     #fotos = 0;
     #dir = this.carpeta;
+    #brillo = 1;   // del último estirado desde el último load (E10)
 
     static async crear() { return new MotorSimulado(); }
 
@@ -158,10 +161,20 @@
         this.#archivos.set(r, fitsDePrueba(1200, 800));
         if (r.endsWith('/resultado.fit')) await escribirOpfs(r, this.#archivos.get(r));
       }
+      if (orden === 'load') this.#brillo = 1;
+      if (orden === 'autostretch') this.#brillo = Number(args.filter((a) => !a.startsWith('-') || /^-\d/.test(a))[1] ?? 0.25) / 0.25;
+      if (orden === 'asinh') this.#brillo = 0.6 + 0.2 * Math.log10(Number(args.find((a) => !a.startsWith('-'))));
+      if (orden === 'ght') this.#brillo = 0.5 + Number(args.find((a) => a.startsWith('-D=')).slice(3)) / 6;
+      if (orden === 'save') {
+        const r = unir(this.#dir, `${args[0]}.fit`);
+        this.#archivos.set(r, fitsDePrueba(1200, 800));
+        await escribirOpfs(r, this.#archivos.get(r));
+        reg.push(this.#registro(`Saving FITS: file ${args[0]}.fit, 3 layer(s), 1200x800 pixels, 32 bits`));
+      }
       if (orden === 'load') reg.push(this.#registro(`Reading FITS: file ${args[0]}.fit, 1 layer(s), 1200x800 pixels`));
       if (orden === 'savejpg') {
         const r = unir(this.#dir, `${args[0]}.jpg`);
-        this.#archivos.set(r, await jpegDePrueba());
+        this.#archivos.set(r, await jpegDePrueba(1200, 800, this.#brillo));
         await escribirOpfs(r, this.#archivos.get(r));
       }
       if (orden === 'savepng') this.#archivos.set(unir(this.#dir, `${args[0]}.png`), new Uint8Array(64));

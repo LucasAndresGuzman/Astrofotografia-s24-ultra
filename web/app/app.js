@@ -13,6 +13,7 @@ import { iniciarProyecto } from './vista-proyecto.js';
 import { generarScript } from './script-siril.js';
 import { iniciarProcesar } from './vista-procesar.js';
 import { iniciarVisor } from './vista-visor.js';
+import { iniciarEditar } from './vista-editar.js';
 import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 
 const $ = (id) => document.getElementById(id);
@@ -307,6 +308,7 @@ async function arrancar() {
   iniciarProyecto(almacen);
   iniciarProcesar(almacen);
   iniciarVisor(almacen);
+  iniciarEditar(almacen);
   alCambiar(actualizarBotones);
   try {
     // OPFS por defecto (W11b): las fotos y los intermedios quedan en el disco del navegador y

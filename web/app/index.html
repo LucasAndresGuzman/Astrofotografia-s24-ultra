@@ -72,6 +72,7 @@
     <div class="botones">
       <a id="ir-procesar" class="boton primario" href="#/procesar">Procesar</a>
       <a id="ir-visor" class="boton" href="#/visor" hidden>Ver resultado</a>
+      <a id="ir-editar" class="boton" href="#/editar" hidden>Editar</a>
     </div>
     <p id="nota-procesar" class="nota" hidden>Para procesar hacen falta al menos 2 tomas de luz.</p>
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
@@ -196,8 +197,11 @@
   <div class="vista" data-vista="visor" hidden>
   <section class="tarjeta visor" aria-labelledby="visor-nombre">
     <a id="visor-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
-    <h2 id="visor-nombre"></h2>
-    <p id="visor-datos" class="nota"></p>
+    <div class="visor-cabecera">
+      <div><h2 id="visor-nombre"></h2>
+        <p id="visor-datos" class="nota"></p></div>
+      <a id="visor-editar" class="boton" href="#/editar" hidden>Editar</a>
+    </div>
     <div id="visor-marco" class="visor-marco" tabindex="0" role="img"
       aria-label="Resultado. Pellizca o usa la rueda para acercar, arrastra para moverte; teclas + − 0 1 y flechas.">
       <img id="visor-img" alt="" draggable="false" hidden>
@@ -214,6 +218,52 @@
     </div>
     <p class="nota ayuda-visor">Pellizca o usa la rueda para acercar, arrastra para moverte y toca dos veces para
       pasar de la imagen entera a 1:1.</p>
+    </div>
+  </section>
+  </div>
+
+  <!-- ── Vista: editar el resultado (#/editar/<id>; E10) ─────────────────── -->
+  <div class="vista" data-vista="editar" hidden>
+  <section class="tarjeta fija-edicion" aria-labelledby="editar-nombre">
+    <a id="editar-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
+    <h2 id="editar-nombre"></h2>
+    <p id="editar-vacio" class="nota vacio-visor" hidden><span id="editar-vacio-texto"></span>
+      <a id="editar-ir-procesar" class="boton primario" href="#/procesar">Procesar</a></p>
+    <div id="editar-cuerpo" hidden>
+      <div class="previa-edicion">
+        <img id="editar-previa" alt="Vista previa del resultado con el estirado elegido">
+        <span id="editar-calculando" class="calculando" role="status">Preparando la vista previa…</span>
+      </div>
+      <p id="editar-estado" class="nota"></p>
+      <p id="editar-ocupado" class="nota aviso-suave" hidden></p>
+      <div id="editar-error" class="aviso" role="alert" hidden>
+        <strong id="editar-error-titulo"></strong>
+        <pre id="editar-error-detalle"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="editar-estirado" class="tarjeta" aria-labelledby="t-estirado">
+    <h2 id="t-estirado">Estirado</h2>
+    <p class="nota">El resultado es lineal: el estirado aclara las partes débiles sin quemar las estrellas.</p>
+    <div id="editar-metodo" class="elegir-tipo tres" role="group" aria-label="Método de estirado">
+      <button type="button" data-valor="auto" aria-pressed="false" title="Estirado automático de Siril (MTF)">Automático</button>
+      <button type="button" data-valor="asinh" aria-pressed="false" title="Arcoseno hiperbólico: conserva el color">Asinh</button>
+      <button type="button" data-valor="ght" aria-pressed="false" title="Estirado hiperbólico generalizado">GHT</button>
+    </div>
+    <div id="editar-controles" class="controles-edicion"></div>
+    <details class="script-siril">
+      <summary>Comando de Siril</summary>
+      <pre id="editar-comandos"></pre>
+    </details>
+    <div class="botones">
+      <button id="editar-aplicar" class="primario" type="button" disabled>Aplicar al resultado</button>
+      <button id="editar-restablecer" type="button">Valores por defecto</button>
+    </div>
+    <p id="editar-resultado" class="nota resultado-importar" role="status" hidden></p>
+    <div class="botones">
+      <button id="editar-bajar" type="button" hidden>Descargar FITS editado</button>
+      <a id="editar-ver" class="boton" href="#/visor" hidden>Ver en grande</a>
     </div>
   </section>
   </div>
