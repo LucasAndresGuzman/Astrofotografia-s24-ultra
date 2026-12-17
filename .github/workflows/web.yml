@@ -115,14 +115,14 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor y edición; E2-E10)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor y edición; E2-E11)
         run: tools/test-proyectos.sh
 
       # referencia nativa con los mismos parches que el motor wasm (unos 2 minutos)
-      - name: siril-cli para Linux (referencia de E10)
+      - name: siril-cli para Linux (referencia de E10 y E11)
         run: tools/build-siril-linux.sh
 
-      - name: Edición con el motor real igual a siril-cli (E10)
+      - name: Edición con el motor real igual a siril-cli (E10 y E11)
         run: tools/test-edicion-web.sh
 
       - name: Sitio publicable

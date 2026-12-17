@@ -1,0 +1,204 @@
+Asunto: comando «curves» para scripts y «satu» síncrono.
+
+1. Siril solo tenía las curvas en la interfaz gráfica (filters/curve_transform.c, motor
+   VeraLux). Se añade el comando
+     curves [-algo=cubic|linear|akima] [-channel=rgbk|r|g|b|l|c|s] x,y x,y ... [-mask]
+   que arma los mismos parámetros que la herramienta gráfica y aplica apply_curve() con
+   generic_image_worker, de forma síncrona. Cada -channel= empieza la lista de puntos de
+   ese canal (rgbk por defecto); los puntos van en [0, 1], con x creciente, al menos 2.
+   Lo necesita la edición de la app (E11), que no tiene GTK.
+2. process_satu() tenía el mismo fallo que asinh (0010): lanzaba el trabajo en otro hilo
+   y leía args->retval enseguida. Ahora llama al trabajo directamente.
+Candidato a upstream.
+
+--- a/src/core/command.c
++++ b/src/core/command.c
+@@ -101,6 +101,7 @@
+ #include "filters/banding.h"
+ #include "filters/clahe.h"
+ #include "filters/cosmetic_correction.h"
++#include "filters/curve_transform.h"
+ #include "filters/deconvolution/deconvolution.h"
+ #include "filters/epf.h"
+ #include "filters/fft.h"
+@@ -363,14 +364,12 @@
+ 	args->for_preview = FALSE;
+ 	args->for_roi = FALSE;
+ 
+-	/* Run synchronously */
++	/* Run synchronously by calling the worker directly, as autostretch does. It
++	 * used to be started in a new thread and args->retval was read right away,
++	 * while the worker was still running or after it had freed args. */
+ 	gui_iface.set_busy(TRUE);
+-	if (!start_in_new_thread(generic_image_worker, args)) {
+-		free_generic_img_args(args);
+-		return CMD_GENERIC_ERROR;
+-	}
+-
+-	int retval = args->retval;
++	gpointer result = generic_image_worker(args);
++	int retval = GPOINTER_TO_INT(result);
+ 
+ 	if (retval != 0) {
+ 		siril_log_error(_("Saturation enhancement failed\n"));
+@@ -4374,6 +4373,130 @@
+ 	return CMD_OK;
+ }
+ 
++/* curves [-algo=cubic|linear|akima] [-channel=rgbk|r|g|b|l|c|s] x,y x,y ... [-mask]
++ * Applies the curves of the GUI tool (filters/curve_transform.c) from a script.
++ * Each -channel= starts the point list of that channel (rgbk by default); points
++ * are x,y pairs in [0, 1] with x strictly increasing, at least 2 per channel. */
++int process_curves(int nb) {
++	static const char *chan_names[CHAN_COUNT] = { "rgbk", "r", "g", "b", "l", "c", "s" };
++	struct curve_params *params = new_curve_params();
++	if (!params) {
++		PRINT_ALLOC_ERR;
++		return CMD_ALLOC_ERROR;
++	}
++	params->algorithm = CUBIC_SPLINE;
++	gboolean use_mask = FALSE, given[CHAN_COUNT] = { FALSE };
++	int chan = CHAN_RGB_K;
++
++	for (int i = 1; i < nb; i++) {
++		const char *w = word[i];
++		if (g_str_has_prefix(w, "-algo=")) {
++			const char *a = w + 6;
++			if (!g_ascii_strcasecmp(a, "cubic")) params->algorithm = CUBIC_SPLINE;
++			else if (!g_ascii_strcasecmp(a, "linear")) params->algorithm = LINEAR;
++			else if (!g_ascii_strcasecmp(a, "akima")) params->algorithm = AKIMA_SPLINE;
++			else {
++				siril_log_error(_("Unknown curve algorithm %s, aborting.\n"), a);
++				goto arg_error;
++			}
++		} else if (g_str_has_prefix(w, "-channel=")) {
++			chan = -1;
++			for (int c = 0; c < CHAN_COUNT; c++)
++				if (!g_ascii_strcasecmp(w + 9, chan_names[c])) chan = c;
++			if (chan < 0) {
++				siril_log_error(_("Unknown curve channel %s, aborting.\n"), w + 9);
++				goto arg_error;
++			}
++			if (given[chan]) {
++				siril_log_error(_("Curve channel %s given twice, aborting.\n"), w + 9);
++				goto arg_error;
++			}
++			given[chan] = TRUE;
++		} else if (!strcmp(w, "-mask")) {
++			use_mask = TRUE;
++		} else {
++			gchar *end;
++			double x = g_ascii_strtod(w, &end);
++			if (end == w || *end != ',') {
++				siril_log_error(_("Invalid curve point %s, expected x,y\n"), w);
++				goto arg_error;
++			}
++			const char *ys = end + 1;
++			double y = g_ascii_strtod(ys, &end);
++			if (end == ys || *end != '\0') {
++				siril_log_error(_("Invalid curve point %s, expected x,y\n"), w);
++				goto arg_error;
++			}
++			if (x < 0.0 || x > 1.0 || y < 0.0 || y > 1.0) {
++				siril_log_error(_("Curve points must be in [0, 1]: %s\n"), w);
++				goto arg_error;
++			}
++			GList *last = g_list_last(params->channels[chan].points);
++			if (last && x <= ((point *) last->data)->x) {
++				siril_log_error(_("Curve points must have increasing x: %s\n"), w);
++				goto arg_error;
++			}
++			if (g_list_length(params->channels[chan].points) >= MAX_POINTS) {
++				siril_log_error(_("Too many curve points (max %d)\n"), MAX_POINTS);
++				goto arg_error;
++			}
++			point *p = g_new(point, 1);
++			p->x = x;
++			p->y = y;
++			params->channels[chan].points = g_list_append(params->channels[chan].points, p);
++			given[chan] = TRUE;
++		}
++	}
++
++	gboolean any = FALSE;
++	for (int c = 0; c < CHAN_COUNT; c++) {
++		if (!given[c]) continue;
++		if (g_list_length(params->channels[c].points) < 2) {
++			siril_log_error(_("Curve channel %s needs at least 2 points\n"), chan_names[c]);
++			goto arg_error;
++		}
++		params->channels[c].active = TRUE;
++		any = TRUE;
++	}
++	if (!any) {
++		siril_log_error(_("No curve points given\n"));
++		goto arg_error;
++	}
++	params->fit = gfit;
++	params->verbose = FALSE;
++	params->for_preview = FALSE;
++
++	struct generic_img_args *args = calloc(1, sizeof(struct generic_img_args));
++	if (!args) {
++		PRINT_ALLOC_ERR;
++		free_curve_params(params);
++		return CMD_ALLOC_ERROR;
++	}
++	args->fit = gfit;
++	args->op = &op_desc_curves;
++	args->idle_function = NULL;
++	args->command_updates_gfit = TRUE;
++	args->command = TRUE;
++	args->verbose = FALSE;
++	args->user = params;
++	args->max_threads = com.max_thread;
++	args->mask_aware = use_mask;
++	args->for_preview = FALSE;
++	args->for_roi = FALSE;
++
++	gui_iface.set_busy(TRUE);
++	gpointer result = generic_image_worker(args);
++	if (GPOINTER_TO_INT(result) != 0) {
++		siril_log_error(_("Curve transformation failed\n"));
++		return CMD_GENERIC_ERROR;
++	}
++	return CMD_OK;
++
++arg_error:
++	free_curve_params(params);
++	return CMD_ARG_ERROR;
++}
++
+ int process_clahe(int nb) {
+ 	gchar *end;
+ 	double clip_limit = g_ascii_strtod(word[1], &end);
+--- a/src/core/command.h
++++ b/src/core/command.h
+@@ -41,6 +41,7 @@
+ int	process_autostretch_mask(int nb);
+ int	process_autoghs(int nb);
+ int	process_asinh(int nb);
++int	process_curves(int nb);
+ 
+ int	process_bg(int nb);
+ int	process_bgnoise(int nb);
+--- a/src/core/command_list.h
++++ b/src/core/command_list.h
+@@ -42,6 +42,7 @@
+ 	{"cosme", 1, "cosme [filename].lst", process_cosme, STR_COSME, TRUE, REQ_CMD_SINGLE_IMAGE},
+ 	{"cosme_cfa", 1, "cosme_cfa [filename].lst", process_cosme, STR_COSME_CFA, TRUE, REQ_CMD_SINGLE_IMAGE | REQ_CMD_FOR_CFA},
+ 	{"crop", 0, "crop [x y width height]", process_crop, STR_CROP, TRUE, REQ_CMD_SINGLE_IMAGE},
++	{"curves", 1, "curves [-algo=cubic|linear|akima] [-channel=rgbk|r|g|b|l|c|s] x,y x,y ... [-mask]", process_curves, STR_CURVES, TRUE, REQ_CMD_SINGLE_IMAGE},
+ 
+ 	{"ddp", 3, "ddp level coef sigma [-mask]", process_ddp, STR_DDP, FALSE, REQ_CMD_SINGLE_IMAGE},
+ 	{"denoise", 0, "denoise [-nocosmetic] [-mod=m] [ -vst | -da3d | -sos=n [-rho=r] ] [-indep] [-mask]", process_denoise, STR_DENOISE, TRUE, REQ_CMD_SINGLE_IMAGE},
+--- a/src/core/command_def.h
++++ b/src/core/command_def.h
+@@ -37,6 +37,7 @@
+ #define STR_COSME N_("Applies the local mean to a set of pixels on the loaded image (cosmetic correction). The coordinates of these pixels are in a text file [.lst file], the FIND_HOT command can also create it for single hot pixels, but manual operation is needed to remove rows or columns. COSME is adapted to correct residual hot and cold pixels after calibration.\nInstead of providing the list of bad pixels, it's also possible to detect them in the current image using the FIND_COSME command")
+ #define STR_COSME_CFA N_("Same function as COSME but applying to RAW CFA images")
+ #define STR_CROP N_("Crops to a selected area of the loaded image.\n\nIf a selection is active, no further arguments are required. Otherwise, or in scripts, arguments have to be given, with <b>x</b> and <b>y</b> being the coordinates of the top left corner, and <b>width</b> and <b>height</b> the size of the selection. Alternatively, the selection can be made using the BOXSELECT command")
++#define STR_CURVES N_("Applies a curve to the loaded image, as the Curves tool does. The points are <b>x,y</b> pairs in [0, 1] with increasing x, at least 2 per channel. <b>-channel=</b> selects the channel the points that follow apply to: rgbk (all, default), r, g, b, l (CIE L*), c (chroma) or s (HSV saturation); several channels can be given. <b>-algo=</b> selects the interpolation: cubic (default), linear or akima. This command is mask-aware and will obey the mask if and only if the <b>-mask</b> flag is provided")
+ 
+ #define STR_DDP N_("Performs a DDP (digital development processing) on the loaded image, as described first by Kunihiko Okano. This implementation is the one described in IRIS.\n\nIt combines a linear distribution on low levels (below <b>level</b>) and a non-linear one on high levels.\nIt uses a Gaussian filter of standard deviation <b>sigma</b> and multiplies the resulting image by <b>coef</b>. Typical values for <b>sigma</b> are within 0.7 and 2. The level argument should be in the range [0, 65535] for 16-bit images and may be given either in the range [0, 1] or [0, 65535] for 32-bit images in which case it will be scaled automatically. This command is mask-aware and will obey the mask if and only if the <b>-mask</b> flag is provided")
+ #define STR_DENOISE N_("Denoises the image using the non-local Bayesian algorithm described by <a href=\"https://www.ipol.im/pub/art/2013/16\">Lebrun, Buades and Morel</a>.\n\nIt is strongly recommended to apply cosmetic correction to remove salt and pepper noise before running denoise, and by default this command will apply cosmetic correction automatically. However, if this has already been carried out earlier in the workflow it may be disabled here using the optional command <b>-nocosmetic</b>.\n\nAn optional argument <b>-mod=m</b> may be given, where 0 &lt;= m &lt;= 1. The output pixel is computed as : <i>out=m x d + (1 − m) x in</i>, where <i>d</i> is the denoised pixel value. A modulation value of 1 will apply no modulation. If the parameter is omitted, it defaults to 1.\n\nThe optional argument <b>-vst</b> can be used to apply the generalised Anscombe variance stabilising transform prior to NL-Bayes. This is useful with photon-starved images such as single subs, where the noise follows a Poisson or Poisson-Gaussian distribution rather than being primarily Gaussian. It cannot be used in conjunction with DA3D or SOS, and for denoising stacked images it is usually not beneficial.\n\nThe optional argument <b>-da3d</b> can be used to enable Data-Adaptive Dual Domain Denoising (DA3D) as a final stage denoising algorithm. This uses the output of BM3D as a guide image to refine the denoising. It improves detail and reduces staircasing artefacts.\n\nThe optional argument <b>-sos=<i>n</i></b> can be used to enable Strengthen-Operate-Subtract (SOS) iterative denoise boosting, with the number of iterations specified by n. In particular, this booster may produce better results if the un-boosted NL-Bayes algorithm produces artefacts in background areas. If both -da3d and -sos=n are specified, the last to be specified will apply.\n\nThe optional argument <b>-rho=r</b> may be specified, where 0 &lt; r &lt; 1. This is used by the SOS booster to determine the amount of noisy image added in to the intermediate result between each iteration. If -sos=n is not specified then the parameter is ignored.\n\nThe default is not to apply DA3D or SOS, as the improvement in denoising is usually relatively small and these techniques requires additional processing time.\n\nIn very rare cases, blocky coloured artefacts may be found in the output when denoising colour images. The optional argument <b>-indep</b> can be used to prevent this by denoising each channel separately. This is slower but will eliminate artefacts. This command is mask-aware and will obey the mask if and only if the <b>-mask</b> flag is provided")

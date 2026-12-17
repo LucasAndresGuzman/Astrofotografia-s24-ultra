@@ -1,10 +1,11 @@
-// test-edicion-web.mjs — la pantalla de edición (E10) con el motor wasm real, en Chromium.
+// test-edicion-web.mjs — la pantalla de edición (E10, E11) con el motor wasm real, en Chromium.
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Uso (lo llama tools/test-edicion-web.sh): node tools/test-edicion-web.mjs URL SALIDA
 //   En URL/prueba/entrada.fit está la imagen lineal (tools/edicion-siril.py lineal). Crea un
 //   proyecto con ella como resultado.fit, abre «Editar» y para cada caso mueve los
 //   deslizadores y botones como lo haría alguien, comprueba el comando que enseña la pantalla,
-//   aplica y descarga el FITS editado en SALIDA/web-<caso>.fit. Escribe SALIDA/casos.json
+//   aplica y descarga el FITS editado en SALIDA/web-<caso>.fit. Los casos van seguidos: cada uno
+//   parte de lo que dejó el anterior, como en la pantalla. Escribe SALIDA/casos.json
 //   ({caso: comandos}) para que el .sh los ejecute con siril-cli y compare. Comprueba además
 //   el retardo de la vista previa: arrastrar un deslizador (muchos «input» seguidos) calcula
 //   una sola vista previa. Sale con 1 al primer fallo.
@@ -42,6 +43,31 @@ const CASOS = {
   'ght-luminancia': {
     pasos: [['metodo', 'ght'], ['color', 'humano']],
     comando: 'ght -D=4 -B=3 -SP=0.03 -LP=0.005 -HP=0.9 -human',
+  },
+  // E11: fondo, color y curvas (deslizadores de cada paso: #editar-<paso>-<parámetro>)
+  'fondo-auto': {
+    pasos: [['fondo', 'auto'], ['deslizador', 'fondo-escala', 556], ['metodo', 'auto'], ['restablecer']],
+    comando: 'subsky -auto -scale=6\nautostretch -linked -2.8 0.25',
+  },
+  'fondo-poli-satu': {
+    pasos: [['fondo', 'poli'], ['deslizador', 'fondo-grado', 334], ['deslizador', 'color-saturacion', 700],
+      ['deslizador', 'color-umbral', 250]],
+    comando: 'subsky 2 -samples=20 -tolerance=1\nautostretch -linked -2.8 0.25\nsatu 0.4 0.5',
+  },
+  'curvas-rgb': {
+    pasos: [['fondo', 'no'], ['deslizador', 'color-saturacion', 500], ['deslizador', 'curvas-sombras', 200],
+      ['deslizador', 'curvas-medios', 600], ['deslizador', 'curvas-luces', 800]],
+    comando: 'autostretch -linked -2.8 0.25\ncurves 0,0 0.25,0.2 0.5,0.6 0.75,0.8 1,1',
+  },
+  'curvas-saturacion': {
+    pasos: [['boton', '#editar-curvas-controles [data-valor="saturacion"]']],
+    comando: 'autostretch -linked -2.8 0.25\ncurves -channel=s 0,0 0.25,0.2 0.5,0.6 0.75,0.8 1,1',
+  },
+  todo: {
+    pasos: [['fondo', 'auto'], ['metodo', 'ght'], ['deslizador', 'color-saturacion', 650],
+      ['boton', '#editar-curvas-controles [data-valor="luminancia"]']],
+    comando: 'subsky -auto -scale=6\nght -D=4 -B=3 -SP=0.03 -LP=0.005 -HP=0.9 -human\nsatu 0.3 0.5\n' +
+      'curves -channel=l 0,0 0.25,0.2 0.5,0.6 0.75,0.8 1,1',
   },
 };
 
@@ -102,20 +128,24 @@ try {
       if (tipo === 'metodo') {
         if (await pagina.getAttribute(`#editar-metodo [data-valor="${a}"]`, 'aria-pressed') === 'true') continue;
         await pagina.click(`#editar-metodo [data-valor="${a}"]`);
-      } else if (tipo === 'restablecer') await pagina.click('#editar-restablecer');
+      } else if (tipo === 'fondo') {
+        if (await pagina.getAttribute(`#editar-fondo-metodo [data-valor="${a}"]`, 'aria-pressed') === 'true') continue;
+        await pagina.click(`#editar-fondo-metodo [data-valor="${a}"]`);
+      } else if (tipo === 'boton') await pagina.click(a);
+      else if (tipo === 'restablecer') await pagina.click('#editar-restablecer');
       else if (tipo === 'deslizador') await pagina.fill(`#editar-${a}`, String(b));
       else if (tipo === 'casilla') await pagina.setChecked(`#editar-${a}`, b);
       else if (tipo === 'color') await pagina.click(`#editar-controles [data-valor="${a}"]`);
       await previaLista(n + 1);
     }
     const comando = await pagina.textContent('#editar-comandos');
-    comprobar(comando === caso.comando, `${nombre}: la pantalla da «${comando}»`);
+    comprobar(comando === caso.comando, `${nombre}: la pantalla da «${comando.replaceAll('\n', ' ; ')}»`);
     const aplicados = Number(await pagina.getAttribute('#editar-resultado', 'data-aplicados'));
     await pagina.click('#editar-aplicar');
     await pagina.waitForFunction((k) => Number(document.getElementById('editar-resultado').dataset.aplicados) > k, aplicados, { timeout: 120_000 });
     const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#editar-bajar')]);
     await descarga.saveAs(path.join(salida, `web-${nombre}.fit`));
-    casos[nombre] = [comando];
+    casos[nombre] = comando.split('\n');
     console.log(`  ·    ${nombre}: aplicado y descargado (${descarga.suggestedFilename()})`);
   }
   fs.writeFileSync(path.join(salida, 'casos.json'), JSON.stringify(casos, null, 1));

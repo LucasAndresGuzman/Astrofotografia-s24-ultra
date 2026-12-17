@@ -738,7 +738,7 @@ async function flujoVisor(pagina, pref, tema, tactil) {
   await capturar(pagina, `${pref}-visor-vacio`, tema);
 }
 
-// ── Edición 1: estirado (E10) sobre el resultado de Pléyades ────────────────
+// ── Edición: estirado (E10), fondo, color y curvas (E11) sobre el resultado de Pléyades ──
 async function flujoEdicion(pagina, pref, tema) {
   const previaLista = (n) => pagina.waitForFunction((k) => {
     const i = document.getElementById('editar-previa');
@@ -796,36 +796,61 @@ async function flujoEdicion(pagina, pref, tema) {
   await previaLista(7);
   comprobar(await pagina.isHidden('#editar-error'), 'edición: el error se quita con la siguiente vista previa');
 
+  // E11: fondo automático (antes del estirado), saturación y curvas en luminancia
+  const ght = 'ght -D=4 -B=5 -SP=0.15 -LP=0.15 -HP=1 -independent';
+  await lineas();
+  await pagina.click('#editar-fondo-metodo [data-valor="auto"]');
+  await previaLista(8);
+  igualTexto([await pagina.$$eval('#editar-fondo-controles output', (l) => l.map((x) => x.textContent)), (await lineas()).slice(2, 4)],
+    [['5,0'], ['subsky -auto -scale=5', ght]], 'fondo: el automático va antes del estirado');
+  await pagina.fill('#editar-color-saturacion', '650');   // −1 + 2 · 0,65 = 0,3
+  await previaLista(9);
+  await pagina.fill('#editar-curvas-medios', '600');
+  await previaLista(10);
+  await pagina.click('#editar-curvas-controles [data-valor="luminancia"]');
+  await previaLista(11);
+  const e11 = ['subsky -auto -scale=5', ght, 'satu 0.3 1', 'curves -channel=l 0,0 0.25,0.25 0.5,0.6 0.75,0.75 1,1'];
+  igualTexto([await pagina.textContent('#editar-comandos'), (await lineas()).slice(-6, -2),
+    await pagina.$$eval('#editar-color-controles output, #editar-curvas-controles output', (l) => l.map((x) => x.textContent)),
+    await pagina.$$eval('#editar-curva-puntos circle', (l) => l.map((c) => c.getAttribute('cy')))],
+  [e11.join('\n'), e11, ['0,30', '1,00', '0,250', '0,600', '0,750'], ['75.00', '40.00', '25.00']],
+  'color y curvas: comandos en orden, valores y la curva dibujada');
+  await capturar(pagina, `${pref}-editar-color`, tema);
+
   // aplicar al resultado entero
   await lineas();
   await pagina.click('#editar-aplicar');
   await pagina.waitForSelector('#editar-resultado:not([hidden])');
-  const ght = 'ght -D=4 -B=5 -SP=0.15 -LP=0.15 -HP=1 -independent';
   igualTexto([await lineas(), await pagina.textContent('#editar-resultado')],
-    [[cd, 'load resultado', ght, 'save editado', 'savejpg vista 90', 'close'],
-      'Aplicado al resultado: GHT · fuerza (d) 4 · concentración (b) 5 · punto de simetría (sp) 0,15 · proteger sombras (lp) 0,15 · proteger luces (hp) 1. Guardado como editado.fit; el visor ya lo muestra.'],
+    [[cd, 'load resultado', ...e11, 'save editado', 'savejpg vista 90', 'close'],
+      'Aplicado al resultado: Fondo automático · suavidad 5; GHT · fuerza (d) 4 · concentración (b) 5 · punto de simetría (sp) 0,15 · proteger sombras (lp) 0,15 · proteger luces (hp) 1; Saturación +0,3 · proteger el fondo 1; Curvas (luminancia) · 0,25 · 0,6 · 0,75. Guardado como editado.fit; el visor ya lo muestra.'],
   'aplicar: el resultado entero con los mismos comandos');
   const guardado = await pagina.evaluate(async (i) => {
     const { AlmacenOpfs } = await import('./almacen.js');
     const a = await AlmacenOpfs.abrir();
     return { json: JSON.parse(await a.leerTexto(`proyectos/${i}/edicion.json`)), editado: await a.existe(`proyectos/${i}/editado.fit`) };
   }, id);
-  igualTexto([guardado.editado, guardado.json.metodo, guardado.json.aplicado.comandos, guardado.json.valores.asinh.fuerza],
-    [true, 'ght', [ght], 126], 'aplicar: editado.fit y edicion.json en el proyecto');
+  igualTexto([guardado.editado, guardado.json.version, guardado.json.metodos, guardado.json.aplicado.comandos, guardado.json.valores.estirado.asinh.fuerza],
+    [true, 2, { fondo: 'auto', estirado: 'ght', color: 'si', curvas: 'si' }, e11, 126], 'aplicar: editado.fit y edicion.json en el proyecto');
   const bajada = pagina.waitForEvent('download');
   await pagina.click('#editar-bajar');
   igualTexto((await bajada).suggestedFilename(), 'Pleyades editado.fit', 'aplicar: descargar el FITS editado');
   await pagina.click('#editar-ver');
   await pagina.waitForSelector('.vista[data-vista="visor"]:not([hidden]) #visor-marco[data-listo="si"]', { state: 'attached' });
-  comprobar(await pagina.textContent('#visor-datos') === '1200×800 px · editado (GHT)' &&
-    (await pagina.getAttribute('#visor-datos', 'title')).startsWith('GHT · fuerza (d) 4'), 'visor: muestra la edición aplicada');
+  comprobar(await pagina.textContent('#visor-datos') === '1200×800 px · editado (GHT + fondo + color + curvas)' &&
+    (await pagina.getAttribute('#visor-datos', 'title')).startsWith('Fondo automático · suavidad 5; GHT · fuerza (d) 4'), 'visor: muestra la edición aplicada');
+  // recién abierto: un momento para que Chromium termine de dibujar la imagen (una vez de cada
+  // varias pasadas salía con un 0,1 % distinto)
+  await pagina.waitForTimeout(500);
+  await capturar(pagina, `${pref}-visor-editado`, tema);
 
   // al volver (también tras recargar) están los valores guardados
   await pagina.reload();
   await pagina.click('#visor-editar');
   await pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-cuerpo[data-listo="si"]', { state: 'attached' });
-  igualTexto([await pagina.getAttribute('#editar-metodo [aria-pressed="true"]', 'data-valor'), await pagina.textContent('#editar-comandos')],
-    ['ght', ght], 'edición: al recargar sigue donde estaba');
+  igualTexto([await pagina.getAttribute('#editar-metodo [aria-pressed="true"]', 'data-valor'),
+    await pagina.getAttribute('#editar-fondo-metodo [aria-pressed="true"]', 'data-valor'), await pagina.textContent('#editar-comandos')],
+  ['ght', 'auto', e11.join('\n')], 'edición: al recargar sigue donde estaba');
   await previaLista(1);
 }
 
@@ -834,6 +859,7 @@ function igualTexto(a, b, texto) {
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
 }
 
+let errores = [];   // de JavaScript en la página; también se muestran si la prueba se corta
 try {
   for (const [vista, opciones] of Object.entries(VISTAS)) {
     for (const tema of TEMAS) {
@@ -848,8 +874,8 @@ try {
       // fecha fija (la de los proyectos creados en la prueba); los temporizadores siguen
       await ctx.clock.setFixedTime(new Date('2026-12-14T21:30:00+01:00'));
       const pagina = await ctx.newPage();
-      const errores = [];
-      pagina.on('pageerror', (e) => errores.push(e.message));
+      errores = [];
+      pagina.on('pageerror', (e) => errores.push(process.env.PILA ? e.stack : e.message));
       pagina.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
       const pref = `${vista}-${tema}`;
 
@@ -922,6 +948,7 @@ try {
   await ctx.close();
 } catch (e) {
   console.log(`FALLO ${e.stack ?? e}`);
+  if (errores.length) console.log(`  errores de JavaScript: ${errores.join(' | ')}`);
   fallos++;
 } finally {
   await navegador.close();

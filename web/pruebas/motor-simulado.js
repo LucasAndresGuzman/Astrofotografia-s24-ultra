@@ -13,7 +13,7 @@
 // Lleva la carpeta actual (cd) y guarda lo que «escribe» Siril con su ruta absoluta; al
 // convertir cuenta las tomas que haya de verdad en el OPFS de la página (proyectos, E8).
 // resultado.fit y vista.jpg se escriben también en el OPFS de verdad (visor, E9), igual que lo
-// que se guarda con save (edición, E10). El último estirado cambia el brillo de los JPEG.
+// que se guarda con save (edición, E10). El último estirado (y las curvas, E11) cambia el brillo de los JPEG.
 (() => {
   const control = { pausa: null, fallo: null, esperando: null, cancelado: false };
   globalThis.SirilSimulado = {
@@ -165,6 +165,8 @@
       if (orden === 'autostretch') this.#brillo = Number(args.filter((a) => !a.startsWith('-') || /^-\d/.test(a))[1] ?? 0.25) / 0.25;
       if (orden === 'asinh') this.#brillo = 0.6 + 0.2 * Math.log10(Number(args.find((a) => !a.startsWith('-'))));
       if (orden === 'ght') this.#brillo = 0.5 + Number(args.find((a) => a.startsWith('-D=')).slice(3)) / 6;
+      // curvas (E11): el punto de los medios tonos aclara u oscurece
+      if (orden === 'curves') this.#brillo *= 0.5 + Number(args.find((a) => a.startsWith('0.5,'))?.slice(4) ?? 0.5);
       if (orden === 'save') {
         const r = unir(this.#dir, `${args[0]}.fit`);
         this.#archivos.set(r, fitsDePrueba(1200, 800));

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prueba E10: la pantalla de edición (estirado) con el motor wasm real da el mismo resultado
-# que siril-cli con los mismos valores.
+# Prueba E10 y E11: la pantalla de edición (estirado; fondo, color y curvas) con el motor wasm
+# real da el mismo resultado que siril-cli con los mismos valores.
 #   tools/test-edicion-web.sh     (necesita tools/build-siril-web.sh y tools/build-siril-linux.sh)
 # 1. tools/edicion-siril.py lineal: imagen lineal sintética en color (320×200, 32 bits).
 # 2. tools/test-edicion-web.mjs: en Chromium, un proyecto con ella como resultado; para cada
@@ -57,5 +57,11 @@ if python3 -I "$ROOT/tools/edicion-siril.py" comparar "$O/web-asinh.fit" "$O/cli
 else
   echo "  OK   contraprueba: asinh (página) y GHT (siril-cli) se distinguen"
 fi
+# y que quitar el fondo (E11) cambia la imagen
+if python3 -I "$ROOT/tools/edicion-siril.py" comparar "$O/web-fondo-auto.fit" "$O/cli/cli-auto-defecto.fit" --tolerancia $TOL > /dev/null; then
+  echo "  FALLO contraprueba: con y sin quitar el fondo salen iguales"; fallos=$((fallos + 1))
+else
+  echo "  OK   contraprueba: con y sin quitar el fondo se distinguen"
+fi
 [[ $fallos -eq 0 ]] || { echo "$fallos fallo(s)"; exit 1; }
-echo "E10 OK (la edición de la página da lo mismo que siril-cli)"
+echo "E10 y E11 OK (la edición de la página da lo mismo que siril-cli)"

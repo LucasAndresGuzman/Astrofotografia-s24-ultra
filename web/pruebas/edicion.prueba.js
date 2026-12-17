@@ -1,16 +1,17 @@
-// edicion.prueba.js — pruebas de los comandos de edición (E10: estirado). tools/test-proyectos.mjs
+// edicion.prueba.js — pruebas de los comandos de edición (E10: estirado; E11: fondo, color y curvas). tools/test-proyectos.mjs
 // las corre en Node y en Chromium. Que Siril (wasm en la página y siril-cli) da el mismo
 // resultado con estos comandos lo prueba tools/test-edicion-web.sh. ejecutar() → [{nombre, ok, error?}].
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { comandosEstirado, comandosEdicion, estiradoPorDefecto, ajustarGht, numero, describir, aValor, aPosicion,
-  ESTIRADOS, ErrorEdicion } from '../app/edicion.js';
+  ESTIRADOS, ErrorEdicion, PASOS, pasoPorDefecto, comandosFondo, comandosColor, comandosCurvas, puntosCurva, splineCurva,
+  resumirEdicion } from '../app/edicion.js';
 
 function igual(a, b, que) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
   if (x !== y) throw new Error(`${que}: ${x} ≠ ${y}`);
 }
-function falla(e, codigo) {
-  try { comandosEstirado(e); } catch (x) {
+function falla(e, codigo, f = comandosEstirado) {
+  try { f(e); } catch (x) {
     if (x instanceof ErrorEdicion && x.codigo === codigo) return;
     throw new Error(`esperaba ${codigo}, salió ${x.codigo ?? x.message}`);
   }
@@ -80,6 +81,73 @@ const casos = {
     igual(comandosEdicion({ estirado: { metodo: 'asinh', fuerza: 20, negro: 0.01 } }), ['asinh -human 20 0.01'], 'comandos');
     igual(describir({ ...estiradoPorDefecto('asinh'), negro: 0.01 }), 'Asinh · fuerza 50 · punto negro 0,01', 'resumen');
     try { comandosEdicion({}); throw new Error('no falló'); } catch (x) { if (x.codigo !== 'sin-estirado') throw x; }
+  },
+
+  'fondo: no quitar, automático y polinomio'() {
+    igual(comandosFondo({ metodo: 'no' }), [], 'no quitar');
+    igual(comandosFondo({ metodo: 'auto' }), ['subsky -auto -scale=5'], 'automático por defecto');
+    igual(comandosFondo({ metodo: 'auto', escala: 7.5 }), ['subsky -auto -scale=7.5'], 'automático');
+    igual(comandosFondo({ metodo: 'poli' }), ['subsky 1 -samples=20 -tolerance=1'], 'polinomio por defecto');
+    igual(comandosFondo({ metodo: 'poli', grado: 3, muestras: 12, tolerancia: 2.5 }), ['subsky 3 -samples=12 -tolerance=2.5'], 'polinomio');
+    falla({ metodo: 'auto', escala: 11 }, 'valor-no-valido', comandosFondo);
+    falla({ metodo: 'poli', grado: 5 }, 'valor-no-valido', comandosFondo);
+    falla({ metodo: 'poli', grado: 1.5 }, 'valor-no-valido', comandosFondo);
+    falla({ metodo: 'poli', muestras: 1 }, 'valor-no-valido', comandosFondo);
+    falla({ metodo: 'rbf' }, 'metodo-desconocido', comandosFondo);
+    falla({ metodo: 'auto', grado: 2 }, 'opcion-desconocida', comandosFondo);
+  },
+
+  'color: saturación y proteger el fondo; 0 no da comando'() {
+    igual(comandosColor({ metodo: 'si' }), [], 'por defecto, nada');
+    igual(comandosColor({ metodo: 'si', saturacion: 0.35 }), ['satu 0.35 1'], 'más saturación');
+    igual(comandosColor({ metodo: 'si', saturacion: -0.5, umbral: 0 }), ['satu -0.5 0'], 'menos, sin proteger');
+    const p = PASOS.color.metodos.si.parametros.saturacion;
+    igual(comandosColor({ metodo: 'si', saturacion: aValor(p, 500) }), [], 'deslizador en el centro');
+    falla({ metodo: 'si', saturacion: 1.5 }, 'valor-no-valido', comandosColor);
+    falla({ metodo: 'si', umbral: -1 }, 'valor-no-valido', comandosColor);
+  },
+
+  'curvas: tres puntos, canal y curva neutra'() {
+    igual(comandosCurvas({ metodo: 'si' }), [], 'neutra: nada');
+    igual(puntosCurva({ metodo: 'si', medios: 0.6 }), [[0, 0], [0.25, 0.25], [0.5, 0.6], [0.75, 0.75], [1, 1]], 'puntos');
+    igual(comandosCurvas({ metodo: 'si', sombras: 0.2, medios: 0.6, luces: 0.8 }),
+      ['curves 0,0 0.25,0.2 0.5,0.6 0.75,0.8 1,1'], 'RGB');
+    igual(comandosCurvas({ metodo: 'si', medios: 0.55, canal: 'luminancia' }), ['curves -channel=l 0,0 0.25,0.25 0.5,0.55 0.75,0.75 1,1'], 'luminancia');
+    igual(comandosCurvas({ metodo: 'si', luces: 0.9, canal: 'saturacion' }), ['curves -channel=s 0,0 0.25,0.25 0.5,0.5 0.75,0.9 1,1'], 'saturación');
+    const p = PASOS.curvas.metodos.si.parametros;
+    igual(comandosCurvas({ metodo: 'si', sombras: aValor(p.sombras, 250), medios: aValor(p.medios, 500), luces: aValor(p.luces, 750) }), [], 'deslizadores en su sitio');
+    falla({ metodo: 'si', medios: 1.2 }, 'valor-no-valido', comandosCurvas);
+    falla({ metodo: 'si', canal: 'verde' }, 'valor-no-valido', comandosCurvas);
+  },
+
+  'curvas: la interpolación de Siril pasa por los puntos y queda en [0, 1]'() {
+    const f = splineCurva(puntosCurva({ metodo: 'si', sombras: 0.2, medios: 0.6, luces: 0.8 }));
+    igual([0, 0.25, 0.5, 0.75, 1].map((x) => Number(f(x).toFixed(9))), [0, 0.2, 0.6, 0.8, 1], 'por los puntos');
+    const id = splineCurva(puntosCurva({ metodo: 'si' }));
+    for (let x = 0; x <= 1; x += 0.05) if (Math.abs(id(x) - x) > 1e-9) throw new Error(`neutra en ${x}: ${id(x)}`);
+    const g = splineCurva(puntosCurva({ metodo: 'si', sombras: 1, medios: 0, luces: 1 }));
+    for (let x = 0; x <= 1; x += 0.01) if (g(x) < 0 || g(x) > 1) throw new Error(`fuera de [0, 1] en ${x}`);
+  },
+
+  'edición E11: orden de los pasos, resumen y lo guardado en E10'() {
+    const ed = { fondo: { metodo: 'auto' }, estirado: { metodo: 'ght' }, color: { metodo: 'si', saturacion: 0.3 },
+      curvas: { metodo: 'si', medios: 0.6, canal: 'luminancia' } };
+    igual(comandosEdicion(ed), ['subsky -auto -scale=5', 'ght -D=3 -B=5 -SP=0.02 -LP=0 -HP=1 -human', 'satu 0.3 1',
+      'curves -channel=l 0,0 0.25,0.25 0.5,0.6 0.75,0.75 1,1'], 'fondo, estirado, color y curvas');
+    igual(resumirEdicion(ed).corto, 'GHT + fondo + color + curvas', 'resumen corto');
+    igual(resumirEdicion(ed).largo.split('; ').map((x) => x.split(' · ')[0]), ['Fondo automático', 'GHT', 'Saturación +0,3', 'Curvas (luminancia)'], 'resumen largo');
+    const neutra = Object.fromEntries(Object.keys(PASOS).map((k) => [k, pasoPorDefecto(k)]));
+    igual(comandosEdicion(neutra), ['autostretch -linked -2.8 0.25'], 'por defecto: solo el estirado');
+    igual(resumirEdicion(neutra), { corto: 'Automático', largo: 'Automático · recorte de sombras -2,8 · brillo del fondo 0,25' }, 'neutra');
+    igual(resumirEdicion({ metodo: 'ght', D: 4 }).corto, 'GHT', 'lo que guardaba E10');
+    for (const [k, paso] of Object.entries(PASOS)) {
+      for (const [m, def] of Object.entries(paso.metodos)) {
+        for (const [q, p] of Object.entries(def.parametros)) {
+          const v = aValor(p, aPosicion(p, p.defecto));
+          if (Math.abs(v - p.defecto) > p.paso * (p.log ? 2 : 0.5)) throw new Error(`${k}.${m}.${q}: ${p.defecto} → ${v}`);
+        }
+      }
+    }
   },
 };
 

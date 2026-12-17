@@ -385,8 +385,14 @@ dialog p { margin: 0 0 12px; }
 .calculando[hidden] { display: none; }
 #editar-error { white-space: normal; }
 #editar-error pre { margin: 6px 0 0; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue); }
-#editar-metodo { margin: 12px 0 4px; }
-#editar-estirado .script-siril { margin-bottom: 14px; }
+#editar-metodo, #editar-fondo-metodo { margin: 12px 0 4px; }
+/* E11: la curva, con los colores del tema (también en modo rojo) */
+.curva-edicion { display: block; width: 100%; max-width: 260px; margin: 12px auto 0; aspect-ratio: 1; }
+.curva-edicion .marco { fill: none; stroke: var(--borde); stroke-width: .8; }
+.curva-edicion .rejilla { fill: none; stroke: var(--borde); stroke-width: .4; }
+.curva-edicion .diagonal { fill: none; stroke: var(--tenue); stroke-width: .5; stroke-dasharray: 2 2; }
+.curva-edicion .linea { fill: none; stroke: var(--acento); stroke-width: 1.6; stroke-linejoin: round; }
+.curva-edicion circle { fill: var(--acento); stroke: var(--tarjeta); stroke-width: 1; }
 .controles-edicion { display: grid; gap: 14px; margin: 14px 0; }
 .deslizador { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
 .deslizador label { font-size: .9rem; color: var(--texto); }
@@ -418,6 +424,8 @@ dialog p { margin: 0 0 12px; }
 /* «Editar» al lado del nombre: así el visor sigue cabiendo en la pantalla */
 .visor-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .visor-cabecera > div { min-width: 0; }
-.visor-cabecera .nota { margin-bottom: 0; }
+.visor-cabecera .nota { margin-bottom: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* sin esto, el texto de una línea ensancharía la columna de la vista (y la tarjeta) */
+.vista[data-vista="visor"] { grid-template-columns: minmax(0, 1fr); }
 .visor-cabecera .nota:empty { display: none; }
 #visor-editar { flex: none; }

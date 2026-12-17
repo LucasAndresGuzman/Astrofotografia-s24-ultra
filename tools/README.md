@@ -66,8 +66,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   cámara, error, en curso, cancelar y terminado), y los **gestos del visor** (E9: pellizco,
   arrastre y doble toque con toques reales por CDP en móvil; rueda, arrastre y doble clic en
   escritorio; botones y teclado) y de la **edición** (E10: valores por defecto, comando de
-  cada deslizador, LP empuja a SP, error de Siril, aplicar, descarga, visor y recargar).
-  `SOLO=movil-oscuro` corre una sola combinación.
+  cada deslizador, LP empuja a SP, error de Siril, aplicar, descarga, visor y recargar; E11:
+  fondo, saturación y curvas, la curva dibujada y el visor con la edición entera).
+  `SOLO=movil-oscuro` corre una sola combinación. Si la prueba se corta, muestra los errores de
+  JavaScript de la página (`PILA=1`: con la pila).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
   - Comprueba la navegación, el tema guardado y que el modo rojo no tiene ningún píxel con
     verde o azul.
@@ -77,7 +79,7 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   proyectos (`web/pruebas/proyectos.prueba.js`), del clasificador de tomas
   (`clasificar.prueba.js`, E4), de las miniaturas (`miniaturas.prueba.js`, E5) y del
   generador de scripts de Siril (`script-siril.prueba.js`, E6 y E8) y del encuadre del visor
-  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10). Los mismos casos corren en
+  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
 - `test-procesado-web.sh` + `test-procesado-web.mjs` (E8): la pantalla de procesado con el
   motor wasm real en Chromium. Crea un proyecto, importa por la interfaz un proyecto
@@ -86,10 +88,11 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   Después abre el resultado en el visor (E9): tamaño del FITS, doble toque y dos toques
   separados con el reloj real.
   Resultados en `build/prueba-procesado/`.
-- `test-edicion-web.sh` + `test-edicion-web.mjs` (E10): la edición con el motor wasm real
-  en Chromium frente a siril-cli de Linux. Mueve los deslizadores en 5 casos (automático,
-  asinh, GHT), aplica, descarga `editado.fit`, ejecuta el mismo comando con siril-cli y
-  compara píxel a píxel (tolerancia 1e-6, con contraprueba). Comprueba también el retardo de
+- `test-edicion-web.sh` + `test-edicion-web.mjs` (E10, E11): la edición con el motor wasm real
+  en Chromium frente a siril-cli de Linux. Mueve los deslizadores en 10 casos (automático,
+  asinh, GHT; E11: fondo automático y polinomio, saturación, curvas RGB, de saturación y en
+  luminancia, y los cuatro pasos juntos), aplica, descarga `editado.fit`, ejecuta los mismos comandos con siril-cli y
+  compara píxel a píxel (tolerancia 1e-6, con dos contrapruebas). Comprueba también el retardo de
   la vista previa. Resultados en `build/prueba-edicion/`. Usa `edicion-siril.py`: `lineal`
   fabrica un FITS lineal RGB (fondo, gradiente, nebulosa, estrellas, ruido) y `comparar`
   compara dos FITS.

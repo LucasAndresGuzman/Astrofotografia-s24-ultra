@@ -31,7 +31,7 @@ const ns = informe('Node · scripts de Siril (E6)', await scripts.ejecutar());
 const encuadre = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/encuadre.prueba.js')));
 const ne = informe('Node · encuadre del visor (E9)', await encuadre.ejecutar());
 const edicion = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/edicion.prueba.js')));
-const nd = informe('Node · comandos de edición (E10)', await edicion.ejecutar());
+const nd = informe('Node · comandos de edición (E10-E11)', await edicion.ejecutar());
 
 const base = process.argv[2];
 if (base) {

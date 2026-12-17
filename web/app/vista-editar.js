@@ -1,20 +1,22 @@
-// vista-editar.js — edición del resultado, 1: estirado (E10).
+// vista-editar.js — edición del resultado: estirado (E10); fondo, color y curvas (E11).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // #/editar/<id>. El resultado del procesado (resultado.fit) es lineal y casi negro: aquí se
-// estira con Siril (automático, asinh o GHT) moviendo deslizadores.
+// le quita el gradiente del fondo, se estira con Siril (automático, asinh o GHT), se satura y
+// se le aplican curvas, moviendo deslizadores. Los cuatro pasos (PASOS de edicion.js) se
+// pintan igual: botones de método (si hay más de uno), deslizadores y opciones.
 //   - Vista previa con retardo: al abrir se guarda una copia reducida del resultado
 //     (edicion-base.fit, como mucho LADO_PREVIA px); cada cambio, cuando se deja de mover el
 //     deslizador RETARDO ms (o al soltarlo), se aplica a esa copia y se ve como JPEG. Si llega
 //     otro cambio mientras se calcula, se calcula solo el último.
 //   - «Aplicar al resultado» aplica lo mismo al resultado entero y guarda editado.fit (32 bits)
 //     y vista.jpg (la del visor). resultado.fit no se toca: se puede volver a editar.
-//   - La edición se guarda en edicion.json del proyecto (también los valores de los otros
-//     métodos), y se recupera al volver.
+//   - La edición se guarda en edicion.json del proyecto (versión 2: {metodos, valores} por paso,
+//     también los valores de los otros métodos), y se recupera al volver. Lee la versión 1 de E10.
 // Los comandos salen de edicion.js; Siril los ejecuta igual que siril-cli (tools/test-edicion-web.sh).
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
-import { ESTIRADOS, estiradoPorDefecto, comandosEdicion, ajustarGht, describir, aValor, aPosicion } from './edicion.js';
+import { PASOS, pasoPorDefecto, comandosEdicion, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
 
@@ -28,8 +30,8 @@ export function iniciarEditar(almacen) {
   let id = null;
   let ficha = null;
   let generacion = 0;
-  let valores = null;        // {auto: {...}, asinh: {...}, ght: {...}}
-  let metodo = 'auto';
+  let valores = null;        // {fondo: {no, auto, poli}, estirado: {auto, asinh, ght}, color: {si}, curvas: {si}}
+  let metodos = null;        // {fondo: 'no', estirado: 'auto', color: 'si', curvas: 'si'}
   let base = null;           // {id, dim: [w, h], previa: [w, h]} de la copia reducida lista
   let calculando = false;
   let pendiente = false;     // hay un cambio que la vista previa en pantalla aún no refleja
@@ -42,7 +44,11 @@ export function iniciarEditar(almacen) {
   let aplicado = null;       // texto del último «Aplicar» en esta visita
 
   const carpeta = () => `/opfs/proyectos/${id}`;
-  const estirado = () => ({ metodo, ...valores[metodo] });
+  const paso = (k) => ({ metodo: metodos[k], ...valores[k][metodos[k]] });
+  const edicion = () => Object.fromEntries(Object.keys(PASOS).map((k) => [k, paso(k)]));
+  // ids: los del estirado son los de E10 (editar-metodo, editar-controles, editar-<param>…)
+  const prefijo = (k) => (k === 'estirado' ? 'editar' : `editar-${k}`);
+  const catalogo = (k) => PASOS[k].metodos[metodos[k]];
   const dueño = { nombre: '', registro: () => {}, progreso: () => {} };
   const visible = () => vistaActual() === 'editar';
 
@@ -52,11 +58,15 @@ export function iniciarEditar(almacen) {
     return `${v.toFixed(dec).replace('.', ',')}${p.unidad ? ` ${p.unidad}` : ''}`;
   }
 
-  function construirControles() {
-    const m = ESTIRADOS[metodo];
+  const NOMBRES = { humano: 'Luminancia', par: 'Luminancia par', independiente: 'Por canal',
+    todos: 'RGB', luminancia: 'Luminancia', saturacion: 'Saturación' };
+
+  function construirControles(paso) {
+    const m = catalogo(paso);
+    const pre = prefijo(paso);
     const filas = [];
     for (const [k, p] of Object.entries(m.parametros)) {
-      const entrada = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, step: 1, id: `editar-${k}` });
+      const entrada = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, step: 1, id: `${pre}-${k}` });
       entrada.dataset.param = k;
       const salida = Object.assign(document.createElement('output'), { htmlFor: entrada.id });
       const etiqueta = Object.assign(document.createElement('label'), { htmlFor: entrada.id, textContent: p.etiqueta });
@@ -73,43 +83,61 @@ export function iniciarEditar(almacen) {
         const grupo = Object.assign(document.createElement('div'), { className: 'elegir-tipo tres' });
         grupo.setAttribute('role', 'group');
         grupo.setAttribute('aria-label', o.etiqueta);
-        const nombres = { humano: 'Luminancia', par: 'Luminancia par', independiente: 'Por canal' };
         for (const v of Object.keys(o.valores)) {
-          const b = Object.assign(document.createElement('button'), { type: 'button', textContent: nombres[v] ?? v });
+          const b = Object.assign(document.createElement('button'), { type: 'button', textContent: NOMBRES[v] ?? v });
           Object.assign(b.dataset, { opcion: k, valor: v });
           grupo.append(b);
         }
         fila.append(grupo);
       } else {
-        const caja = Object.assign(document.createElement('input'), { type: 'checkbox', id: `editar-${k}` });
+        const caja = Object.assign(document.createElement('input'), { type: 'checkbox', id: `${pre}-${k}` });
         caja.dataset.opcion = k;
         fila.append(caja, Object.assign(document.createElement('label'), { htmlFor: caja.id, textContent: o.etiqueta }));
       }
       filas.push(fila);
     }
-    $('editar-controles').replaceChildren(...filas);
+    if (!m.parametros || !Object.keys(m.parametros).length) {
+      filas.push(Object.assign(document.createElement('p'), { className: 'nota', textContent: 'El fondo se deja como está.' }));
+    }
+    $(`${pre}-controles`).replaceChildren(...filas);
   }
 
-  function pintarControles() {
-    const m = ESTIRADOS[metodo];
-    const v = valores[metodo];
+  function pintarControles(paso) {
+    const m = catalogo(paso);
+    const v = valores[paso][metodos[paso]];
+    const pre = prefijo(paso);
     for (const [k, p] of Object.entries(m.parametros)) {
-      const e = $(`editar-${k}`);
+      const e = $(`${pre}-${k}`);
       if (!e) continue;
       if (document.activeElement !== e || e.dataset.pos === undefined) e.value = String(aPosicion(p, v[k]));
       e.previousElementSibling.textContent = formato(p, v[k]);
       e.setAttribute('aria-valuetext', formato(p, v[k]));
     }
-    for (const el of $('editar-controles').querySelectorAll('[data-opcion]')) {
+    for (const el of $(`${pre}-controles`).querySelectorAll('[data-opcion]')) {
       if (el.type === 'checkbox') el.checked = Boolean(v[el.dataset.opcion]);
       else el.setAttribute('aria-pressed', String(v[el.dataset.opcion] === el.dataset.valor));
     }
+    const grupo = $(`${pre}-metodo`);
+    if (grupo) for (const b of grupo.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.valor === metodos[paso]));
+  }
+
+  /** La curva (con la misma interpolación que Siril) y sus tres puntos, en el SVG. */
+  function pintarCurva() {
+    let puntos;
+    try { puntos = puntosCurva(paso('curvas')); } catch { return; }
+    const f = splineCurva(puntos);
+    const a = (x, y) => `${(x * 100).toFixed(2)} ${(100 - y * 100).toFixed(2)}`;
+    $('editar-curva-linea').setAttribute('d', `M${Array.from({ length: 101 }, (_, i) => a(i / 100, f(i / 100))).join(' L')}`);
+    const marcas = $('editar-curva-puntos').children;
+    puntos.slice(1, -1).forEach(([x, y], i) => {
+      marcas[i].setAttribute('cx', (x * 100).toFixed(2));
+      marcas[i].setAttribute('cy', (100 - y * 100).toFixed(2));
+    });
   }
 
   function pintar() {
-    for (const b of $('editar-metodo').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.valor === metodo));
     let comandos = '';
-    try { comandos = comandosEdicion({ estirado: estirado() }).join('\n'); } catch (e) { comandos = e.message; }
+    try { comandos = comandosEdicion(edicion()).join('\n'); } catch (e) { comandos = e.message; }
     $('editar-comandos').textContent = comandos;
     const motor = motorActual();
     const otro = ocupadoPor();
@@ -140,7 +168,10 @@ export function iniciarEditar(almacen) {
     $('editar-ver').href = `#/visor/${encodeURIComponent(id ?? '')}`;
     $('editar-previa').dataset.previas = String(nPrevias);
     $('editar-previa').dataset.listo = listo && !calculando && !pendiente ? 'si' : 'no';
-    pintarControles();
+    if (valores) {
+      for (const k of Object.keys(PASOS)) pintarControles(k);
+      pintarCurva();
+    }
   }
 
   // ── motor ─────────────────────────────────────────────────────────────────
@@ -207,7 +238,7 @@ export function iniciarEditar(almacen) {
     if (calculando || base?.id !== id) return;
     let comandos;
     try {
-      comandos = comandosEdicion({ estirado: estirado() });
+      comandos = comandosEdicion(edicion());
     } catch (e) {
       error = { titulo: e.message, detalle: '' };
       pendiente = false;
@@ -246,11 +277,11 @@ export function iniciarEditar(almacen) {
 
   async function aplicar() {
     let comandos;
-    try { comandos = comandosEdicion({ estirado: estirado() }); } catch (e) { error = { titulo: e.message, detalle: '' }; pintar(); return; }
+    try { comandos = comandosEdicion(edicion()); } catch (e) { error = { titulo: e.message, detalle: '' }; pintar(); return; }
     aplicando = true;
     error = null;
     pintar();
-    const e = estirado();
+    const e = edicion();
     try {
       await conMotor(async (motor) => {
         await ejecutar(motor, `cd ${carpeta()}`);
@@ -262,7 +293,7 @@ export function iniciarEditar(almacen) {
         await ejecutar(motor, 'close');
       });
       await guardar({ aplicado: { ...e, comandos } });
-      aplicado = `Aplicado al resultado: ${describir(e)}. Guardado como editado.fit; el visor ya lo muestra.`;
+      aplicado = `Aplicado al resultado: ${resumirEdicion(e).largo}. Guardado como editado.fit; el visor ya lo muestra.`;
       nAplicados++;
     } catch (x) {
       error = { titulo: `No se pudo aplicar: ${x.message}.`, detalle: x.detalle ?? '' };
@@ -276,7 +307,8 @@ export function iniciarEditar(almacen) {
     if (!id) return;
     let previo = {};
     try { previo = JSON.parse(await almacen.leerTexto(`proyectos/${id}/edicion.json`)); } catch { /* nuevo */ }
-    const datos = { ...previo, version: 1, metodo, valores, ...extra };
+    delete previo.metodo;   // versión 1 (E10)
+    const datos = { ...previo, version: 2, metodos, valores, ...extra };
     await almacen.escribir(`proyectos/${id}/edicion.json`, JSON.stringify(datos, null, 1)).catch(() => {});
   }
 
@@ -293,40 +325,44 @@ export function iniciarEditar(almacen) {
   }
 
   // ── eventos ───────────────────────────────────────────────────────────────
-  $('editar-metodo').addEventListener('click', (ev) => {
-    const b = ev.target.closest('button[data-valor]');
-    if (!b || b.dataset.valor === metodo) return;
-    metodo = b.dataset.valor;
-    construirControles();
-    guardar();
-    pedirPrevia(true);
-  });
+  // Un solo juego de escuchas para los cuatro pasos: cada tarjeta lleva data-paso.
+  const vista = document.querySelector('.vista[data-vista="editar"]');
+  const pasoDe = (el) => el.closest('[data-paso]')?.dataset.paso;
   const cambiar = (ev, ya) => {
     const el = ev.target;
+    const k = pasoDe(el);
+    if (!k || !valores) return;
+    const m = metodos[k];
     if (el.dataset.param) {
-      const p = ESTIRADOS[metodo].parametros[el.dataset.param];
-      let v = { ...valores[metodo], [el.dataset.param]: aValor(p, Number(el.value)) };
-      if (metodo === 'ght') v = ajustarGht(v, el.dataset.param);
-      valores[metodo] = v;
+      const p = catalogo(k).parametros[el.dataset.param];
+      let v = { ...valores[k][m], [el.dataset.param]: aValor(p, Number(el.value)) };
+      if (k === 'estirado' && m === 'ght') v = ajustarGht(v, el.dataset.param);
+      valores[k][m] = v;
     } else if (el.dataset.opcion && el.type === 'checkbox') {
-      valores[metodo] = { ...valores[metodo], [el.dataset.opcion]: el.checked };
+      valores[k][m] = { ...valores[k][m], [el.dataset.opcion]: el.checked };
     } else return;
     if (ya) guardar();
+    if (k === 'curvas') pintarCurva();
     pedirPrevia(ya);
   };
   // mientras se arrastra: vista previa cuando se deja de mover; al soltar: enseguida
-  $('editar-controles').addEventListener('input', (ev) => cambiar(ev, false));
-  $('editar-controles').addEventListener('change', (ev) => cambiar(ev, true));
-  $('editar-controles').addEventListener('click', (ev) => {
-    const b = ev.target.closest('button[data-opcion]');
-    if (!b) return;
-    valores[metodo] = { ...valores[metodo], [b.dataset.opcion]: b.dataset.valor };
-    guardar();
-    pedirPrevia(true);
-  });
-  $('editar-restablecer').addEventListener('click', () => {
-    valores[metodo] = { ...estiradoPorDefecto(metodo) };
-    delete valores[metodo].metodo;
+  vista.addEventListener('input', (ev) => cambiar(ev, false));
+  vista.addEventListener('change', (ev) => cambiar(ev, true));
+  vista.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button');
+    const k = b && pasoDe(b);
+    if (!k || !valores) return;
+    if (b.dataset.rol === 'metodo') {
+      if (b.dataset.valor === metodos[k]) return;
+      metodos[k] = b.dataset.valor;
+      construirControles(k);
+    } else if (b.dataset.opcion) {
+      valores[k][metodos[k]] = { ...valores[k][metodos[k]], [b.dataset.opcion]: b.dataset.valor };
+    } else if (b.dataset.rol === 'restablecer') {
+      const v = pasoPorDefecto(k, metodos[k]);
+      delete v.metodo;
+      valores[k][metodos[k]] = v;
+    } else return;
     guardar();
     pedirPrevia(true);
   });
@@ -335,11 +371,23 @@ export function iniciarEditar(almacen) {
 
   // ── abrir ─────────────────────────────────────────────────────────────────
   function valoresPorDefecto() {
-    return Object.fromEntries(Object.keys(ESTIRADOS).map((m) => {
-      const v = estiradoPorDefecto(m);
+    return Object.fromEntries(Object.entries(PASOS).map(([k, p]) => [k, Object.fromEntries(Object.keys(p.metodos).map((m) => {
+      const v = pasoPorDefecto(k, m);
       delete v.metodo;
       return [m, v];
-    }));
+    }))]));
+  }
+
+  /** Lo guardado en edicion.json (versión 1 de E10: solo el estirado) sobre los valores por defecto. */
+  function recuperar(guardado) {
+    valores = valoresPorDefecto();
+    metodos = Object.fromEntries(Object.entries(PASOS).map(([k, p]) => [k, p.defecto]));
+    const previos = guardado?.version >= 2 ? guardado.valores ?? {} : { estirado: guardado?.valores ?? {} };
+    const elegidos = guardado?.version >= 2 ? guardado.metodos ?? {} : { estirado: guardado?.metodo };
+    for (const [k, p] of Object.entries(PASOS)) {
+      for (const m of Object.keys(p.metodos)) Object.assign(valores[k][m], previos[k]?.[m] ?? {});
+      if (p.metodos[elegidos[k]]) metodos[k] = elegidos[k];
+    }
   }
 
   function sinResultado(texto, conEnlace) {
@@ -386,10 +434,8 @@ export function iniciarEditar(almacen) {
     }
     $('editar-vacio').hidden = true;
     $('editar-cuerpo').hidden = false;
-    valores = valoresPorDefecto();
-    for (const m of Object.keys(valores)) Object.assign(valores[m], guardado?.valores?.[m] ?? {});
-    metodo = ESTIRADOS[guardado?.metodo] ? guardado.metodo : 'auto';
-    construirControles();
+    recuperar(guardado);
+    for (const k of Object.keys(PASOS)) construirControles(k);
     pintar();
     $('editar-cuerpo').dataset.listo = 'si';
     await preparar(gen);

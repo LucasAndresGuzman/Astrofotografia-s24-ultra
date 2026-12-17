@@ -1,4 +1,4 @@
-// edicion.js — de las opciones de edición a comandos de Siril (E10: estirado).
+// edicion.js — de las opciones de edición a comandos de Siril (E10: estirado; E11: fondo, color y curvas).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Sin DOM, para probarlo en Node. La edición no toca resultado.fit (lineal): se aplica entera
@@ -7,7 +7,12 @@
 //   autostretch [-linked] sombras fondo     fondo en [0, 1]; sombras en sigmas desde el pico
 //   asinh [-human] fuerza [negro]           fuerza ≥ 1; negro en [0, 1)
 //   ght -D= -B= -SP= -LP= -HP= modo         0 < D ≤ 10, 0 ≤ B ≤ 15, 0 ≤ LP ≤ SP ≤ HP ≤ 1
-// E11 añadirá aquí el fondo (gradiente), la saturación y las curvas.
+//   subsky -auto -scale=E                   E en [1, 10]  (modelo automático, sin muestras)
+//   subsky grado -samples=N -tolerance=T    grado 1…4, N > 1, T ≥ 0  (polinomio)
+//   satu cantidad [umbral]                  umbral ≥ 0 (la herramienta de Siril: cantidad −1…1, umbral 0…2)
+//   curves [-channel=l|s] x,y x,y …         puntos en [0, 1] con x creciente (parche 0012)
+// Una edición son cuatro pasos, en este orden: fondo (sobre la imagen lineal), estirado, color y
+// curvas. Cada paso es {metodo, ...valores}; fondo, color y curvas en su valor neutro no dan comandos.
 
 export class ErrorEdicion extends Error {
   constructor(codigo, mensaje) {
@@ -108,13 +113,8 @@ export function ajustarGht(e, cambiado) {
   return r;
 }
 
-/** Todos los comandos de una edición: {estirado}. E11 añadirá más pasos. */
-export function comandosEdicion(edicion) {
-  if (!edicion?.estirado) throw new ErrorEdicion('sin-estirado', 'La edición necesita un estirado');
-  return comandosEstirado(edicion.estirado);
-}
 
-/** Resumen corto para la interfaz: «Asinh · fuerza 50 · negro 0,01». */
+/** Resumen del estirado para la interfaz: «Asinh · fuerza 50 · negro 0,01». */
 export function describir(e) {
   const m = ESTIRADOS[e.metodo];
   const num = (x) => numero(x).replace('.', ',');
@@ -130,4 +130,186 @@ export function aValor(p, pos) {
 export function aPosicion(p, valor) {
   const v = Math.min(p.max, Math.max(p.min, valor));
   return Math.round(1000 * (p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min)));
+}
+
+// ── E11: fondo, color y curvas ──────────────────────────────────────────────
+
+/** Quitar el gradiente del fondo (antes de estirar, con la imagen lineal). */
+export const FONDOS = {
+  no: { nombre: 'No quitar', parametros: {}, opciones: {} },
+  auto: {
+    nombre: 'Automático',
+    parametros: { escala: { etiqueta: 'Suavidad del modelo', min: 1, max: 10, paso: 0.5, defecto: 5 } },
+    opciones: {},
+  },
+  poli: {
+    nombre: 'Polinomio',
+    parametros: {
+      grado: { etiqueta: 'Grado', min: 1, max: 4, paso: 1, defecto: 1 },
+      muestras: { etiqueta: 'Muestras por línea', min: 5, max: 60, paso: 1, defecto: 20 },
+      tolerancia: { etiqueta: 'Tolerancia', min: 0.1, max: 5, paso: 0.1, defecto: 1, unidad: 'MAD' },
+    },
+    opciones: {},
+  },
+};
+
+/** Saturación (después de estirar). Un solo método. */
+export const COLORES = {
+  si: {
+    nombre: 'Color',
+    parametros: {
+      saturacion: { etiqueta: 'Saturación', min: -1, max: 1, paso: 0.01, defecto: 0 },
+      umbral: { etiqueta: 'Proteger el fondo', min: 0, max: 2, paso: 0.05, defecto: 1 },
+    },
+    opciones: {},
+  },
+};
+
+/** Curvas: tres puntos (x = 0,25, 0,5 y 0,75) más los extremos fijos 0,0 y 1,1. */
+export const X_CURVA = { sombras: 0.25, medios: 0.5, luces: 0.75 };
+export const CURVAS = {
+  si: {
+    nombre: 'Curvas',
+    parametros: {
+      sombras: { etiqueta: 'Sombras', min: 0, max: 1, paso: 0.005, defecto: 0.25 },
+      medios: { etiqueta: 'Medios tonos', min: 0, max: 1, paso: 0.005, defecto: 0.5 },
+      luces: { etiqueta: 'Luces', min: 0, max: 1, paso: 0.005, defecto: 0.75 },
+    },
+    opciones: { canal: { etiqueta: 'Canal', valores: { todos: null, luminancia: '-channel=l', saturacion: '-channel=s' }, defecto: 'todos' } },
+  },
+};
+
+/** Los cuatro pasos de una edición, en el orden en que se aplican. */
+export const PASOS = {
+  fondo: { nombre: 'Fondo', metodos: FONDOS, defecto: 'no' },
+  estirado: { nombre: 'Estirado', metodos: ESTIRADOS, defecto: 'auto' },
+  color: { nombre: 'Color', metodos: COLORES, defecto: 'si' },
+  curvas: { nombre: 'Curvas', metodos: CURVAS, defecto: 'si' },
+};
+
+/** Valores por defecto de un paso: {metodo, ...parámetros, ...opciones}. */
+export function pasoPorDefecto(paso, metodo = PASOS[paso]?.defecto) {
+  const m = PASOS[paso]?.metodos[metodo];
+  if (!m) throw new ErrorEdicion('metodo-desconocido', `${PASOS[paso]?.nombre ?? paso}: método desconocido ${metodo}`);
+  const r = { metodo };
+  for (const [k, p] of Object.entries(m.parametros)) r[k] = p.defecto;
+  for (const [k, o] of Object.entries(m.opciones)) r[k] = o.defecto;
+  return r;
+}
+
+/** Completa un paso con sus valores por defecto y comprueba que no traiga nada raro. */
+function completar(paso, e) {
+  const m = PASOS[paso].metodos[e?.metodo ?? PASOS[paso].defecto];
+  if (!m) throw new ErrorEdicion('metodo-desconocido', `${PASOS[paso].nombre}: método desconocido ${e?.metodo}`);
+  for (const k of Object.keys(e ?? {})) {
+    if (k !== 'metodo' && !(k in m.parametros) && !(k in m.opciones))
+      throw new ErrorEdicion('opcion-desconocida', `Opción desconocida para ${m.nombre}: ${k}`);
+  }
+  const v = { ...pasoPorDefecto(paso, e?.metodo ?? PASOS[paso].defecto), ...e };
+  for (const k of Object.keys(m.parametros)) comprobar(Number.isFinite(v[k]), k, 'tiene que ser un número');
+  return v;
+}
+
+export function comandosFondo(e) {
+  const v = completar('fondo', e);
+  if (v.metodo === 'no') return [];
+  if (v.metodo === 'auto') {
+    comprobar(v.escala >= 1 && v.escala <= 10, 'escala', 'entre 1 y 10');
+    return [`subsky -auto -scale=${numero(v.escala)}`];
+  }
+  comprobar(Number.isInteger(v.grado) && v.grado >= 1 && v.grado <= 4, 'grado', 'entero entre 1 y 4');
+  comprobar(Number.isInteger(v.muestras) && v.muestras > 1, 'muestras', 'entero mayor que 1');
+  comprobar(v.tolerancia >= 0, 'tolerancia', 'no negativa');
+  return [`subsky ${v.grado} -samples=${v.muestras} -tolerance=${numero(v.tolerancia)}`];
+}
+
+export function comandosColor(e) {
+  const v = completar('color', e);
+  comprobar(v.saturacion >= -1 && v.saturacion <= 1, 'saturacion', 'entre −1 y 1');
+  comprobar(v.umbral >= 0, 'umbral', 'no negativo');
+  return Math.abs(v.saturacion) < 1e-9 ? [] : [`satu ${numero(v.saturacion)} ${numero(v.umbral)}`];
+}
+
+/** Puntos de la curva, con los extremos: [[0,0], [0.25, y], [0.5, y], [0.75, y], [1,1]]. */
+export function puntosCurva(e) {
+  const v = completar('curvas', e);
+  for (const k of Object.keys(X_CURVA)) comprobar(v[k] >= 0 && v[k] <= 1, k, 'entre 0 y 1');
+  return [[0, 0], ...Object.entries(X_CURVA).map(([k, x]) => [x, v[k]]), [1, 1]];
+}
+
+export function comandosCurvas(e) {
+  const v = completar('curvas', e);
+  const canal = CURVAS.si.opciones.canal.valores[v.canal];
+  if (canal === undefined) throw new ErrorEdicion('valor-no-valido', `canal: ${v.canal}`);
+  const puntos = puntosCurva(v);
+  if (puntos.every(([x, y]) => Math.abs(x - y) < 1e-9)) return [];
+  return [['curves', canal, ...puntos.map(([x, y]) => `${numero(x)},${numero(y)}`)].filter(Boolean).join(' ')];
+}
+
+/** La misma interpolación que Siril (spline cúbico natural, curve_transform.c), recortada a
+ *  [0, 1]: para dibujar la curva. Devuelve y(x). */
+export function splineCurva(puntos) {
+  const n = puntos.length;
+  const x = puntos.map((p) => p[0]);
+  const y = puntos.map((p) => p[1]);
+  const h = [], alfa = [], l = [1], mu = [0], z = [0], b = [], c = [], d = [];
+  for (let i = 0; i < n - 1; i++) h[i] = x[i + 1] - x[i];
+  for (let i = 1; i < n - 1; i++) alfa[i] = (3 / h[i]) * (y[i + 1] - y[i]) - (3 / h[i - 1]) * (y[i] - y[i - 1]);
+  for (let i = 1; i < n - 1; i++) {
+    l[i] = 2 * (x[i + 1] - x[i - 1]) - h[i - 1] * mu[i - 1];
+    mu[i] = h[i] / l[i];
+    z[i] = (alfa[i] - h[i - 1] * z[i - 1]) / l[i];
+  }
+  c[n - 1] = 0;
+  for (let j = n - 2; j >= 0; j--) {
+    c[j] = (z[j] ?? 0) - (mu[j] ?? 0) * c[j + 1];
+    b[j] = (y[j + 1] - y[j]) / h[j] - h[j] * (c[j + 1] + 2 * c[j]) / 3;
+    d[j] = (c[j + 1] - c[j]) / (3 * h[j]);
+  }
+  return (t) => {
+    if (t >= x[n - 1]) return y[n - 1];
+    if (t <= x[0]) return y[0];
+    let i = 0;
+    while (i < n - 1 && t > x[i + 1]) i++;
+    const s = t - x[i];
+    return Math.min(1, Math.max(0, y[i] + b[i] * s + c[i] * s * s + d[i] * s * s * s));
+  };
+}
+
+/** Todos los comandos de una edición {fondo?, estirado, color?, curvas?}, en orden. */
+export function comandosEdicion(edicion) {
+  if (!edicion?.estirado) throw new ErrorEdicion('sin-estirado', 'La edición necesita un estirado');
+  return [
+    ...(edicion.fondo ? comandosFondo(edicion.fondo) : []),
+    ...comandosEstirado(edicion.estirado),
+    ...(edicion.color ? comandosColor(edicion.color) : []),
+    ...(edicion.curvas ? comandosCurvas(edicion.curvas) : []),
+  ];
+}
+
+/** Resumen de una edición: {corto: «GHT + fondo + curvas», largo: con los valores}. Acepta
+ *  también lo que guardaba E10 (solo el estirado, con su método arriba). */
+export function resumirEdicion(edicion) {
+  const ed = edicion?.estirado ? edicion : { estirado: edicion };
+  const num = (x) => numero(x).replace('.', ',');
+  const corto = [ESTIRADOS[ed.estirado.metodo]?.nombre ?? ed.estirado.metodo];
+  const largo = [describir(completar('estirado', ed.estirado))];
+  if (ed.fondo && ed.fondo.metodo !== 'no' && comandosFondo(ed.fondo).length) {
+    const f = completar('fondo', ed.fondo);
+    corto.push('fondo');
+    largo.unshift(f.metodo === 'auto' ? `Fondo automático · suavidad ${num(f.escala)}`
+      : `Fondo polinomio · grado ${f.grado} · ${f.muestras} muestras · tolerancia ${num(f.tolerancia)}`);
+  }
+  if (ed.color && comandosColor(ed.color).length) {
+    const c = completar('color', ed.color);
+    corto.push('color');
+    largo.push(`Saturación ${c.saturacion > 0 ? '+' : ''}${num(c.saturacion)} · proteger el fondo ${num(c.umbral)}`);
+  }
+  if (ed.curvas && comandosCurvas(ed.curvas).length) {
+    const c = completar('curvas', ed.curvas);
+    const canal = { todos: 'RGB', luminancia: 'luminancia', saturacion: 'saturación' }[c.canal];
+    corto.push('curvas');
+    largo.push(`Curvas (${canal}) · ${Object.keys(X_CURVA).map((k) => num(c[k])).join(' · ')}`);
+  }
+  return { corto: corto.join(' + '), largo: largo.join('; ') };
 }

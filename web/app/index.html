@@ -222,7 +222,7 @@
   </section>
   </div>
 
-  <!-- ── Vista: editar el resultado (#/editar/<id>; E10) ─────────────────── -->
+  <!-- ── Vista: editar el resultado (#/editar/<id>; E10 y E11) ─────────────────── -->
   <div class="vista" data-vista="editar" hidden>
   <section class="tarjeta fija-edicion" aria-labelledby="editar-nombre">
     <a id="editar-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
@@ -243,22 +243,64 @@
     </div>
   </section>
 
-  <section id="editar-estirado" class="tarjeta" aria-labelledby="t-estirado">
+  <section id="editar-paso-fondo" class="tarjeta" data-paso="fondo" aria-labelledby="t-fondo">
+    <h2 id="t-fondo">Fondo</h2>
+    <p class="nota">Quita el gradiente del cielo (contaminación lumínica, Luna, viñeteo) antes de estirar. «Automático» no necesita muestras.</p>
+    <div id="editar-fondo-metodo" class="elegir-tipo tres" role="group" aria-label="Quitar el gradiente del fondo">
+      <button type="button" data-rol="metodo" data-valor="no" aria-pressed="false">No quitar</button>
+      <button type="button" data-rol="metodo" data-valor="auto" aria-pressed="false" title="Modelo automático de Siril, sin muestras">Automático</button>
+      <button type="button" data-rol="metodo" data-valor="poli" aria-pressed="false" title="Polinomio ajustado a muestras del fondo">Polinomio</button>
+    </div>
+    <div id="editar-fondo-controles" class="controles-edicion"></div>
+  </section>
+
+  <section id="editar-paso-estirado" class="tarjeta" data-paso="estirado" aria-labelledby="t-estirado">
     <h2 id="t-estirado">Estirado</h2>
     <p class="nota">El resultado es lineal: el estirado aclara las partes débiles sin quemar las estrellas.</p>
     <div id="editar-metodo" class="elegir-tipo tres" role="group" aria-label="Método de estirado">
-      <button type="button" data-valor="auto" aria-pressed="false" title="Estirado automático de Siril (MTF)">Automático</button>
-      <button type="button" data-valor="asinh" aria-pressed="false" title="Arcoseno hiperbólico: conserva el color">Asinh</button>
-      <button type="button" data-valor="ght" aria-pressed="false" title="Estirado hiperbólico generalizado">GHT</button>
+      <button type="button" data-rol="metodo" data-valor="auto" aria-pressed="false" title="Estirado automático de Siril (MTF)">Automático</button>
+      <button type="button" data-rol="metodo" data-valor="asinh" aria-pressed="false" title="Arcoseno hiperbólico: conserva el color">Asinh</button>
+      <button type="button" data-rol="metodo" data-valor="ght" aria-pressed="false" title="Estirado hiperbólico generalizado">GHT</button>
     </div>
     <div id="editar-controles" class="controles-edicion"></div>
+    <div class="botones">
+      <button id="editar-restablecer" data-rol="restablecer" type="button">Valores por defecto</button>
+    </div>
+  </section>
+
+  <section id="editar-paso-color" class="tarjeta" data-paso="color" aria-labelledby="t-color">
+    <h2 id="t-color">Color</h2>
+    <p class="nota">Saturación después del estirado. «Proteger el fondo» no satura lo que queda por debajo del cielo (más alto, menos ruido de color).</p>
+    <div id="editar-color-controles" class="controles-edicion"></div>
+    <div class="botones">
+      <button id="editar-color-restablecer" data-rol="restablecer" type="button">Valores por defecto</button>
+    </div>
+  </section>
+
+  <section id="editar-paso-curvas" class="tarjeta" data-paso="curvas" aria-labelledby="t-curvas">
+    <h2 id="t-curvas">Curvas</h2>
+    <p class="nota">Sube o baja las sombras, los medios tonos y las luces. Con «Luminancia» el color no cambia.</p>
+    <svg id="editar-curva" class="curva-edicion" viewBox="-3 -3 106 106" role="img" aria-label="Curva">
+      <path class="rejilla" d="M25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100"/>
+      <path class="diagonal" d="M0 100L100 0"/>
+      <rect class="marco" x="0" y="0" width="100" height="100"/>
+      <path id="editar-curva-linea" class="linea"/>
+      <g id="editar-curva-puntos"><circle r="2.6"/><circle r="2.6"/><circle r="2.6"/></g>
+    </svg>
+    <div id="editar-curvas-controles" class="controles-edicion"></div>
+    <div class="botones">
+      <button id="editar-curvas-restablecer" data-rol="restablecer" type="button">Valores por defecto</button>
+    </div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-aplicar-edicion">
+    <h2 id="t-aplicar-edicion">Aplicar</h2>
     <details class="script-siril">
-      <summary>Comando de Siril</summary>
+      <summary>Comandos de Siril</summary>
       <pre id="editar-comandos"></pre>
     </details>
     <div class="botones">
       <button id="editar-aplicar" class="primario" type="button" disabled>Aplicar al resultado</button>
-      <button id="editar-restablecer" type="button">Valores por defecto</button>
     </div>
     <p id="editar-resultado" class="nota resultado-importar" role="status" hidden></p>
     <div class="botones">

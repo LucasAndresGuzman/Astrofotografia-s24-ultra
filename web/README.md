@@ -38,6 +38,10 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     asinh, GHT) con deslizadores, vista previa con retardo sobre una copia de 1024 px y
     «Aplicar» a tamaño completo (`editado.fit`, `vista.jpg`, `edicion.json`). Los comandos
     de Siril salen de `edicion.js`, sin DOM.
+  - Edición 2 (E11): en la misma pantalla, quitar el gradiente del fondo antes de estirar
+    (`subsky`, automático o polinomio), saturación (`satu`) y curvas de tres puntos en RGB,
+    luminancia o saturación (`curves`, comando que añade el parche 0012), con la curva
+    dibujada con la misma interpolación que Siril.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
@@ -45,7 +49,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     sin wasm.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9) y `edicion.prueba.js` (E10):
+    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9) y `edicion.prueba.js` (E10, E11):
     pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.
