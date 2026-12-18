@@ -17,6 +17,7 @@ import { iniciarVisor } from './vista-visor.js';
 import { iniciarEditar } from './vista-editar.js';
 import { iniciarExportar } from './vista-exportar.js';
 import { iniciarAjustes } from './vista-ajustes.js';
+import { iniciarCatalogos } from './vista-catalogos.js';
 import { leerAjustes, alCambiarAjustes, limiteEfectivo, describirLimite, espacioLibre } from './ajustes.js';
 import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { ayudaFallo } from './errores.js';
@@ -336,7 +337,8 @@ async function arrancar() {
   iniciarVistas();
   // alAbrir guarda una función por vista: la tarjeta de procesado (E13) y los datos del motor
   const abrirAjustes = iniciarAjustes();
-  alAbrir('ajustes', () => { abrirAjustes(); datosMotor(); });
+  let abrirCatalogos = null;   // tarjeta de catálogos (G1b): necesita el almacén
+  alAbrir('ajustes', () => { abrirAjustes(); datosMotor(); abrirCatalogos?.(); });
   enlazar();
   actualizarBotones();
   // en GitHub Pages, el service worker pone el aislamiento que necesitan los hilos (W12);
@@ -350,6 +352,8 @@ async function arrancar() {
   iniciarVisor(almacen);
   iniciarEditar(almacen);
   iniciarExportar(almacen);
+  abrirCatalogos = iniciarCatalogos(almacen);
+  if (document.documentElement.dataset.vista === 'ajustes') abrirCatalogos();
   alCambiar(actualizarBotones);
   try {
     // OPFS por defecto (W11b): las fotos y los intermedios quedan en el disco del navegador y

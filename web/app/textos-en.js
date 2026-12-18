@@ -518,4 +518,41 @@ export const EN = {
   'Copiados: pégalos en tu mensaje.': 'Copied: paste them into your message.',
   'No se pudieron copiar solos: selecciónalos aquí abajo.':
     'They could not be copied automatically: select them below.',
+  // ── catálogos de estrellas (G1b) ──────────────────────────────────────────
+  'Catálogos de estrellas': 'Star catalogues',
+  'Para reconocer las estrellas de tus fotos sin conexión (astrometría): Tycho-2, 2,5 millones de estrellas hasta la magnitud 12. Se descargan una vez y quedan en el navegador.':
+    'To recognise the stars in your photos offline (astrometry): Tycho-2, 2.5 million stars down to magnitude 12. They are downloaded once and stay in the browser.',
+  'Mirando…': 'Checking…',
+  'Comprobar': 'Verify',
+  'No queda espacio en el navegador para los catálogos. Borra proyectos que ya no necesites y vuelve a intentarlo.':
+    'There is no space left in the browser for the catalogues. Delete projects you no longer need and try again.',
+  '{archivo} llegó dañado. Vuelve a descargarlos.': '{archivo} arrived damaged. Download them again.',
+  'Un catálogo': 'A catalogue',
+  'Falta {archivo}. Vuelve a descargarlos.': '{archivo} is missing. Download them again.',
+  'No se pudieron descargar: revisa la conexión y vuelve a intentarlo.':
+    'They could not be downloaded: check the connection and try again.',
+  'No se pudieron descargar los catálogos: {error}': 'The catalogues could not be downloaded: {error}',
+  'Descargando…': 'Downloading…',
+  'Comprobando…': 'Verifying…',
+  'Descargados el {fecha}: {tamaño}. Siril los usa para reconocer las estrellas sin conexión.':
+    'Downloaded on {fecha}: {tamaño}. Siril uses them to recognise stars offline.',
+  'Incompletos: hay que descargarlos otra vez.': 'Incomplete: they need to be downloaded again.',
+  'Esta página no trae catálogos para descargar (solo el sitio publicado).':
+    'This page has no catalogues to download (only the published site does).',
+  'Sin descargar. Hace falta conexión para descargarlos.':
+    'Not downloaded. A connection is needed to download them.',
+  'Sin descargar. Ocupan {tamaño} en el navegador; la descarga es de {descarga}.':
+    'Not downloaded. They take up {tamaño} in the browser; the download is {descarga}.',
+  'Descargar igualmente': 'Download anyway',
+  'Descargar ({tamaño})': 'Download ({tamaño})',
+  '{verbo} {archivo}: {hecho} de {total}': '{verbo} {archivo}: {hecho} of {total}',
+  'Parece que estás con datos móviles: la descarga es de {descarga}. Mejor con Wi‑Fi.':
+    'It looks like you are on mobile data: the download is {descarga}. Wi‑Fi is better.',
+  'No hay sitio: hacen falta {necesita} y en el navegador quedan {libre}.':
+    'Not enough space: {necesita} is needed and the browser has {libre} left.',
+  'Descargando': 'Downloading',
+  'Comprobando': 'Verifying',
+  'No se pudieron descargar los catálogos': 'The catalogues could not be downloaded',
+  'Comprobados: están bien.': 'Verified: they are fine.',
+  'Los catálogos no están bien': 'The catalogues are not right',
 };

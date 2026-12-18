@@ -550,6 +550,26 @@
     </div>
   </section>
 
+  <section id="ajustes-catalogos" class="tarjeta" aria-labelledby="t-catalogos" data-mirando="si">
+    <h2 id="t-catalogos">Catálogos de estrellas</h2>
+    <p class="nota">Para reconocer las estrellas de tus fotos sin conexión (astrometría): Tycho-2,
+      2,5 millones de estrellas hasta la magnitud 12. Se descargan una vez y quedan en el
+      navegador.</p>
+    <p id="catalogos-estado" class="nota resumen-ajustes" role="status">Mirando…</p>
+    <p id="catalogos-aviso" class="nota aviso-suave" hidden></p>
+    <div id="catalogos-progreso" class="progreso" hidden>
+      <div class="barra"><div id="catalogos-barra"></div></div>
+      <span id="catalogos-texto" class="texto-progreso"></span>
+    </div>
+    <div id="catalogos-error" class="aviso" role="alert" hidden></div>
+    <div class="botones">
+      <button id="catalogos-descargar" class="primario" type="button" hidden>Descargar</button>
+      <button id="catalogos-cancelar" type="button" hidden>Cancelar</button>
+      <button id="catalogos-comprobar" type="button" hidden>Comprobar</button>
+      <button id="catalogos-borrar" class="peligro" type="button" hidden>Borrar</button>
+    </div>
+  </section>
+
   <section class="tarjeta" aria-labelledby="t-motor">
     <h2 id="t-motor">Motor</h2>
     <dl id="datos-motor" class="datos">

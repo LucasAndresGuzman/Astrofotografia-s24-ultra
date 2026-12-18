@@ -89,6 +89,8 @@ async function capturar(pagina, nombre, tema, { tolerancia = 0.001 } = {}) {
   if (alto > ventana.height) await pagina.setViewportSize({ width: ventana.width, height: alto });
   // las miniaturas (E5) se dibujan al verse: esperar a las que ahora están a la vista
   await pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) .miniatura[data-estado="pendiente"]'));
+  // y a que la tarjeta de catálogos de Ajustes (G1b) haya mirado su estado
+  await pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) [data-mirando]'));
   const png = await pagina.screenshot({ animations: 'disabled', caret: 'hide' });
   if (alto > ventana.height) await pagina.setViewportSize(ventana);
   const archivo = path.join(salida, `${nombre}.png`);
@@ -860,6 +862,85 @@ async function flujoAjustes(pagina, pref, tema) {
     !/Pléyades|M42_/.test(informe), `ajustes: datos para un informe (${filas.length} líneas, sin nombres de proyectos ni de fotos)`);
 }
 
+// ── Catálogos de estrellas (G1b): la tarjeta de Ajustes con los catálogos falsos de
+// tools/catalogos-prueba.py (los de verdad, en tools/test-catalogos-web.sh) ────────────
+async function flujoCatalogos(pagina, pref, tema) {
+  const estado = () => pagina.textContent('#catalogos-estado');
+  const esperarEstado = (inicio) => pagina.waitForFunction((x) => {
+    const c = document.getElementById('ajustes-catalogos');
+    return !c.dataset.mirando && document.getElementById('catalogos-estado').textContent.startsWith(x);
+  }, inicio);
+  const enOpfs = () => pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    return (await (await AlmacenOpfs.abrir()).listar('catalogos')).map((x) => x.nombre);
+  });
+  // el último archivo se queda esperando hasta soltarlo: así se ve la descarga a medias
+  let soltar = null;
+  await pagina.route('**/catalogos/deepstars.dat.gz', async (ruta) => {
+    await new Promise((r) => { soltar = r; });
+    await ruta.continue().catch(() => {});
+  });
+  const retenido = () => pagina.waitForFunction(() => !document.getElementById('catalogos-cancelar').hidden &&
+    /^Descargando deepstars\.dat: /.test(document.getElementById('catalogos-texto').textContent));
+
+  await pagina.click('.navegacion a[data-vista="ajustes"]');
+  await esperarEstado('Sin descargar');
+  igualTexto([await estado(), await pagina.textContent('#catalogos-descargar'), await pagina.isHidden('#catalogos-borrar')],
+    ['Sin descargar. Ocupan 962,8 kB en el navegador; la descarga es de 929,6 kB.', 'Descargar (929,6 kB)', true], 'catálogos: sin descargar');
+
+  // cancelar a medias no deja nada
+  await pagina.click('#catalogos-descargar');
+  await retenido();
+  await pagina.click('#catalogos-cancelar');
+  soltar();
+  await esperarEstado('Sin descargar');
+  igualTexto([await enOpfs(), await pagina.isHidden('#catalogos-error')], [[], true], 'catálogos: cancelar no deja nada');
+
+  // descargar: a medias (captura) y terminada
+  await pagina.click('#catalogos-descargar');
+  await retenido();
+  igualTexto([await estado(), await pagina.isVisible('#catalogos-cancelar'), await pagina.isHidden('#catalogos-descargar')],
+    ['Descargando…', true, true], 'catálogos: descargando');
+  await capturar(pagina, `${pref}-ajustes-catalogos-descargando`, tema);
+  soltar();
+  await esperarEstado('Descargados');
+  igualTexto([await estado(), await enOpfs()],
+    ['Descargados el 14 de diciembre de 2026: 962,8 kB. Siril los usa para reconocer las estrellas sin conexión.',
+      ['deepstars.dat', 'instalado.json', 'namedstars.dat', 'unnamedstars.dat']], 'catálogos: descargados');
+  await capturar(pagina, `${pref}-ajustes-catalogos`, tema);
+  await pagina.unroute('**/catalogos/deepstars.dat.gz');
+
+  // comprobar: bien; con un byte cambiado, dañados y borrados
+  await pagina.click('#catalogos-comprobar');
+  await esperarEstado('Comprobados');
+  igualTexto(await estado(), 'Comprobados: están bien.', 'catálogos: comprobados');
+  await pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const a = await AlmacenOpfs.abrir();
+    const d = await a.leer('catalogos/deepstars.dat');
+    d[1000] ^= 0xff;
+    await a.escribir('catalogos/deepstars.dat', d);
+  });
+  await pagina.click('#catalogos-comprobar');
+  await esperarEstado('Sin descargar');
+  igualTexto([await pagina.textContent('#catalogos-error'), await enOpfs(), await pagina.isVisible('#catalogos-descargar')],
+    ['deepstars.dat llegó dañado. Vuelve a descargarlos.', [], true], 'catálogos: dañados, borrados');
+  await capturar(pagina, `${pref}-ajustes-catalogos-error`, tema);
+
+  // con datos móviles avisa y pide pulsar otra vez
+  await pagina.evaluate(() => Object.defineProperty(navigator, 'connection', { value: { type: 'cellular' }, configurable: true }));
+  await pagina.click('#catalogos-descargar');
+  igualTexto([await pagina.textContent('#catalogos-aviso'), await pagina.textContent('#catalogos-descargar'), await pagina.isHidden('#catalogos-error')],
+    ['Parece que estás con datos móviles: la descarga es de 929,6 kB. Mejor con Wi‑Fi.', 'Descargar igualmente', true], 'catálogos: aviso de datos móviles');
+  await pagina.click('#catalogos-descargar');
+  await esperarEstado('Descargados');
+  await pagina.evaluate(() => { delete navigator.connection; });
+  // borrar
+  await pagina.click('#catalogos-borrar');
+  await esperarEstado('Sin descargar');
+  igualTexto([await enOpfs(), await pagina.isHidden('#catalogos-aviso')], [[], true], 'catálogos: borrados');
+}
+
 // ── Visor (E9): gestos de verdad sobre el resultado de Pléyades ──────────────
 // Estado del encuadre (lo publica vista-visor.js en el marco) y dónde está el marco
 const estadoVisor = (pagina) => pagina.$eval('#visor-marco', (m) => {
@@ -1294,6 +1375,7 @@ try {
       await flujoEdicion(pagina, pref, tema);
       await flujoExportar(pagina, pref, tema);
       await flujoAjustes(pagina, pref, tema);
+      await flujoCatalogos(pagina, pref, tema);
       // antes que los estados: «motor detenido» deja Pléyades sin resultado
       if (pref === 'movil-oscuro') await flujoIngles(pagina, pref, tema);
       await flujoEstados(pagina, pref, tema);

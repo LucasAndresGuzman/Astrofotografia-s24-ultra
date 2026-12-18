@@ -78,6 +78,9 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     descomprime y comprueba su SHA-256 (`sha256.js`, por trozos) mientras llegan, y otra vez
     ya guardados. Solo cuenta como instalado con la marca `catalogos/instalado.json`.
     `comandosCatalogos()` da los `set core.catalogue_…=/opfs/catalogos/…` para Siril.
+    `vista-catalogos.js` (G1b) es la tarjeta **Ajustes → Catálogos de estrellas**: estado,
+    descargar (con datos móviles avisa y pide pulsar otra vez; mira antes si cabe), progreso,
+    cancelar, comprobar y borrar. Si quedan dañados, se borran.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:

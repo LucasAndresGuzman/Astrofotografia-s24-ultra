@@ -1,4 +1,4 @@
-# G1 · Catálogos locales (G1a: descarga y verificación)
+# G1 · Catálogos locales
 
 Plan: «Gestor de descarga por Wi‑Fi de catálogos para astrometría sin conexión».
 Hecho cuando: «Catálogo descargado y verificado».
@@ -115,13 +115,51 @@ En Chromium, contra el OPFS real:
 - Hay que tenerlo en cuenta en G2 (astrometría): darle a Siril rutas absolutas o
   arreglarlo en el puente.
 
-## Falta (G1b)
+## G1b: la tarjeta en Ajustes
 
-La tarjeta **Catálogos de estrellas** en Ajustes:
+**Ajustes → Catálogos de estrellas** (`vista-catalogos.js`), entre Procesado y Motor.
 
-- estado y tamaño;
-- descargar, con aviso si la conexión no es Wi‑Fi (`navigator.connection.type` en
-  Chrome Android) y comprobación de espacio;
-- progreso y cancelar;
-- comprobar y borrar;
-- capturas en los dos temas, y los textos en inglés.
+**Estado:**
+- «Sin descargar. Ocupan 78,6 MB en el navegador; la descarga es de 39,4 MB.»
+- «Descargados el …: 78,6 MB. Siril los usa…»
+- «Incompletos…»
+- en una página sin catálogos (el servidor de desarrollo): «Esta página no trae catálogos…»;
+  sin conexión, «Hace falta conexión…».
+
+**Descargar:**
+- Con datos móviles o «ahorro de datos» (`navigator.connection`, que solo da Chrome Android),
+  la primera pulsación avisa («Parece que estás con datos móviles: la descarga es de
+  39,4 MB. Mejor con Wi‑Fi.») y el botón pasa a «Descargar igualmente».
+- Antes de empezar mira si caben (`storage.estimate`, con un 20 % de margen) y pide
+  `storage.persist()` para que el navegador no los borre por su cuenta.
+- Barra de progreso y **Cancelar**.
+
+**Comprobar y Borrar:** Comprobar relee los catálogos y compara su SHA-256. Si están dañados,
+lo explica, los borra y vuelve a ofrecer la descarga.
+
+**Fallos:** cada uno se explica (espacio, dañado, falta, red) y queda anotado para «Copiar
+datos para un informe».
+
+**Capturas:** usan catálogos falsos pequeños (`tools/catalogos-prueba.py`, 962,8 kB), con tres
+estados por combinación: descargando, descargados y error. El recorrido comprueba también
+cancelar a medias, un byte cambiado, el aviso de datos móviles y borrar. La tarjeta lleva
+`data-mirando` mientras mira su estado, y `capturar()` espera a que acabe; si no, las capturas
+de Ajustes saldrían a veces con «Mirando…».
+
+**Con los catálogos de verdad**, al final de `tools/test-beta-web.sh`, en el sitio publicable
+y a través del service worker:
+
+| | |
+|---|---|
+| Descargar | 8 s |
+| Comprobar de nuevo | 4 s |
+
+Textos en inglés: 27 nuevos.
+
+**G1 completo:** catálogo descargado y verificado, desde la interfaz y por Siril.
+
+**Para G2:**
+- antes de resolver, el motor necesita los `set core.catalogue_…` (`comandosCatalogos`);
+- rutas absolutas por lo de `getcwd()`;
+- las coordenadas aproximadas del centro: Siril sin internet no puede resolver el nombre del
+  objeto.

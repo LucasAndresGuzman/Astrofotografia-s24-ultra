@@ -69,6 +69,13 @@ Marca lo que vayas viendo. Cada punto es independiente.
 - [ ] Cierra Chrome del todo y vuelve: ¿siguen los proyectos y los resultados?
 - [ ] **Ajustes → Motor**: ¿qué dice en «Memoria» y «Límite»?
 
+### 6. Extra (G1, para la astrometría que viene): catálogos de estrellas
+- [ ] Con Wi‑Fi: **Ajustes → Catálogos de estrellas → Descargar (39,4 MB)**. ¿Cuánto tarda?
+  ¿Dice luego «Descargados el …: 78,6 MB»?
+- [ ] **Comprobar**: ¿sale «Comprobados: están bien»?
+- [ ] Cierra Chrome y vuelve: ¿siguen descargados?
+- [ ] Si lo pruebas con datos móviles, primero tiene que avisarte y pedir que pulses otra vez.
+
 ## Cómo contarme lo que falle
 
 Para cada cosa, en el chat:

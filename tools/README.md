@@ -75,7 +75,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   resultado, importar sin espacio, error al editar y al exportar, motor detenido, motor que
   no arranca y sin disco del navegador) y la **interfaz en inglés** (E15, solo en móvil-oscuro:
   elegir English en Ajustes, diez pantallas en inglés sin ningún texto en español a la vista,
-  y volver a Automático).
+  y volver a Automático) y la tarjeta de **catálogos de estrellas** (G1b, con los falsos de
+  `catalogos-prueba.py`: cancelar a medias, descargar, comprobar, un byte cambiado, aviso de
+  datos móviles y borrar).
   `SOLO=movil-oscuro` corre una sola combinación. Si la prueba se corta, muestra los errores de
   JavaScript de la página (`PILA=1`: con la pila).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
@@ -129,14 +131,17 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   sitio tal como se publica (`montar-web.sh`, en subcarpeta y sin cabeceras) y con el motor
   real, lo que hará el usuario con fotos de móvil: crear el proyecto, importar, procesar con
   la cámara deducida, visor, editar y aplicar, exportar y descargar. Dos proyectos: 8 JPEG de
-  12 MP, y 6 DNG con 3 oscuras. Mide los archivos descargados. Capturas de cada paso en
-  `build/prueba-beta/`.
+  12 MP, y 6 DNG con 3 oscuras. Mide los archivos descargados. Al final (G1b) descarga y
+  comprueba los catálogos de estrellas de verdad desde Ajustes, a través del service worker.
+  Capturas de cada paso en `build/prueba-beta/`.
 - `catalogos-web.sh` (G1): saca de los paquetes de Ubuntu (`kstars-data`,
   `kstars-data-extra-tycho2`) los catálogos de estrellas que Siril usa sin conexión:
   namedstars, unnamedstars y deepstars (Tycho-2), 78 MB. Los comprime con gzip (39 MB) y
   escribe `indice.json` (tamaño y SHA-256) y `LICENCIAS.txt`. Los .deb y los .dat se comprueban
   con SHA-256 fijos; la descarga queda en `build/catalogos-cache`. `montar-web.sh` los pone
   en `catalogos/` del sitio.
+- `catalogos-prueba.py` (G1b): catálogos falsos y pequeños (962,8 kB) con el mismo formato,
+  para las capturas de la tarjeta de Ajustes. Siempre salen iguales.
 - `test-catalogos-web.sh` + `test-catalogos-web.mjs` (G1): en Chromium, descarga los catálogos
   al OPFS con `web/app/catalogos.js` (y los vuelve a comprobar). Con el motor wasm real,
   `conesearch` sobre una imagen con astrometría en las Pléyades: las mismas 307 estrellas que

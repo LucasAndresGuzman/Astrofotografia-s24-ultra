@@ -161,6 +161,25 @@ try {
   await pagina.waitForSelector('#lista-proyectos[data-listo="si"]', { state: 'attached' });
   dir = salida;
   await captura('7-proyectos');
+
+  // catálogos de estrellas (G1b): los de verdad (39 MB), a través del service worker de Pages
+  console.log('== Catálogos de estrellas');
+  await pagina.goto(`${url}#/ajustes`);
+  const estadoCat = () => pagina.waitForFunction(() => !document.getElementById('ajustes-catalogos').dataset.mirando &&
+    /^(Sin descargar|Descargados)/.test(document.getElementById('catalogos-estado').textContent));
+  await estadoCat();
+  comprobar((await pagina.textContent('#catalogos-estado')) ===
+    'Sin descargar. Ocupan 78,6 MB en el navegador; la descarga es de 39,4 MB.', await pagina.textContent('#catalogos-estado'));
+  const t6 = Date.now();
+  await pagina.click('#catalogos-descargar');
+  await pagina.waitForFunction(() => /^Descargados/.test(document.getElementById('catalogos-estado').textContent) ||
+    !document.getElementById('catalogos-error').hidden, null, { timeout: 300_000 });
+  comprobar(await pagina.isHidden('#catalogos-error'), `${await pagina.textContent('#catalogos-estado')} (${segundos(t6)})`);
+  await captura('8-catalogos');
+  const t7 = Date.now();
+  await pagina.click('#catalogos-comprobar');
+  await pagina.waitForFunction(() => /^Comprobados|Sin descargar/.test(document.getElementById('catalogos-estado').textContent), null, { timeout: 300_000 });
+  comprobar((await pagina.textContent('#catalogos-estado')) === 'Comprobados: están bien.', `comprobados de nuevo (${segundos(t7)})`);
   console.log(`  disco del navegador: ${await pagina.evaluate(async () => { const e = await navigator.storage.estimate(); return `${(e.usage / 1e6).toFixed(0)} MB usados`; })}`);
   comprobar(errores.length === 0, `sin errores en la consola${errores.length ? `: ${errores.join(' | ')}` : ''}`);
   fs.writeFileSync(path.join(salida, 'informe.json'), JSON.stringify(informe, null, 1));
