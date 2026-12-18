@@ -73,6 +73,11 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     llaman `pintarFallo`, los avisos y los errores sin capturar). «Copiar datos para un
     informe» (Ajustes → Motor) copia la versión, el navegador, la RAM, el disco, los ajustes y
     ese fallo, sin nombres de proyectos ni de fotos.
+  - Catálogos de estrellas (G1): `catalogos.js` descarga del sitio (`catalogos/`, de
+    `tools/catalogos-web.sh`) los tres catálogos de KStars al almacén del navegador. Los
+    descomprime y comprueba su SHA-256 (`sha256.js`, por trozos) mientras llegan, y otra vez
+    ya guardados. Solo cuenta como instalado con la marca `catalogos/instalado.json`.
+    `comandosCatalogos()` da los `set core.catalogue_…=/opfs/catalogos/…` para Siril.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
@@ -82,7 +87,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     `simulado-sin-opfs`.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12), `ajustes.prueba.js` (E13, E14), `errores.prueba.js` y `textos.prueba.js` (E15) e `informe.prueba.js` (E16):
+    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12), `ajustes.prueba.js` (E13, E14), `errores.prueba.js` y `textos.prueba.js` (E15) e `informe.prueba.js` (E16) y `catalogos.prueba.js` (G1):
     pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.

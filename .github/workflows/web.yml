@@ -103,6 +103,13 @@ jobs:
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
 
+      # los paquetes de Ubuntu de los catálogos de estrellas (106 MB; tools/catalogos-web.sh)
+      - name: Caché de los catálogos de estrellas
+        uses: actions/cache@v4
+        with:
+          path: build/catalogos-cache
+          key: catalogos-${{ hashFiles('tools/catalogos-web.sh') }}
+
       - name: Prueba del sitio como en GitHub Pages (W12)
         run: |
           df -h / /tmp
@@ -116,8 +123,11 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos e informe; E2-E16)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe y catálogos; E2-G1)
         run: tools/test-proyectos.sh
+
+      - name: Catálogos de estrellas; descargados al navegador y usados por Siril sin conexión (G1)
+        run: tools/test-catalogos-web.sh
 
       # referencia nativa con los mismos parches que el motor wasm (unos 2 minutos)
       - name: siril-cli para Linux (referencia de E10 y E11)

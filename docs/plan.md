@@ -150,6 +150,12 @@ Disparar las tomas desde la app con control manual y ver crecer la imagen apilad
 
 Las herramientas que en el informe quedaban para la v2: astrometría, color fotométrico, deconvolución y ruido.
 
+> Decisión del 2026-12-18: mientras la beta 1 (E16) espera la prueba del usuario, y la etapa F
+> necesita la app (Camera2, tras D), la etapa G se hace antes, en la web, con el motor wasm.
+> G1 en la web: los catálogos se publican con el sitio (`catalogos/`, de los paquetes de
+> Ubuntu de KStars) y se descargan al almacén del navegador. Bastan namedstars, unnamedstars
+> y Tycho-2 (78 MB): NOMAD (1,4 GB) es opcional con el parche 0014.
+
 | Bloque | Trabajo | Hecho cuando |
 |---|---|---|
 | G1 | **Catálogos locales**<br>Gestor de descarga por Wi‑Fi de catálogos para astrometría sin conexión. | Catálogo descargado y verificado. |

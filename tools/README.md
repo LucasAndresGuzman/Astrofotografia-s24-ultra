@@ -47,7 +47,7 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `medir-opfs.sh` + `medir-opfs.c` (W11b): microprueba de E/S de WasmFS en memoria y en OPFS
   (Chromium): coste por operación según el tamaño del bloque y efecto del búfer de stdio.
 - `montar-web.sh` (W12): monta el sitio publicable en `build/sitio`: app, motor, service worker
-  de aislamiento, generador de tomas de ejemplo y `version.json`. Lo publica
+  de aislamiento, generador de tomas de ejemplo, catálogos de estrellas (G1) y `version.json`. Lo publica
   `.github/workflows/web.yml`.
 - `SITIO=1 test-pagina-web.sh` (W12): prueba ese sitio como lo serviría GitHub Pages, bajo
   `/Astrofotografia-s24-ultra/` y sin cabeceras COOP/COEP (`servidor-web.mjs
@@ -90,7 +90,8 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11), de exportar (`exportar.prueba.js`, E12), de los ajustes (`ajustes.prueba.js`, E13) y de la
   explicación de fallos (`errores.prueba.js`, E15) y de los textos en español e inglés
   (`textos.prueba.js`, E15: todo texto tiene traducción) y del informe para contar fallos
-  (`informe.prueba.js`, E16). Los mismos casos corren en
+  (`informe.prueba.js`, E16) y de la descarga de catálogos y el SHA-256 por trozos
+  (`catalogos.prueba.js`, G1). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
 - Las pruebas con navegador abren la página con `locale: 'es-ES'` (E15): miran textos en
   español, y la página elige el idioma del navegador.
@@ -130,6 +131,16 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   la cámara deducida, visor, editar y aplicar, exportar y descargar. Dos proyectos: 8 JPEG de
   12 MP, y 6 DNG con 3 oscuras. Mide los archivos descargados. Capturas de cada paso en
   `build/prueba-beta/`.
+- `catalogos-web.sh` (G1): saca de los paquetes de Ubuntu (`kstars-data`,
+  `kstars-data-extra-tycho2`) los catálogos de estrellas que Siril usa sin conexión:
+  namedstars, unnamedstars y deepstars (Tycho-2), 78 MB. Los comprime con gzip (39 MB) y
+  escribe `indice.json` (tamaño y SHA-256) y `LICENCIAS.txt`. Los .deb y los .dat se comprueban
+  con SHA-256 fijos; la descarga queda en `build/catalogos-cache`. `montar-web.sh` los pone
+  en `catalogos/` del sitio.
+- `test-catalogos-web.sh` + `test-catalogos-web.mjs` (G1): en Chromium, descarga los catálogos
+  al OPFS con `web/app/catalogos.js` (y los vuelve a comprobar). Con el motor wasm real,
+  `conesearch` sobre una imagen con astrometría en las Pléyades: las mismas 307 estrellas que
+  siril-cli. Contraprueba: sin los catálogos, ninguna.
 - `tomas-movil.py` (E16): fotos sintéticas de móvil (JPEG en color y DNG Bayer con oscuras):
   cielo con contaminación lumínica, estrellas de colores, y deriva y giro entre tomas.
 - `test-memoria-web.sh` + `test-memoria-web.mjs` (E14): 60 tomas de 12 MP con el motor wasm

@@ -6,6 +6,8 @@
 #   sitio/motor/              API y worker (web/motor) + motor compilado (build/siril-web)
 #   sitio/ejemplo/            generar-tomas para la web + escena de las tomas de ejemplo
 #   sitio/version.json        commit y versión de Siril
+#   sitio/catalogos/          catálogos de estrellas para la astrometría sin conexión (G1,
+#                             tools/catalogos-web.sh)
 # Necesita tools/build-siril-web.sh y Emscripten.
 #   tools/montar-web.sh [CARPETA]
 set -euo pipefail
@@ -36,6 +38,7 @@ cat > "$S/index.html" <<'HTML'
 <meta http-equiv="refresh" content="0; url=app/">
 <a href="app/">Siril · apilado</a>
 HTML
+"$ROOT/tools/catalogos-web.sh" "$S/catalogos" > /dev/null
 touch "$S/.nojekyll"
 SIRIL=$(git -C "$ROOT/siril" rev-parse --short HEAD)
 COMMIT=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo desconocido)

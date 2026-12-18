@@ -1,0 +1,36 @@
+Asunto: el catálogo local de KStars sin NOMAD (1,4 GB) para la astrometría sin conexión.
+
+local_kstars_available() exigía los cuatro archivos de KStars: namedstars, unnamedstars,
+deepstars (Tycho-2) y USNO-NOMAD-1e8 (1,4 GB). En un teléfono, y en el navegador, NOMAD es
+demasiado grande, y sin él Siril no usaba los otros tres y buscaba el catálogo por internet.
+Ahora NOMAD es opcional: los tres primeros (78 MB, 39 MB comprimidos) bastan, y
+get_raw_stars_from_local_catalogues() se salta NOMAD si no está, igual que ya hacía para
+magnitudes límite por debajo de 12. Tycho-2 llega a la magnitud 12 más o menos, que sobra
+para los campos amplios de un móvil. Con los cuatro archivos todo sigue igual. Candidato a
+upstream.
+
+--- a/src/io/local_catalogues.c
++++ b/src/io/local_catalogues.c
+@@ -561,8 +561,10 @@
+ 
+ 	siril_log_debug("looking for stars in local catalogues for target %f, %f, radius %f, magnitude %.2f, photometric: %d\n", target_ra, target_dec, radius, max_mag, photometric);
+ 	for (; catalogue < nb_catalogues; catalogue++) {
+-		if (catalogue == 3 && max_mag < 12.0) {
+-			cat_debug_print("not querying NOMAD for this limit magnitude\n");
++		if (catalogue == 3 && (max_mag < 12.0 || !is_readable_file(com.pref.catalogue_paths[3]))) {
++			// NOMAD is optional (1.4 GB, too big for a phone): without it,
++			// Tycho-2 alone covers stars down to magnitude 12 or so
++			cat_debug_print("not querying NOMAD for this limit magnitude or not installed\n");
+ 			catalogue_stars[catalogue] = NULL;
+ 			catalogue_nb_stars[catalogue] = 0;
+ 			continue;
+@@ -698,7 +700,8 @@
+ }
+ 
+ gboolean local_kstars_available() {
+-	int nb_catalogues = 4;
++	// namedstars, unnamedstars and Tycho-2 are required, NOMAD is optional
++	int nb_catalogues = 3;
+ 	for (int catalogue = 0; catalogue < nb_catalogues; catalogue++) {
+ 		if (!is_readable_file(com.pref.catalogue_paths[catalogue]))
+ 			return FALSE;

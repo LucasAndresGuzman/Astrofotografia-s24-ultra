@@ -35,6 +35,7 @@ const MODULOS = [
   ['errores', 'explicación de fallos (E15)', 'errores.prueba.js'],
   ['textos', 'textos en español e inglés (E15)', 'textos.prueba.js'],
   ['informe', 'datos para un informe (E16)', 'informe.prueba.js'],
+  ['catálogos', 'catálogos de estrellas y SHA-256 (G1)', 'catalogos.prueba.js'],
 ];
 const enNode = [];
 for (const [, titulo, archivo] of MODULOS) {

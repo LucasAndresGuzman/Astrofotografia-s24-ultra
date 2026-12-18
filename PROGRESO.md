@@ -90,6 +90,15 @@ después de D.
 
 Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 
+## Etapa G · Edición avanzada, primero en la web
+
+Decisión del 2026-12-18: con E16 esperando la prueba del usuario y F pendiente de la app (tras
+D), la etapa G se hace antes, en la web, con el motor wasm (ver `docs/plan.md`).
+
+| Bloque | Estado | Fecha | Notas |
+|---|---|---|---|
+| G1 Catálogos locales | 🔄 | 2026-12-18 | **G1a: catálogos descargados y verificados.** Siril los usa sin conexión. `tools/catalogos-web.sh` saca de los paquetes de Ubuntu los catálogos de KStars (namedstars, unnamedstars, deepstars/Tycho-2: 78 MB; 39 MB con gzip) con SHA-256 fijos, y `montar-web.sh` los publica en `catalogos/`. **Parche 0014**: NOMAD (1,4 GB) pasa a ser opcional; sin él, Siril no usaba los otros tres. `web/app/catalogos.js` los descarga al OPFS, los descomprime, comprueba el SHA-256 (`sha256.js`, por trozos) al llegar y ya guardados, y no deja nada a medias si falla o se cancela. Prueba `tools/test-catalogos-web.sh` (también en CI): en Chromium, 75 MB descargados y comprobados en 6 s. Con el motor wasm real, `conesearch` en las Pléyades da las mismas 307 estrellas que siril-cli, la primera Alcyone; sin catálogos, ninguna. 5 pruebas unitarias × 2. **Falta G1b**: la tarjeta en Ajustes (descargar con aviso si no hay Wi‑Fi, progreso, cancelar, comprobar, borrar). Ver `docs/notas/g1-catalogos.md` |
+
 ## Datos del proyecto
 
 - Dispositivo de pruebas: Samsung Galaxy S24 Ultra (👤 el usuario prueba los APK).
@@ -156,3 +165,4 @@ Las etapas siguientes están detalladas en [docs/plan.md](docs/plan.md).
 - **2026-12-18 · E15a**: errores útiles y estados vacíos: cuando algo falla, la página dice qué pasó y qué hacer (sin espacio, sin memoria, motor caído, sin estrellas, tamaños distintos, formato…), en vez de solo el registro de Siril en inglés. Al provocar cada fallo aparecieron y se arreglaron cuatro errores: el motor caído dejaba operaciones colgadas, importar sin espacio dejaba tomas vacías, un proyecto sin luces salía como «no encontrado» y editar sin resultado enseñaba las tarjetas. Comprobado con 10 estados nuevos en las capturas. Falta E15b (inglés).
 - **2026-12-18 · E15b**: la interfaz en inglés: sale en el idioma del navegador (español o, si no, inglés) y se puede elegir en Ajustes → Idioma. Una prueba comprueba que todos los textos tienen traducción. Las capturas recorren diez pantallas en inglés y comprueban que no queda nada en español. Falta probar en el Galaxy con Chrome en inglés y en español. Siguiente: E16 (beta 👤).
 - **2026-12-18 · E16** (preparación): beta 1 lista para probar. Antes de dártela recorrí la web publicada de punta a punta con fotos «de móvil» sintéticas: JPEG de 12 MP y DNG con oscuras, desde crear el proyecto hasta exportar. Funcionó a la primera (8 JPEG procesados en 31 s aquí). Ajustes tiene ahora «Copiar datos para un informe», para contar los fallos. La guía de prueba está en `docs/beta-1.md`. Falta 👤: tu prueba con tus fotos. Siguiente: E17 (correcciones).
+- **2026-12-18 · G1a**: catálogos de estrellas para la astrometría sin conexión. Mientras pruebas la beta, empiezo la etapa G en la web. El sitio publica los catálogos de KStars hasta magnitud 12 (Tycho-2, 39 MB comprimidos) y la página los descarga, comprueba y guarda en el navegador. Siril los usa sin internet: en una imagen de las Pléyades encuentra las mismas 307 estrellas que en Linux. Hizo falta un parche (0014) para que Siril no exigiera NOMAD (1,4 GB). Siguiente: G1b (la tarjeta para descargarlos en Ajustes).
