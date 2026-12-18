@@ -67,7 +67,7 @@
   <div class="vista" data-vista="proyecto" hidden>
   <section class="tarjeta" aria-labelledby="proyecto-nombre">
     <a href="#/proyectos" class="volver">‹ Proyectos</a>
-    <h2 id="proyecto-nombre"></h2>
+    <h2 id="proyecto-nombre" translate="no"></h2>
     <ul id="proyecto-tipos" class="tipos"></ul>
     <div class="botones">
       <a id="ir-procesar" class="boton primario" href="#/procesar">Procesar</a>
@@ -136,7 +136,7 @@
   <div class="vista" data-vista="procesar" hidden>
   <section class="tarjeta" aria-labelledby="procesar-nombre">
     <a id="procesar-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
-    <h2 id="procesar-nombre"></h2>
+    <h2 id="procesar-nombre" translate="no"></h2>
     <p id="procesar-tomas" class="nota"></p>
     <div id="procesar-opciones">
       <p class="nota etiqueta">Cámara <span id="procesar-motivo" class="motivo"></span></p>
@@ -202,7 +202,7 @@
   <section class="tarjeta visor" aria-labelledby="visor-nombre">
     <a id="visor-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
     <div class="visor-cabecera">
-      <div><h2 id="visor-nombre"></h2>
+      <div><h2 id="visor-nombre" translate="no"></h2>
         <p id="visor-datos" class="nota"></p></div>
       <div class="visor-acciones">
         <a id="visor-editar" class="boton" href="#/editar" hidden>Editar</a>
@@ -233,7 +233,7 @@
   <div class="vista" data-vista="editar" hidden>
   <section class="tarjeta fija-edicion" aria-labelledby="editar-nombre">
     <a id="editar-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
-    <h2 id="editar-nombre"></h2>
+    <h2 id="editar-nombre" translate="no"></h2>
     <p id="editar-vacio" class="nota vacio-visor" hidden><span id="editar-vacio-texto"></span>
       <a id="editar-ir-procesar" class="boton primario" href="#/procesar">Procesar</a></p>
     <div id="editar-cuerpo" hidden>
@@ -323,7 +323,7 @@
   <div class="vista" data-vista="exportar" hidden>
   <section class="tarjeta" aria-labelledby="exportar-nombre">
     <a id="exportar-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
-    <h2 id="exportar-nombre"></h2>
+    <h2 id="exportar-nombre" translate="no"></h2>
     <p id="exportar-vacio" class="nota vacio-visor" hidden><span id="exportar-vacio-texto"></span>
       <a id="exportar-ir-procesar" class="boton primario" href="#/procesar">Procesar</a></p>
     <div id="exportar-cuerpo" hidden>
@@ -381,7 +381,7 @@
         <pre id="exportar-error-detalle"></pre>
       </div>
       <div id="exportar-listo" class="exportado" role="status" hidden>
-        <p><strong id="exportar-listo-nombre"></strong><br><span id="exportar-listo-datos" class="nota"></span></p>
+        <p><strong id="exportar-listo-nombre" translate="no"></strong><br><span id="exportar-listo-datos" class="nota"></span></p>
         <div class="botones">
           <button id="exportar-compartir" class="primario" type="button">Compartir</button>
           <button id="exportar-bajar" type="button">Descargar</button>
@@ -470,6 +470,26 @@
       </label>
     </fieldset>
     <p class="nota">Consejo: con el modo rojo, baja también el brillo de la pantalla al mínimo.</p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-idioma">
+    <h2 id="t-idioma">Idioma</h2>
+    <fieldset id="ajustes-idioma" class="elecciones">
+      <legend class="nota">Idioma de la interfaz</legend>
+      <label class="opcion">
+        <input type="radio" name="idioma" value="auto">
+        <span>Automático <small>— el del navegador</small></span>
+      </label>
+      <label class="opcion">
+        <input type="radio" name="idioma" value="es">
+        <span translate="no" lang="es">Español</span>
+      </label>
+      <label class="opcion">
+        <input type="radio" name="idioma" value="en">
+        <span translate="no" lang="en">English</span>
+      </label>
+    </fieldset>
+    <p class="nota">Cambiar el idioma recarga la página.</p>
   </section>
 
   <section id="ajustes-procesado" class="tarjeta" aria-labelledby="t-procesado-ajustes">
@@ -587,7 +607,7 @@
 </dialog>
 
 <footer class="pie">
-  <span id="version"></span><a href="https://siril.org">Siril</a> · GPL-3.0-or-later
+  <span id="version" translate="no"></span><a href="https://siril.org">Siril</a> · GPL-3.0-or-later
 </footer>
 </body>
 </html>

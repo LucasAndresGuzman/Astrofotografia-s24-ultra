@@ -13,6 +13,8 @@
 //     visor; si no, sale casi negro. En FITS va tal cual, para seguir procesando fuera.
 //   - Tamaño: original o reducido (resample -maxdim) solo si la imagen es más grande.
 
+import { t } from './idioma.js';
+
 export class ErrorExportar extends Error {
   constructor(codigo, mensaje) {
     super(mensaje);
@@ -21,10 +23,10 @@ export class ErrorExportar extends Error {
 }
 
 export const FORMATOS = {
-  jpg: { nombre: 'JPG', ext: 'jpg', mime: 'image/jpeg', texto: 'Para compartir y verla en cualquier sitio. 8 bits, con pérdida.' },
-  png: { nombre: 'PNG', ext: 'png', mime: 'image/png', texto: '16 bits sin pérdida, para seguir retocando.' },
-  tif: { nombre: 'TIFF', ext: 'tif', mime: 'image/tiff', texto: 'Para Photoshop, GIMP o PixInsight: 8, 16 o 32 bits.' },
-  fit: { nombre: 'FITS', ext: 'fit', mime: 'application/fits', texto: 'El formato de la astronomía (Siril, PixInsight): 32 bits en coma flotante, con la cabecera.' },
+  jpg: { nombre: 'JPG', ext: 'jpg', mime: 'image/jpeg', texto: t('Para compartir y verla en cualquier sitio. 8 bits, con pérdida.') },
+  png: { nombre: 'PNG', ext: 'png', mime: 'image/png', texto: t('16 bits sin pérdida, para seguir retocando.') },
+  tif: { nombre: 'TIFF', ext: 'tif', mime: 'image/tiff', texto: t('Para Photoshop, GIMP o PixInsight: 8, 16 o 32 bits.') },
+  fit: { nombre: 'FITS', ext: 'fit', mime: 'application/fits', texto: t('El formato de la astronomía (Siril, PixInsight): 32 bits en coma flotante, con la cabecera.') },
 };
 
 /** Tamaños: lado mayor en píxeles (null: el original). */

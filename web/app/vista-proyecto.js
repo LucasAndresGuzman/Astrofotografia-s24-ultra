@@ -17,10 +17,11 @@ import { alAbrir, vistaActual, parametroVista } from './vistas.js';
 import { tamañoLegible } from './vista-proyectos.js';
 import { miniatura, dibujar, formatoDe } from './miniaturas.js';
 import { ayudaFallo } from './errores.js';
+import { t as tr, tn } from './idioma.js';
 
 const $ = (id) => document.getElementById(id);
-const PLURAL = { lights: 'luz', darks: 'oscuras', flats: 'planas', biases: 'bias' };
-const SINGULAR = { lights: 'luz', darks: 'oscura', flats: 'plana', biases: 'bias' };
+const PLURAL = { lights: tr('luz'), darks: tr('oscuras'), flats: tr('planas'), biases: tr('bias') };
+const SINGULAR = { lights: tr('luz|una'), darks: tr('oscura'), flats: tr('plana'), biases: tr('bias|una') };
 
 function el(etiqueta, { dataset, ariaLabel, ...props } = {}, ...hijos) {
   const e = Object.assign(document.createElement(etiqueta), props);
@@ -80,7 +81,7 @@ export function iniciarProyecto(almacen) {
     } catch (e) {
       if (gen !== generacion) return;
       aviso(null);
-      $('proyecto-nombre').textContent = 'Proyecto no encontrado';
+      $('proyecto-nombre').textContent = tr('Proyecto no encontrado');
       $('proyecto-tipos').replaceChildren();
       $('t-importar').closest('section').hidden = true;
       $('seccion-tomas').hidden = true;
@@ -93,7 +94,7 @@ export function iniciarProyecto(almacen) {
       $('nota-procesar').hidden = true;
       elegidas.clear();
       pintarSeleccion();
-      aviso(e.codigo === 'no-existe' ? 'Ese proyecto ya no existe. Vuelve a la lista de proyectos.' : `No se pudo abrir: ${e.message}`);
+      aviso(e.codigo === 'no-existe' ? tr('Ese proyecto ya no existe. Vuelve a la lista de proyectos.') : tr('No se pudo abrir: {error}', { error: e.message }));
     }
     $('proyecto-tipos').dataset.listo = 'si';
   }
@@ -160,7 +161,7 @@ export function iniciarProyecto(almacen) {
     el('span', { className: 'marca', textContent: '✓' }));
     boton.setAttribute('aria-pressed', String(elegidas.has(`${tipo}/${toma.nombre}`)));
     boton.addEventListener('click', () => alternar(tipo, toma.nombre));
-    return el('li', { className: 'toma' }, boton, el('span', { className: 'nombre-toma', textContent: toma.nombre }));
+    return el('li', { className: 'toma' }, boton, el('span', { className: 'nombre-toma', textContent: toma.nombre, translate: false }));
   }
 
   function pintarTomas(p, listas) {
@@ -176,7 +177,7 @@ export function iniciarProyecto(almacen) {
       const lista = listas[i];
       if (!lista.length) return;
       const bytes = lista.reduce((s, x) => s + x.tamaño, 0);
-      const todas = el('button', { type: 'button', className: 'enlace', textContent: 'Elegir todas', dataset: { todas: t.clave } });
+      const todas = el('button', { type: 'button', className: 'enlace', textContent: tr('Elegir todas'), dataset: { todas: t.clave } });
       todas.addEventListener('click', () => {
         const todasYa = lista.every((x) => elegidas.has(`${t.clave}/${x.nombre}`));
         for (const x of lista) {
@@ -215,12 +216,12 @@ export function iniciarProyecto(almacen) {
     for (const b of document.querySelectorAll('#grupos-tomas [data-todas]')) {
       const tipo = b.dataset.todas;
       const del = [...document.querySelectorAll(`#grupos-tomas .miniatura[data-tipo="${tipo}"]`)];
-      b.textContent = del.length && del.every((m) => m.getAttribute('aria-pressed') === 'true') ? 'Ninguna' : 'Elegir todas';
+      b.textContent = del.length && del.every((m) => m.getAttribute('aria-pressed') === 'true') ? tr('Ninguna') : tr('Elegir todas');
     }
     const n = elegidas.size;
     $('barra-seleccion').hidden = n === 0;
     document.body.classList.toggle('con-seleccion', n > 0);
-    $('sel-texto').textContent = `${n} ${n === 1 ? 'toma elegida' : 'tomas elegidas'}`;
+    $('sel-texto').textContent = tn(n, '{n} toma elegida', '{n} tomas elegidas');
     // pasar a: cada tipo, salvo si todas las elegidas ya son de ese tipo
     const tipos = new Set([...elegidas.values()].map((e) => e.tipo));
     $('sel-mover').replaceChildren(...TIPOS.map((t) => {
@@ -246,21 +247,21 @@ export function iniciarProyecto(almacen) {
         n += (await repo.moverTomas(id, de, a, nombres)).length;
       }
       await abrir();
-      resultadoTomas(`${n === 1 ? 'Pasada 1 toma' : `Pasadas ${n} tomas`} a ${PLURAL[a]}.`);
+      resultadoTomas(tn(n, 'Pasada 1 toma a {tipo}.', 'Pasadas {n} tomas a {tipo}.', { tipo: PLURAL[a] }));
     } catch (e) {
       await abrir();
-      aviso(`No se pudieron pasar todas: ${e.message}`);
+      aviso(tr('No se pudieron pasar todas: {error}', { error: e.message }));
     }
   }
 
   function pedirQuitar() {
     const n = elegidas.size;
     let bytes = 0;
-    $('dq-titulo').textContent = `¿Quitar ${n === 1 ? '1 toma' : `${n} tomas`} del proyecto?`;
+    $('dq-titulo').textContent = tn(n, '¿Quitar 1 toma del proyecto?', '¿Quitar {n} tomas del proyecto?');
     for (const b of document.querySelectorAll('#grupos-tomas .miniatura[aria-pressed="true"]'))
       bytes += Number(b.dataset.clave.split('|').at(-1));
-    $('dq-texto').textContent = `Se borran de este navegador (${tamañoLegible(bytes)}); los archivos originales ` +
-      'de tu cámara o tu galería no se tocan. No se puede deshacer.';
+    $('dq-texto').textContent = tr('Se borran de este navegador ({tamaño}); los archivos originales de tu cámara ' +
+      'o tu galería no se tocan. No se puede deshacer.', { tamaño: tamañoLegible(bytes) });
     $('dq-error').hidden = true;
     $('dialogo-quitar').showModal();
     $('dialogo-quitar').querySelector('[data-cerrar]').focus();
@@ -274,9 +275,9 @@ export function iniciarProyecto(almacen) {
       for (const [tipo, nombres] of Object.entries(porTipo())) await repo.quitarTomas(id, tipo, nombres);
       $('dialogo-quitar').close('aceptar');
       await abrir();
-      resultadoTomas(`${n === 1 ? 'Quitada 1 toma' : `Quitadas ${n} tomas`} del proyecto.`);
+      resultadoTomas(tn(n, 'Quitada 1 toma del proyecto.', 'Quitadas {n} tomas del proyecto.'));
     } catch (err) {
-      Object.assign($('dq-error'), { hidden: false, textContent: `No se pudo quitar: ${err.message}` });
+      Object.assign($('dq-error'), { hidden: false, textContent: tr('No se pudo quitar: {error}', { error: err.message }) });
     } finally {
       $('dq-aceptar').disabled = false;
     }
@@ -300,7 +301,7 @@ export function iniciarProyecto(almacen) {
     const nuevas = fotos.filter((f) => !ya.has(`${rutaDe(f)}|${f.size}`));
     $('importar-resultado').hidden = true;
     if (!nuevas.length && !ignorados.length) return;
-    $('revision-resumen').textContent = `Leyendo ${nuevas.length} fotos…`;
+    $('revision-resumen').textContent = tn(nuevas.length, 'Leyendo 1 foto…', 'Leyendo {n} fotos…');
     $('revision').hidden = false;
     revision.push(...await clasificar(nuevas));
     pintarRevision();
@@ -317,10 +318,11 @@ export function iniciarProyecto(almacen) {
   function pintarResumen() {
     const { cuenta, bytes } = resumen();
     const partes = [];
-    if (revision.length) partes.push(`${revision.length} ${revision.length === 1 ? 'foto' : 'fotos'} · ${tamañoLegible(bytes)}: ${porTipos(cuenta)}`);
-    if (ignorados.length) partes.push(`${ignorados.length === 1 ? 'Se ignora 1 archivo que no es' : `Se ignoran ${ignorados.length} archivos que no son`} una foto: ${ignorados.slice(0, 3).join(', ')}${ignorados.length > 3 ? '…' : ''}`);
-    $('revision-resumen').replaceChildren(...partes.map((t, i) => el(i || !revision.length ? 'span' : 'strong', { textContent: t })));
-    $('importar-ya').textContent = `Importar ${revision.length} ${revision.length === 1 ? 'foto' : 'fotos'}`;
+    if (revision.length) partes.push(tn(revision.length, '1 foto · {tamaño}: {tipos}', '{n} fotos · {tamaño}: {tipos}', { tamaño: tamañoLegible(bytes), tipos: porTipos(cuenta) }));
+    if (ignorados.length) partes.push(tn(ignorados.length, 'Se ignora 1 archivo que no es una foto: {nombres}', 'Se ignoran {n} archivos que no son una foto: {nombres}',
+      { nombres: ignorados.slice(0, 3).join(', ') + (ignorados.length > 3 ? '…' : '') }));
+    $('revision-resumen').replaceChildren(...partes.map((x, i) => el(i || !revision.length ? 'span' : 'strong', { textContent: x })));
+    $('importar-ya').textContent = tn(revision.length, 'Importar 1 foto', 'Importar {n} fotos');
     $('importar-ya').disabled = !revision.length || !!importando;
     comprobarEspacio(bytes);
   }
@@ -331,7 +333,8 @@ export function iniciarProyecto(almacen) {
       const { quota, usage } = await navigator.storage.estimate();
       if (bytes > (quota - usage) * 0.95)
         Object.assign($('revision-espacio'), { hidden: false,
-          textContent: `Puede que no quepan: ocupan ${tamañoLegible(bytes)} y al navegador le quedan unos ${tamañoLegible(quota - usage)}.` });
+          textContent: tr('Puede que no quepan: ocupan {tamaño} y al navegador le quedan unos {libre}.',
+            { tamaño: tamañoLegible(bytes), libre: tamañoLegible(quota - usage) }) });
     } catch { /* sin estimación: se intenta igual */ }
   }
 
@@ -340,7 +343,7 @@ export function iniciarProyecto(almacen) {
     // el tipo se elige con cuatro botones y no con un <select>: el selector nativo de Android
     // es una ventana del sistema que no sigue el modo rojo
     $('revision-lista').replaceChildren(...revision.map((r, i) => {
-      const grupo = el('div', { className: 'elegir-tipo', role: 'group', ariaLabel: `Tipo de ${r.archivo.name}` });
+      const grupo = el('div', { className: 'elegir-tipo', role: 'group', ariaLabel: tr('Tipo de {nombre}', { nombre: r.archivo.name }) });
       grupo.setAttribute('role', 'group');
       const marcar = () => {
         for (const b of grupo.children) b.setAttribute('aria-pressed', String(b.dataset.valor === r.tipo));
@@ -351,7 +354,7 @@ export function iniciarProyecto(almacen) {
         b.addEventListener('click', () => {
           if (r.tipo === t.clave) return;
           r.tipo = t.clave;
-          r.motivo = 'elegido a mano';
+          r.motivo = tr('elegido a mano');
           li.querySelector('.motivo').textContent = r.motivo;
           marcar();
           pintarResumen();
@@ -360,7 +363,7 @@ export function iniciarProyecto(almacen) {
       }
       const li = el('li', { dataset: { tipo: r.tipo, indice: String(i) } },
         el('div', { className: 'archivo' },
-          el('span', { className: 'nombre-archivo', textContent: rutaDe(r.archivo) }),
+          el('span', { className: 'nombre-archivo', textContent: rutaDe(r.archivo), translate: false }),
           el('small', {}, el('span', { className: 'motivo', textContent: r.motivo }), ` · ${tamañoLegible(r.archivo.size)}`)),
         grupo);
       marcar();
@@ -385,7 +388,8 @@ export function iniciarProyecto(almacen) {
     aviso(null);
     const pintar = (nombre) => {
       $('barra-importar').style.width = `${Math.round((hechos / total) * 100)}%`;
-      $('texto-importar').textContent = `Copiando a «${nombreProyecto}»: ${hechos} de ${total}${nombre ? ` · ${nombre}` : ''}`;
+      $('texto-importar').textContent = tr('Copiando a «{proyecto}»: {hechos} de {total}', { proyecto: nombreProyecto, hechos, total }) +
+        (nombre ? ` · ${nombre}` : '');
     };
     pintar();
     try {
@@ -410,10 +414,12 @@ export function iniciarProyecto(almacen) {
       $('importar').disabled = false;
     }
     const frases = [];
-    if (cancelado) frases.push(`Importación cancelada: se copiaron ${res.añadidas} de ${total}.`);
-    else if (error) frases.push(`Se copiaron ${res.añadidas} de ${total}.`);
-    else frases.push(`${res.añadidas === 1 ? 'Importada 1 foto' : `Importadas ${res.añadidas} fotos`}${res.añadidas ? ` (${porTipos(res.porTipo)})` : ''}.`);
-    if (res.repetidas) frases.push(`${res.repetidas === 1 ? '1 ya estaba y se saltó' : `${res.repetidas} ya estaban y se saltaron`}.`);
+    const copiadas = { a: res.añadidas, n: total };
+    if (cancelado) frases.push(tr('Importación cancelada: se copiaron {a} de {n}.', copiadas));
+    else if (error) frases.push(tr('Se copiaron {a} de {n}.', copiadas));
+    else if (!res.añadidas) frases.push(tr('Importadas 0 fotos.'));
+    else frases.push(tn(res.añadidas, 'Importada 1 foto ({tipos}).', 'Importadas {n} fotos ({tipos}).', { tipos: porTipos(res.porTipo) }));
+    if (res.repetidas) frases.push(tn(res.repetidas, '1 ya estaba y se saltó.', '{n} ya estaban y se saltaron.'));
     Object.assign($('importar-resultado'), { hidden: false, textContent: frases.join(' ') });
     revision = [];
     ignorados = [];
@@ -423,7 +429,7 @@ export function iniciarProyecto(almacen) {
     if (error) {
       const ayuda = ayudaFallo({ mensaje: `${error.name} ${error.message}` });
       // con la causa reconocida, el mensaje del navegador (en inglés) sobra
-      aviso(ayuda ? `No se pudo copiar. ${ayuda}` : `No se pudo copiar: ${error.message}`);
+      aviso(ayuda ? tr('No se pudo copiar. {ayuda}', { ayuda }) : tr('No se pudo copiar: {error}', { error: error.message }));
     }
   }
 

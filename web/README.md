@@ -63,6 +63,12 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     distintos, formato) y dice qué pasó y qué hacer; `pintarFallo()` lo pone en los avisos
     de procesar, editar y exportar. Si el motor se cae (`motor.alCaido`), el chip dice
     «Motor detenido».
+  - Idiomas (E15): `idioma.js` con `t('texto {var}', {var})` y `tn(n, uno, varios)`. La
+    clave es el propio texto en español; `textos-en.js` lo traduce al inglés. Al arrancar,
+    `traducirDom()` traduce el HTML (texto, `title`, `aria-label`, `placeholder`, `alt`), salvo
+    lo marcado `translate="no"` (nombres de proyectos y de archivos). El idioma: el del
+    navegador (español o, si no, inglés) o el elegido en Ajustes → Idioma (`localStorage`
+    `siril-idioma`; cambiarlo recarga la página).
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
@@ -72,7 +78,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     `simulado-sin-opfs`.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12), `ajustes.prueba.js` (E13, E14) y `errores.prueba.js` (E15):
+    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12), `ajustes.prueba.js` (E13, E14), `errores.prueba.js` y `textos.prueba.js` (E15):
     pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.

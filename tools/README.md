@@ -73,7 +73,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   de reducir y los comandos que recibe el motor, valores por defecto) y los **estados de
   error y vacíos** (E15: proyecto que no existe, procesar sin luces, editar y exportar sin
   resultado, importar sin espacio, error al editar y al exportar, motor detenido, motor que
-  no arranca y sin disco del navegador).
+  no arranca y sin disco del navegador) y la **interfaz en inglés** (E15, solo en móvil-oscuro:
+  elegir English en Ajustes, diez pantallas en inglés sin ningún texto en español a la vista,
+  y volver a Automático).
   `SOLO=movil-oscuro` corre una sola combinación. Si la prueba se corta, muestra los errores de
   JavaScript de la página (`PILA=1`: con la pila).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
@@ -86,8 +88,11 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   (`clasificar.prueba.js`, E4), de las miniaturas (`miniaturas.prueba.js`, E5) y del
   generador de scripts de Siril (`script-siril.prueba.js`, E6 y E8) y del encuadre del visor
   (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11), de exportar (`exportar.prueba.js`, E12), de los ajustes (`ajustes.prueba.js`, E13) y de la
-  explicación de fallos (`errores.prueba.js`, E15). Los mismos casos corren en
+  explicación de fallos (`errores.prueba.js`, E15) y de los textos en español e inglés
+  (`textos.prueba.js`, E15: todo texto tiene traducción). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
+- Las pruebas con navegador abren la página con `locale: 'es-ES'` (E15): miran textos en
+  español, y la página elige el idioma del navegador.
 - `test-procesado-web.sh` + `test-procesado-web.mjs` (E8): la pantalla de procesado con el
   motor wasm real en Chromium. Crea un proyecto, importa por la interfaz un proyecto
   sintético de `tomas-calibracion.py` (8 luces, 5 oscuras, 5 planas, 5 bias), lo procesa,

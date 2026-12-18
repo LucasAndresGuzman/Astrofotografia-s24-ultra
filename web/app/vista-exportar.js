@@ -18,6 +18,7 @@ import { cabeceraFits } from './clasificar.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
 import { pintarFallo } from './errores.js';
+import { t } from './idioma.js';
 
 export function iniciarExportar(almacen) {
   const $ = (x) => document.getElementById(x);
@@ -46,12 +47,12 @@ export function iniciarExportar(almacen) {
       b.setAttribute('aria-pressed', String(String(opciones[b.dataset.opcion]) === b.dataset.valor));
     $('exportar-origen-grupo').hidden = !hayEditado;
     $('exportar-origen').textContent = !hayEditado
-      ? 'Este proyecto no está editado: se exporta el resultado con el estirado automático, como en el visor (en FITS, lineal). Para elegir el estirado, edítalo antes.'
+      ? t('Este proyecto no está editado: se exporta el resultado con el estirado automático, como en el visor (en FITS, lineal). Para elegir el estirado, edítalo antes.')
       : real === 'editado'
-        ? `La imagen editada${resumen ? ` (${resumen.corto})` : ''}.`
+        ? (resumen ? t('La imagen editada ({pasos}).', { pasos: resumen.corto }) : t('La imagen editada.'))
         : opciones.formato === 'fit'
-          ? 'El resultado del apilado sin estirar, para seguir procesando en otro programa.'
-          : 'El resultado del apilado; en este formato se le aplica el estirado automático para que se vea.';
+          ? t('El resultado del apilado sin estirar, para seguir procesando en otro programa.')
+          : t('El resultado del apilado; en este formato se le aplica el estirado automático para que se vea.');
     $('exportar-ir-editar').hidden = hayEditado;
     $('exportar-formato-texto').textContent = f.texto;
     $('exportar-opciones-jpg').hidden = opciones.formato !== 'jpg';
@@ -74,13 +75,13 @@ export function iniciarExportar(almacen) {
     const motor = motorActual();
     const otro = ocupadoPor();
     let motivo = null;
-    if (!motor) motivo = 'Esperando a que arranque el motor de Siril…';
-    else if (motor.almacenamiento !== 'opfs') motivo = 'Exportar necesita el disco del navegador (OPFS), y este navegador no lo permite (¿navegación privada?).';
-    else if (otro && otro !== dueño) motivo = `El motor está ocupado: ${otro.nombre}. Espera a que termine.`;
+    if (!motor) motivo = t('Esperando a que arranque el motor de Siril…');
+    else if (motor.almacenamiento !== 'opfs') motivo = t('Exportar necesita el disco del navegador (OPFS), y este navegador no lo permite (¿navegación privada?).');
+    else if (otro && otro !== dueño) motivo = t('El motor está ocupado: {quien}. Espera a que termine.', { quien: otro.nombre });
     $('exportar-ocupado').hidden = !motivo;
     $('exportar-ocupado').textContent = motivo ?? '';
     $('exportar-preparar').disabled = preparando || Boolean(motivo);
-    $('exportar-preparar').textContent = preparando ? 'Preparando…' : 'Preparar archivo';
+    $('exportar-preparar').textContent = preparando ? t('Preparando…') : t('Preparar archivo');
 
     $('exportar-error').hidden = !error;
     if (error) {
@@ -98,8 +99,9 @@ export function iniciarExportar(almacen) {
       $('exportar-compartir').disabled = !compartible;
       $('exportar-nota-compartir').hidden = compartible;
       $('exportar-nota-compartir').textContent = !navigator.share
-        ? 'Este navegador no tiene menú de compartir: descárgalo y compártelo desde la carpeta de descargas.'
-        : `El navegador no deja compartir archivos ${FORMATOS[JSON.parse(listo.opciones).formato].nombre}: descárgalo y compártelo desde la carpeta de descargas.`;
+        ? t('Este navegador no tiene menú de compartir: descárgalo y compártelo desde la carpeta de descargas.')
+        : t('El navegador no deja compartir archivos {formato}: descárgalo y compártelo desde la carpeta de descargas.',
+          { formato: FORMATOS[JSON.parse(listo.opciones).formato].nombre });
     }
   }
 
@@ -117,7 +119,7 @@ export function iniciarExportar(almacen) {
     if (r.estado !== 'ok') {
       const reg = r.registro ?? [];
       const rojas = reg.filter((x) => x.color === 'red' || x.color === 'rojo').map((x) => x.texto);
-      const e = new Error(`Siril no pudo ejecutar «${linea}»`);
+      const e = new Error(t('Siril no pudo ejecutar «{linea}»', { linea }));
       e.detalle = (rojas.length ? rojas : reg.slice(-6).map((x) => x.texto)).slice(-6).join('\n');
       throw e;
     }
@@ -130,7 +132,7 @@ export function iniciarExportar(almacen) {
     let comandos;
     const o = { ...opciones };
     try { comandos = comandosExportar(o, hayEditado, dimOrigen()); } catch (e) { error = { titulo: e.message, detalle: '' }; pintar(); return; }
-    dueño.nombre = `exportando «${ficha?.nombre ?? ''}»`;
+    dueño.nombre = t('exportando «{nombre}»', { nombre: ficha?.nombre ?? '' });
     if (!ocupar(dueño)) { pintar(); return; }
     preparando = true;
     error = null;
@@ -154,7 +156,7 @@ export function iniciarExportar(almacen) {
         mime: f.mime, dim: tamanoSalida(o, dimOrigen()), opciones: JSON.stringify(o) };
       nPreparados++;
     } catch (e) {
-      error = { titulo: `No se pudo preparar el archivo: ${e.message}.`, detalle: e.detalle ?? '' };
+      error = { titulo: t('No se pudo preparar el archivo: {error}.', { error: e.message }), detalle: e.detalle ?? '' };
     } finally {
       preparando = false;
       soltar(dueño);
@@ -175,7 +177,7 @@ export function iniciarExportar(almacen) {
       await navigator.share({ files: [archivoCompartir(listo)], title: ficha?.nombre ?? '' });
     } catch (e) {
       // cerrar el menú sin elegir no es un error
-      if (e.name !== 'AbortError') { error = { titulo: `No se pudo compartir: ${e.message}`, detalle: '' }; pintar(); }
+      if (e.name !== 'AbortError') { error = { titulo: t('No se pudo compartir: {error}', { error: e.message }), detalle: '' }; pintar(); }
     }
   }
 
@@ -224,8 +226,8 @@ export function iniciarExportar(almacen) {
     } catch (e) {
       if (gen !== generacion) return;
       ficha = null;
-      $('exportar-nombre').textContent = 'Proyecto no encontrado';
-      $('exportar-vacio-texto').textContent = e.codigo === 'no-existe' ? 'Ese proyecto ya no existe.' : `No se pudo abrir: ${e.message}`;
+      $('exportar-nombre').textContent = t('Proyecto no encontrado');
+      $('exportar-vacio-texto').textContent = e.codigo === 'no-existe' ? t('Ese proyecto ya no existe.') : t('No se pudo abrir: {error}', { error: e.message });
       $('exportar-vacio').hidden = false;
       $('exportar-ir-procesar').hidden = true;
       $('exportar-cuerpo').hidden = true;
@@ -233,7 +235,7 @@ export function iniciarExportar(almacen) {
       return;
     }
     $('exportar-nombre').textContent = ficha.nombre;
-    document.title = `Siril · exportar ${ficha.nombre}`;
+    document.title = `Siril · ${t('exportar')} ${ficha.nombre}`;
     const c = `proyectos/${id}`;
     const [lineal, editado] = await Promise.all([medidas(`${c}/resultado.fit`), almacen.existe(`${c}/editado.fit`)]);
     let ed = null;
@@ -241,7 +243,7 @@ export function iniciarExportar(almacen) {
     const dimEditado = editado ? await medidas(`${c}/editado.fit`) : null;
     if (gen !== generacion) return;
     if (!lineal) {
-      $('exportar-vacio-texto').textContent = 'Este proyecto todavía no tiene resultado: procésalo y aquí podrás exportarlo.';
+      $('exportar-vacio-texto').textContent = t('Este proyecto todavía no tiene resultado: procésalo y aquí podrás exportarlo.');
       $('exportar-vacio').hidden = false;
       $('exportar-ir-procesar').hidden = false;
       $('exportar-cuerpo').hidden = true;

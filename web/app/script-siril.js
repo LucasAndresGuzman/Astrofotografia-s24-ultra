@@ -27,6 +27,8 @@ export class ErrorScript extends Error {
 
 // Rechazo de píxeles: letra de Siril y umbrales por defecto (los del comando stack y las
 // preferencias de Siril: sigma 3/3, ajuste lineal 5/5, percentil 0,2/0,1, GESD 0,3/0,05).
+import { t as tr } from './idioma.js';
+
 export const RECHAZOS = {
   ninguno: { letra: 'n', umbrales: null, nombre: 'sin rechazo' },
   percentil: { letra: 'p', umbrales: [0.2, 0.1], max: 1, nombre: 'percentil' },
@@ -82,7 +84,7 @@ export function rechazoAuto(n) {
   return 'gesd';
 }
 
-const ESCALA_TEXTO = { 0.5: 'la mitad', 0.25: 'un cuarto' };
+const ESCALA_TEXTO = { 0.5: tr('Reducir a la mitad de resolución'), 0.25: tr('Reducir a un cuarto de resolución') };
 const num = (x) => String(Number(x.toFixed(4)));
 const entero = (x) => Number.isInteger(x) && x >= 0;
 
@@ -134,15 +136,15 @@ export function generarScript(opciones = {}) {
   // con un porcentaje, Siril se queda con las que no pasan del umbral en la posición
   // floor(p·(n−1)/100) de las ordenadas (sequence_filtering.c): esa más las anteriores
   const luces = o.mejores === null ? t.lights : Math.floor((o.mejores * (t.lights - 1)) / 100) + 1;
-  if (t.lights < 2) throw new ErrorScript('pocas-luces', 'Hacen falta al menos 2 tomas de luz para apilar.');
-  if (luces < 2) throw new ErrorScript('pocas-luces', `Con el ${o.mejores} % de ${t.lights} tomas quedan menos de 2 para apilar.`);
+  if (t.lights < 2) throw new ErrorScript('pocas-luces', tr('Hacen falta al menos 2 tomas de luz para apilar.'));
+  if (luces < 2) throw new ErrorScript('pocas-luces', tr('Con el {p} % de {n} tomas quedan menos de 2 para apilar.', { p: o.mejores, n: t.lights }));
 
   const inicio = [];
   if (o.hilos !== null) inicio.push(`setcpu ${o.hilos}`);
   if (o.memoria !== null) inicio.push(`setmem ${num(o.memoria)}`);
   if (o.modoBits !== null) inicio.push(`set${o.modoBits}bits`);
   if (o.carpeta !== null) inicio.push(`cd ${o.carpeta}`);
-  if (inicio.length) paso('ajustes', 'Preparar', ...inicio);
+  if (inicio.length) paso('ajustes', tr('Preparar'), ...inicio);
 
   // Maestro de un tipo de calibración: convertir en process/, (calibrar), apilar en masters/ y
   // volver a la carpeta del proyecto. Con una sola toma, el maestro es esa toma convertida.
@@ -158,7 +160,7 @@ export function generarScript(opciones = {}) {
   let bias = null;
   if (t.biases) {
     const m = maestro('biases', 'bias', t.biases, [], 'bias', '-nonorm', 'bias_stacked');
-    paso('bias', `Maestro de bias (${t.biases})`, ...m.cmds);
+    paso('bias', tr('Maestro de bias ({n})', { n: t.biases }), ...m.cmds);
     bias = m.ruta;
   } else if (o.offset !== null) {
     bias = `"=${o.offset}"`;
@@ -167,13 +169,13 @@ export function generarScript(opciones = {}) {
   // 2. Planas, calibradas con el bias (o el offset)
   let plana = null;
   if (t.flats) {
-    if (!bias) avisos.push('Las planas no tienen bias ni offset con que calibrarse: la corrección del viñeteo será aproximada.');
+    if (!bias) avisos.push(tr('Las planas no tienen bias ni offset con que calibrarse: la corrección del viñeteo será aproximada.'));
     // una sola toma convertida no es una secuencia: se calibra con calibrate_single
     const calibrarPlanas = t.flats === 1 ? `calibrate_single flat_00001 -bias=${bias}` : `calibrate flat -bias=${bias}`;
     const m = bias
       ? maestro('flats', 'flat', t.flats, [calibrarPlanas], 'pp_flat', '-norm=mul', 'pp_flat_stacked')
       : maestro('flats', 'flat', t.flats, [], 'flat', '-norm=mul', 'pp_flat_stacked');
-    paso('planas', `Maestro de planas (${t.flats})`, ...m.cmds);
+    paso('planas', tr('Maestro de planas ({n})', { n: t.flats }), ...m.cmds);
     plana = m.ruta;
   }
 
@@ -181,17 +183,19 @@ export function generarScript(opciones = {}) {
   let oscura = null;
   if (t.darks) {
     const m = maestro('darks', 'dark', t.darks, [], 'dark', '-nonorm', 'dark_stacked');
-    paso('oscuras', `Maestro de oscuras (${t.darks})`, ...m.cmds);
+    paso('oscuras', tr('Maestro de oscuras ({n})', { n: t.darks }), ...m.cmds);
     oscura = m.ruta;
   }
-  for (const [n, tipo] of [[t.biases, 'bias'], [t.flats, 'planas'], [t.darks, 'oscuras']])
-    if (n === 1) avisos.push(`Solo hay 1 toma de ${tipo}: se usa tal cual, con todo su ruido.`);
+  for (const [n, aviso] of [[t.biases, tr('Solo hay 1 toma de bias: se usa tal cual, con todo su ruido.')],
+    [t.flats, tr('Solo hay 1 toma de planas: se usa tal cual, con todo su ruido.')],
+    [t.darks, tr('Solo hay 1 toma de oscuras: se usa tal cual, con todo su ruido.')]])
+    if (n === 1) avisos.push(aviso);
 
   // 4. Luces: convertir y calibrar con lo que haya
   const biasLuces = oscura ? null : (t.biases ? bias : (plana ? bias : null));
   const calibrar = Boolean(oscura || plana || biasLuces);
   let seq = 'light';
-  paso('luces', `Convertir las luces (${t.lights})`,
+  paso('luces', tr('Convertir las luces ({n})', { n: t.lights }),
     'cd lights', `convert light${color && !calibrar ? ' -debayer' : ''} -out=../process`, 'cd ../process');
   if (calibrar) {
     const c = ['calibrate light'];
@@ -200,14 +204,14 @@ export function generarScript(opciones = {}) {
     if (plana) c.push(`-flat=${plana}`);
     if (oscura && o.cosmetica) c.push('-cc=dark');
     if (color) c.push('-cfa', ...(plana ? ['-equalize_cfa'] : []), '-debayer');
-    paso('calibrar', 'Calibrar las luces', c.join(' '));
+    paso('calibrar', tr('Calibrar las luces'), c.join(' '));
     seq = 'pp_light';
   }
 
   // 4b. Reducir: después de revelar el mosaico Bayer (reducir los píxeles del sensor sin
   // revelar mezclaría colores) y antes de alinear, que es lo que más tarda
   if (o.escala !== 1) {
-    paso('reducir', `Reducir a ${ESCALA_TEXTO[o.escala]} de resolución`, `seqresample ${seq} -scale=${o.escala} -interp=area -prefix=res_`);
+    paso('reducir', ESCALA_TEXTO[o.escala], `seqresample ${seq} -scale=${o.escala} -interp=area -prefix=res_`);
     seq = `res_${seq}`;
   }
 
@@ -215,17 +219,17 @@ export function generarScript(opciones = {}) {
   const filtro = o.mejores !== null && o.mejores < 100 ? `-filter-wfwhm=${num(o.mejores)}%` : null;
   let filtroEnStack = filtro;
   if (o.alineado === 'estrellas') {
-    paso('alinear', 'Alinear por estrellas', `register ${seq}`);
+    paso('alinear', tr('Alinear por estrellas'), `register ${seq}`);
     seq = `r_${seq}`;
   } else if (o.alineado === 'dos-pasadas') {
     const aplicar = [`seqapplyreg ${seq}`];
     if (ENCUADRES[o.encuadre]) aplicar.push(`-framing=${ENCUADRES[o.encuadre]}`);
     if (filtro) aplicar.push(filtro);
     filtroEnStack = null;  // las descartadas ya no están en r_
-    paso('alinear', 'Alinear por estrellas (dos pasadas)', `register ${seq} -2pass`, aplicar.join(' '));
+    paso('alinear', tr('Alinear por estrellas (dos pasadas)'), `register ${seq} -2pass`, aplicar.join(' '));
     seq = `r_${seq}`;
   } else {
-    avisos.push('Sin alinear: las tomas tienen que estar ya alineadas (montura con seguimiento y sin derivas).');
+    avisos.push(tr('Sin alinear: las tomas tienen que estar ya alineadas (montura con seguimiento y sin derivas).'));
   }
 
   // 6. Apilar
@@ -234,7 +238,7 @@ export function generarScript(opciones = {}) {
   if (o.metodo === 'media') {
     rechazo = o.rechazo === 'auto' ? rechazoAuto(luces) : o.rechazo;
     const r = RECHAZOS[rechazo];
-    if (rechazo === 'gesd' && luces < 3) throw new ErrorScript('incompatible', 'El rechazo GESD necesita al menos 3 tomas.');
+    if (rechazo === 'gesd' && luces < 3) throw new ErrorScript('incompatible', tr('El rechazo GESD necesita al menos 3 tomas.'));
     apilado.push(r.letra);
     if (r.umbrales) {
       const u = o.umbrales ?? r.umbrales;
@@ -251,13 +255,14 @@ export function generarScript(opciones = {}) {
   if (filtroEnStack) apilado.push(filtroEnStack);
   if (o.bits32) apilado.push('-32b');
   apilado.push(`-out=../${o.salida}`);
-  paso('apilar', `Apilar ${luces === t.lights ? luces : `las ${luces} mejores de ${t.lights}`} luces`, apilado.join(' '));
+  paso('apilar', luces === t.lights ? tr('Apilar {n} luces', { n: luces }) : tr('Apilar las {n} mejores de {total} luces', { n: luces, total: t.lights }),
+    apilado.join(' '));
 
   // 7. Resultado
   const fin = ['cd ..'];
   if (o.voltear) fin.push(`load ${o.salida}`, 'mirrorx -bottomup', `save ${o.salida}`);
   fin.push('close');
-  paso('resultado', 'Guardar el resultado', ...fin);
+  paso('resultado', tr('Guardar el resultado'), ...fin);
 
   const comandos = pasos.flatMap((p) => p.comandos);
   const texto = [

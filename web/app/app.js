@@ -1,6 +1,7 @@
 // app.js — interfaz común: apilado (W10: elegir fotos, apilar, ver y descargar), vistas y
 // tema (E1).
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { t, tn, traducirDom } from './idioma.js';
 import { obtenerMotor } from './motor.js';
 import { iniciarVistas, alAbrir } from './vistas.js';
 import { iniciarTema } from './tema.js';
@@ -41,7 +42,7 @@ function estadoMotor(estado, texto) {
 
 // el motor es uno para toda la interfaz (motor-compartido.js): este es el trabajo de esta página
 const TRABAJO_APILAR = {
-  nombre: 'apilando en la página Apilar',
+  nombre: t('apilando en la página Apilar'),
   registro: (e) => registrar(e),
   progreso: (e) => progreso(e.fraccion, e.texto),
 };
@@ -53,9 +54,9 @@ function actualizarBotones() {
   $('ejemplo').disabled = !motor || ocupado || subiendo || Boolean(otro);
   $('cancelar').hidden = !ocupado;
   $('apilar-ocupado').hidden = !otro;
-  $('apilar-ocupado').textContent = otro ? `El motor está ocupado: ${otro.nombre}. Espera a que termine.` : '';
-  estadoMotor(...(caido ? ['error', 'Motor detenido'] : !motor ? [$('estado-motor').dataset.estado, $('estado-motor').textContent]
-    : ocupado || subiendo || otro ? ['ocupado', subiendo ? 'Cargando fotos…' : otro ? 'Procesando…' : 'Trabajando…'] : ['listo', 'Motor listo']));
+  $('apilar-ocupado').textContent = otro ? t('El motor está ocupado: {quien}. Espera a que termine.', { quien: otro.nombre }) : '';
+  estadoMotor(...(caido ? ['error', t('Motor detenido')] : !motor ? [$('estado-motor').dataset.estado, $('estado-motor').textContent]
+    : ocupado || subiendo || otro ? ['ocupado', t(subiendo ? 'Cargando fotos…' : otro ? 'Procesando…' : 'Trabajando…')] : ['listo', t('Motor listo')]));
 }
 
 function aviso(texto) {
@@ -97,7 +98,7 @@ function etapa(nombre, estado) {
 async function elegir(archivos) {
   const validos = [...archivos].filter((f) => EXTENSIONES.test(f.name))
                                .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  if (!validos.length) { aviso('Ninguno de esos archivos es una foto que Siril pueda leer.'); return; }
+  if (!validos.length) { aviso(t('Ninguno de esos archivos es una foto que Siril pueda leer.')); return; }
   aviso(null);
   $('resultado').hidden = true;
   subiendo = true;
@@ -108,17 +109,17 @@ async function elegir(archivos) {
     const usados = new Set();
     let bytes = 0;
     for (const [i, f] of validos.entries()) {
-      progreso(i / validos.length, `Cargando fotos ${i + 1}/${validos.length}`);
+      progreso(i / validos.length, t('Cargando fotos {i}/{n}', { i: i + 1, n: validos.length }));
       const nombre = nombreSeguro(f.name, usados);
       await motor.escribir(`lights/${nombre}`, f);
       fotos.push(nombre);
       bytes += f.size;
     }
-    progreso(1, `${validos.length} fotos cargadas`);
+    progreso(1, tn(validos.length, '{n} foto cargada', '{n} fotos cargadas'));
     $('debayer').checked = validos.some((f) => RAW.test(f.name));
     $('resumen-fotos').hidden = false;
-    $('resumen-fotos').textContent = `${fotos.length} fotos · ${(bytes / 1e6).toFixed(1)} MB` +
-      (fotos.length < 2 ? ' — hacen falta al menos 2 para apilar' : '');
+    $('resumen-fotos').textContent = `${tn(fotos.length, '{n} foto', '{n} fotos')} · ${(bytes / 1e6).toFixed(1)} MB` +
+      (fotos.length < 2 ? t(' — hacen falta al menos 2 para apilar') : '');
     $('lista-fotos').hidden = false;
     $('lista-fotos').querySelector('ol').replaceChildren(...validos.map((f) => {
       const li = document.createElement('li');
@@ -127,7 +128,7 @@ async function elegir(archivos) {
     }));
   } catch (e) {
     fotos = [];
-    aviso(`No se pudieron cargar las fotos: ${e.message}`);
+    aviso(t('No se pudieron cargar las fotos: {error}', { error: e.message }));
   } finally {
     subiendo = false;
     actualizarBotones();
@@ -141,7 +142,7 @@ async function ejecutar(nombreEtapa, linea) {
   if (r.estado !== 'ok') {
     etapa(nombreEtapa, 'fallo');
     const err = new Error(r.estado === 'cancelado' || cancelando
-      ? 'cancelado' : `Siril no pudo ejecutar "${linea}"`);
+      ? 'cancelado' : t('Siril no pudo ejecutar «{comando}»', { comando: linea }));
     err.registro = r.registro;
     throw err;
   }
@@ -202,17 +203,17 @@ async function apilar() {
     const s = ((performance.now() - t0) / 1000).toFixed(1);
     $('datos-resultado').textContent = [
       ancho ? `${ancho}×${alto} px` : null,
-      alineadas !== null ? `${alineadas} de ${fotos.length} fotos alineadas` : `${fotos.length} fotos`,
+      alineadas !== null ? t('{a} de {n} fotos alineadas', { a: alineadas, n: fotos.length }) : tn(fotos.length, '{n} foto', '{n} fotos'),
       `${s} s`,
     ].filter(Boolean).join(' · ');
     $('resultado').hidden = false;
-    progreso(1, 'Apilado terminado');
+    progreso(1, t('Apilado terminado'));
     $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     if (e.message === 'cancelado') {
       // cancelar no es un fallo: la etapa interrumpida vuelve a quedar pendiente
       for (const li of document.querySelectorAll('#etapas li[data-estado="fallo"]')) delete li.dataset.estado;
-      aviso('Apilado cancelado.');
+      aviso(t('Apilado cancelado.'));
     } else {
       const detalle = (e.registro ?? []).slice(-6).map((r) => r.texto).join('\n');
       // qué pasó y qué hacer (E15): sin espacio, sin memoria, sin estrellas…
@@ -246,20 +247,20 @@ async function datosMotor() {
   const dato = (n, t) => { document.querySelector(`#datos-motor [data-dato="${n}"]`).textContent = t; };
   if (!motor) return;
   dato('version', motor.version.replace(/^unreleased /, ''));
-  dato('tipo', motor.tipo ?? (globalThis.SirilNativo ? 'nativo (app)' : 'WebAssembly en el navegador'));
-  dato('almacenamiento', motor.almacenamiento === 'opfs'
-    ? 'disco del navegador (OPFS)' : 'memoria (se pierden al cerrar)');
+  dato('tipo', t(motor.tipo ?? (globalThis.SirilNativo ? 'nativo (app)' : 'WebAssembly en el navegador')));
+  dato('almacenamiento', t(motor.almacenamiento === 'opfs'
+    ? 'disco del navegador (OPFS)' : 'memoria (se pierden al cerrar)'));
   try {
     const m = await motor.memoria();
     // tras un procesado con menos hilos (E13), los que usa ahora de los que tiene
     const max = motor.hilosMaximos;
-    dato('hilos', max && m.hilos !== max ? `${m.hilos} de ${max}` : String(m.hilos));
+    dato('hilos', max && m.hilos !== max ? t('{a} de {n}', { a: m.hilos, n: max }) : String(m.hilos));
     dato('memoria', m.reservada !== undefined
-      ? `${MB(m.reservada)} reservados de ${MB(m.maxima)} · Siril cree disponibles ${MB(m.disponible)}`
-      : `Siril cree disponibles ${MB(m.disponible)}`);
+      ? t('{reservada} reservados de {maxima} · Siril cree disponibles {disponible}', { reservada: MB(m.reservada), maxima: MB(m.maxima), disponible: MB(m.disponible) })
+      : t('Siril cree disponibles {disponible}', { disponible: MB(m.disponible) }));
     // el que tiene puesto el motor (E14), y de dónde sale
     const l = limiteEfectivo(leerAjustes());
-    dato('limite', !m.limite ? 'sin límite' : m.limite === l.mb * 2 ** 20 ? describirLimite(l) : MB(m.limite));
+    dato('limite', !m.limite ? t('sin límite') : m.limite === l.mb * 2 ** 20 ? describirLimite(l) : MB(m.limite));
   } catch { /* motor ocupado o sin el dato: se queda el guion */ }
 }
 
@@ -289,8 +290,8 @@ function enlazar() {
   $('ejemplo').addEventListener('click', ejemplo);
   $('apilar').addEventListener('click', apilar);
   $('cancelar').addEventListener('click', () => { cancelando = true; motor.cancelar(); });
-  $('bajar-fits').addEventListener('click', () => bajar('result.fit', 'apilado.fit', 'image/fits'));
-  $('bajar-png').addEventListener('click', () => bajar('resultado-estirado.png', 'apilado-estirado.png', 'image/png'));
+  $('bajar-fits').addEventListener('click', () => bajar('result.fit', t('apilado.fit'), 'image/fits'));
+  $('bajar-png').addEventListener('click', () => bajar('resultado-estirado.png', t('apilado-estirado.png'), 'image/png'));
 }
 
 async function ejemplo() {
@@ -301,7 +302,7 @@ async function ejemplo() {
   try {
     archivos = await tomasDeEjemplo(progreso);
   } catch (e) {
-    aviso(`No se pudieron generar las tomas de ejemplo: ${e.message}`);
+    aviso(t('No se pudieron generar las tomas de ejemplo: {error}', { error: e.message }));
     $('progreso').hidden = true;
     return;
   } finally {
@@ -312,6 +313,8 @@ async function ejemplo() {
 }
 
 async function arrancar() {
+  // el HTML está escrito en español: en inglés se traduce antes de que nada pinte encima (E15)
+  traducirDom();
   iniciarTema();
   iniciarVistas();
   // alAbrir guarda una función por vista: la tarjeta de procesado (E13) y los datos del motor
@@ -348,7 +351,7 @@ async function arrancar() {
     // si el wasm se cae, no vuelve: lo dice el chip de arriba en todas las vistas (E15)
     motor.alCaido = (e) => {
       caido = true;
-      $('estado-motor').title = `${e.texto}. Recarga la página para volver a empezar.`;
+      $('estado-motor').title = t('{causa}. Recarga la página para volver a empezar.', { causa: e.texto });
       actualizarBotones();
     };
     // registro y progreso van al trabajo que ocupa el motor; sin trabajo, al registro de Apilar
@@ -365,12 +368,12 @@ async function arrancar() {
     // versión publicada del sitio (la pone tools/montar-web.sh), para los informes de prueba
     const web = document.querySelector('meta[name="version-web"]')?.content;
     if (web) $('version').textContent += ` · web ${web}`;
-    estadoMotor('listo', 'Motor listo');
+    estadoMotor('listo', t('Motor listo'));
     if (document.documentElement.dataset.vista === 'ajustes') datosMotor();
   } catch (e) {
-    estadoMotor('error', 'Motor no disponible');
-    aviso(`No se pudo arrancar el motor de Siril: ${e.message}` +
-      (globalThis.crossOriginIsolated ? '' : '\nEl navegador no permite hilos en esta página (falta aislamiento COOP/COEP).'));
+    estadoMotor('error', t('Motor no disponible'));
+    aviso(t('No se pudo arrancar el motor de Siril: {error}', { error: e.message }) +
+      (globalThis.crossOriginIsolated ? '' : t('\nEl navegador no permite hilos en esta página (falta aislamiento COOP/COEP).')));
   }
   actualizarBotones();
 }

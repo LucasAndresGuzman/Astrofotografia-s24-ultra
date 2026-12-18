@@ -13,14 +13,15 @@
 //
 // Errores: ErrorProyecto con .codigo = 'nombre-vacio' | 'nombre-largo' | 'nombre-repetido' |
 // 'no-existe' | 'tipo-desconocido'.
+import { t } from './idioma.js';
 
 export const TIPOS = [
-  { clave: 'lights', nombre: 'Luz', singular: 'toma de luz' },
-  { clave: 'darks', nombre: 'Oscuras', singular: 'oscura' },
-  { clave: 'flats', nombre: 'Planas', singular: 'plana' },
-  { clave: 'biases', nombre: 'Bias', singular: 'bias' },
+  { clave: 'lights', nombre: t('Luz'), singular: t('toma de luz') },
+  { clave: 'darks', nombre: t('Oscuras'), singular: t('oscura') },
+  { clave: 'flats', nombre: t('Planas'), singular: t('plana') },
+  { clave: 'biases', nombre: t('Bias'), singular: t('bias|una') },
 ];
-const CLAVES = TIPOS.map((t) => t.clave);
+const CLAVES = TIPOS.map((x) => x.clave);
 export const EXTENSIONES = /\.(fits?|fts|dng|cr[23]|nef|arw|orf|rw2|raf|pef|tiff?|png|jpe?g)$/i;
 export const MAX_NOMBRE = 80;
 const RAIZ = 'proyectos';
@@ -46,8 +47,8 @@ export function nombreSeguro(nombre, usados) {
 
 function limpiarNombre(nombre) {
   const n = String(nombre ?? '').replace(/\s+/g, ' ').trim();
-  if (!n) throw new ErrorProyecto('nombre-vacio', 'El proyecto necesita un nombre.');
-  if (n.length > MAX_NOMBRE) throw new ErrorProyecto('nombre-largo', `El nombre no puede pasar de ${MAX_NOMBRE} caracteres.`);
+  if (!n) throw new ErrorProyecto('nombre-vacio', t('El proyecto necesita un nombre.'));
+  if (n.length > MAX_NOMBRE) throw new ErrorProyecto('nombre-largo', t('El nombre no puede pasar de {n} caracteres.', { n: MAX_NOMBRE }));
   return n;
 }
 
@@ -124,7 +125,7 @@ export class Proyectos {
     const n = nombre.toLocaleLowerCase('es');
     for (const p of await this.listar())
       if (p.id !== salvoId && p.nombre.toLocaleLowerCase('es') === n)
-        throw new ErrorProyecto('nombre-repetido', `Ya hay un proyecto que se llama «${p.nombre}».`);
+        throw new ErrorProyecto('nombre-repetido', t('Ya hay un proyecto que se llama «{nombre}».', { nombre: p.nombre }));
   }
 
   async crear(nombre) {
@@ -139,7 +140,7 @@ export class Proyectos {
 
   async obtener(id) {
     const f = await this.#leerFicha(id);
-    if (!f) throw new ErrorProyecto('no-existe', 'Ese proyecto ya no existe.');
+    if (!f) throw new ErrorProyecto('no-existe', t('Ese proyecto ya no existe.'));
     return { ...f, recuento: await this.#recuento(id) };
   }
 
@@ -153,13 +154,13 @@ export class Proyectos {
   }
 
   async borrar(id) {
-    if (!/^[\w.-]+$/.test(id)) throw new ErrorProyecto('no-existe', 'Ese proyecto no existe.');
+    if (!/^[\w.-]+$/.test(id)) throw new ErrorProyecto('no-existe', t('Ese proyecto no existe.'));
     await this.#a.borrar(`${RAIZ}/${id}`);
   }
 
   async #tocar(id) {
     const f = await this.#leerFicha(id);
-    if (!f) throw new ErrorProyecto('no-existe', 'Ese proyecto ya no existe.');
+    if (!f) throw new ErrorProyecto('no-existe', t('Ese proyecto ya no existe.'));
     f.modificado = this.#reloj().toISOString();
     await this.#guardarFicha(f);
   }
@@ -216,11 +217,11 @@ export class Proyectos {
   /** El File de una toma, para leer trozos (miniaturas, E5). */
   async archivoToma(id, tipo, nombre) {
     comprobarTipo(tipo);
-    if (!nombre || nombre.includes('/') || nombre === '..') throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
+    if (!nombre || nombre.includes('/') || nombre === '..') throw new ErrorProyecto('no-existe', t('Esa toma no existe.'));
     try {
       return await this.#a.archivo(`${RAIZ}/${id}/${tipo}/${nombre}`);
     } catch (e) {
-      if (e.codigo === 'no-existe') throw new ErrorProyecto('no-existe', `No está la toma «${nombre}».`);
+      if (e.codigo === 'no-existe') throw new ErrorProyecto('no-existe', t('No está la toma «{nombre}».', { nombre }));
       throw e;
     }
   }
@@ -231,7 +232,7 @@ export class Proyectos {
   async quitarTomas(id, tipo, nombres) {
     comprobarTipo(tipo);
     if (nombres.some((n) => !n || n.includes('/') || n === '.' || n === '..'))
-      throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
+      throw new ErrorProyecto('no-existe', t('Esa toma no existe.'));
     for (const n of nombres) await this.#a.borrar(`${RAIZ}/${id}/${tipo}/${n}`);
     if (nombres.length) await this.#tocar(id);
   }
@@ -245,7 +246,7 @@ export class Proyectos {
     comprobarTipo(de);
     comprobarTipo(a);
     if (nombres.some((n) => !n || n.includes('/') || n === '.' || n === '..'))
-      throw new ErrorProyecto('no-existe', 'Esa toma no existe.');
+      throw new ErrorProyecto('no-existe', t('Esa toma no existe.'));
     if (de === a || !nombres.length) return nombres.map((n) => ({ nombre: n, nuevo: n }));
     await this.obtener(id);
     const usados = new Set((await this.tomas(id, a)).map((t) => t.nombre.toLowerCase()));

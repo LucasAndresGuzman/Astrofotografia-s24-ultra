@@ -14,6 +14,8 @@
 // Una edición son cuatro pasos, en este orden: fondo (sobre la imagen lineal), estirado, color y
 // curvas. Cada paso es {metodo, ...valores}; fondo, color y curvas en su valor neutro no dan comandos.
 
+import { t } from './idioma.js';
+
 export class ErrorEdicion extends Error {
   constructor(codigo, mensaje) {
     super(mensaje);
@@ -25,31 +27,31 @@ export class ErrorEdicion extends Error {
  *  se mueve en escala logarítmica (la fuerza del asinh va de 1 a 1000). */
 export const ESTIRADOS = {
   auto: {
-    nombre: 'Automático',
+    nombre: t('Automático'),
     parametros: {
-      sombras: { etiqueta: 'Recorte de sombras', min: -6, max: 0, paso: 0.1, defecto: -2.8, unidad: 'σ' },
-      fondo: { etiqueta: 'Brillo del fondo', min: 0.02, max: 0.6, paso: 0.01, defecto: 0.25 },
+      sombras: { etiqueta: t('Recorte de sombras'), min: -6, max: 0, paso: 0.1, defecto: -2.8, unidad: 'σ' },
+      fondo: { etiqueta: t('Brillo del fondo'), min: 0.02, max: 0.6, paso: 0.01, defecto: 0.25 },
     },
-    opciones: { enlazado: { etiqueta: 'Canales enlazados (conserva el color)', defecto: true } },
+    opciones: { enlazado: { etiqueta: t('Canales enlazados (conserva el color)'), defecto: true } },
   },
   asinh: {
     nombre: 'Asinh',
     parametros: {
-      fuerza: { etiqueta: 'Fuerza', min: 1, max: 1000, paso: 1, defecto: 50, log: true },
-      negro: { etiqueta: 'Punto negro', min: 0, max: 0.2, paso: 0.001, defecto: 0 },
+      fuerza: { etiqueta: t('Fuerza'), min: 1, max: 1000, paso: 1, defecto: 50, log: true },
+      negro: { etiqueta: t('Punto negro'), min: 0, max: 0.2, paso: 0.001, defecto: 0 },
     },
-    opciones: { humano: { etiqueta: 'Luminancia según el ojo humano', defecto: true } },
+    opciones: { humano: { etiqueta: t('Luminancia según el ojo humano'), defecto: true } },
   },
   ght: {
     nombre: 'GHT',
     parametros: {
-      D: { etiqueta: 'Fuerza (D)', min: 0.1, max: 10, paso: 0.1, defecto: 3 },
-      B: { etiqueta: 'Concentración (B)', min: 0, max: 15, paso: 0.1, defecto: 5 },
-      SP: { etiqueta: 'Punto de simetría (SP)', min: 0, max: 0.5, paso: 0.001, defecto: 0.02 },
-      LP: { etiqueta: 'Proteger sombras (LP)', min: 0, max: 0.5, paso: 0.001, defecto: 0 },
-      HP: { etiqueta: 'Proteger luces (HP)', min: 0, max: 1, paso: 0.01, defecto: 1 },
+      D: { etiqueta: t('Fuerza (D)'), min: 0.1, max: 10, paso: 0.1, defecto: 3 },
+      B: { etiqueta: t('Concentración (B)'), min: 0, max: 15, paso: 0.1, defecto: 5 },
+      SP: { etiqueta: t('Punto de simetría (SP)'), min: 0, max: 0.5, paso: 0.001, defecto: 0.02 },
+      LP: { etiqueta: t('Proteger sombras (LP)'), min: 0, max: 0.5, paso: 0.001, defecto: 0 },
+      HP: { etiqueta: t('Proteger luces (HP)'), min: 0, max: 1, paso: 0.01, defecto: 1 },
     },
-    opciones: { color: { etiqueta: 'Color', valores: { humano: '-human', par: '-even', independiente: '-independent' }, defecto: 'humano' } },
+    opciones: { color: { etiqueta: t('Color'), valores: { humano: '-human', par: '-even', independiente: '-independent' }, defecto: 'humano' } },
   },
 };
 
@@ -136,18 +138,18 @@ export function aPosicion(p, valor) {
 
 /** Quitar el gradiente del fondo (antes de estirar, con la imagen lineal). */
 export const FONDOS = {
-  no: { nombre: 'No quitar', parametros: {}, opciones: {} },
+  no: { nombre: t('No quitar'), parametros: {}, opciones: {} },
   auto: {
-    nombre: 'Automático',
-    parametros: { escala: { etiqueta: 'Suavidad del modelo', min: 1, max: 10, paso: 0.5, defecto: 5 } },
+    nombre: t('Automático'),
+    parametros: { escala: { etiqueta: t('Suavidad del modelo'), min: 1, max: 10, paso: 0.5, defecto: 5 } },
     opciones: {},
   },
   poli: {
-    nombre: 'Polinomio',
+    nombre: t('Polinomio'),
     parametros: {
-      grado: { etiqueta: 'Grado', min: 1, max: 4, paso: 1, defecto: 1 },
-      muestras: { etiqueta: 'Muestras por línea', min: 5, max: 60, paso: 1, defecto: 20 },
-      tolerancia: { etiqueta: 'Tolerancia', min: 0.1, max: 5, paso: 0.1, defecto: 1, unidad: 'MAD' },
+      grado: { etiqueta: t('Grado'), min: 1, max: 4, paso: 1, defecto: 1 },
+      muestras: { etiqueta: t('Muestras por línea'), min: 5, max: 60, paso: 1, defecto: 20 },
+      tolerancia: { etiqueta: t('Tolerancia'), min: 0.1, max: 5, paso: 0.1, defecto: 1, unidad: 'MAD' },
     },
     opciones: {},
   },
@@ -156,10 +158,10 @@ export const FONDOS = {
 /** Saturación (después de estirar). Un solo método. */
 export const COLORES = {
   si: {
-    nombre: 'Color',
+    nombre: t('Color'),
     parametros: {
-      saturacion: { etiqueta: 'Saturación', min: -1, max: 1, paso: 0.01, defecto: 0 },
-      umbral: { etiqueta: 'Proteger el fondo', min: 0, max: 2, paso: 0.05, defecto: 1 },
+      saturacion: { etiqueta: t('Saturación'), min: -1, max: 1, paso: 0.01, defecto: 0 },
+      umbral: { etiqueta: t('Proteger el fondo'), min: 0, max: 2, paso: 0.05, defecto: 1 },
     },
     opciones: {},
   },
@@ -169,22 +171,22 @@ export const COLORES = {
 export const X_CURVA = { sombras: 0.25, medios: 0.5, luces: 0.75 };
 export const CURVAS = {
   si: {
-    nombre: 'Curvas',
+    nombre: t('Curvas'),
     parametros: {
-      sombras: { etiqueta: 'Sombras', min: 0, max: 1, paso: 0.005, defecto: 0.25 },
-      medios: { etiqueta: 'Medios tonos', min: 0, max: 1, paso: 0.005, defecto: 0.5 },
-      luces: { etiqueta: 'Luces', min: 0, max: 1, paso: 0.005, defecto: 0.75 },
+      sombras: { etiqueta: t('Sombras'), min: 0, max: 1, paso: 0.005, defecto: 0.25 },
+      medios: { etiqueta: t('Medios tonos'), min: 0, max: 1, paso: 0.005, defecto: 0.5 },
+      luces: { etiqueta: t('Luces'), min: 0, max: 1, paso: 0.005, defecto: 0.75 },
     },
-    opciones: { canal: { etiqueta: 'Canal', valores: { todos: null, luminancia: '-channel=l', saturacion: '-channel=s' }, defecto: 'todos' } },
+    opciones: { canal: { etiqueta: t('Canal'), valores: { todos: null, luminancia: '-channel=l', saturacion: '-channel=s' }, defecto: 'todos' } },
   },
 };
 
 /** Los cuatro pasos de una edición, en el orden en que se aplican. */
 export const PASOS = {
-  fondo: { nombre: 'Fondo', metodos: FONDOS, defecto: 'no' },
-  estirado: { nombre: 'Estirado', metodos: ESTIRADOS, defecto: 'auto' },
-  color: { nombre: 'Color', metodos: COLORES, defecto: 'si' },
-  curvas: { nombre: 'Curvas', metodos: CURVAS, defecto: 'si' },
+  fondo: { nombre: t('Fondo'), metodos: FONDOS, defecto: 'no' },
+  estirado: { nombre: t('Estirado'), metodos: ESTIRADOS, defecto: 'auto' },
+  color: { nombre: t('Color'), metodos: COLORES, defecto: 'si' },
+  curvas: { nombre: t('Curvas'), metodos: CURVAS, defecto: 'si' },
 };
 
 /** Valores por defecto de un paso: {metodo, ...parámetros, ...opciones}. */
@@ -296,20 +298,21 @@ export function resumirEdicion(edicion) {
   const largo = [describir(completar('estirado', ed.estirado))];
   if (ed.fondo && ed.fondo.metodo !== 'no' && comandosFondo(ed.fondo).length) {
     const f = completar('fondo', ed.fondo);
-    corto.push('fondo');
-    largo.unshift(f.metodo === 'auto' ? `Fondo automático · suavidad ${num(f.escala)}`
-      : `Fondo polinomio · grado ${f.grado} · ${f.muestras} muestras · tolerancia ${num(f.tolerancia)}`);
+    corto.push(t('fondo'));
+    largo.unshift(f.metodo === 'auto' ? t('Fondo automático · suavidad {escala}', { escala: num(f.escala) })
+      : t('Fondo polinomio · grado {grado} · {muestras} muestras · tolerancia {tolerancia}',
+        { grado: f.grado, muestras: f.muestras, tolerancia: num(f.tolerancia) }));
   }
   if (ed.color && comandosColor(ed.color).length) {
     const c = completar('color', ed.color);
-    corto.push('color');
-    largo.push(`Saturación ${c.saturacion > 0 ? '+' : ''}${num(c.saturacion)} · proteger el fondo ${num(c.umbral)}`);
+    corto.push(t('color'));
+    largo.push(t('Saturación {s} · proteger el fondo {u}', { s: `${c.saturacion > 0 ? '+' : ''}${num(c.saturacion)}`, u: num(c.umbral) }));
   }
   if (ed.curvas && comandosCurvas(ed.curvas).length) {
     const c = completar('curvas', ed.curvas);
-    const canal = { todos: 'RGB', luminancia: 'luminancia', saturacion: 'saturación' }[c.canal];
-    corto.push('curvas');
-    largo.push(`Curvas (${canal}) · ${Object.keys(X_CURVA).map((k) => num(c[k])).join(' · ')}`);
+    const canal = { todos: 'RGB', luminancia: t('luminancia'), saturacion: t('saturación') }[c.canal];
+    corto.push(t('curvas'));
+    largo.push(`${t('Curvas')} (${canal}) · ${Object.keys(X_CURVA).map((k) => num(c[k])).join(' · ')}`);
   }
   return { corto: corto.join(' + '), largo: largo.join('; ') };
 }

@@ -12,6 +12,7 @@
 // Los RAW/DNG no dicen su tipo (salvo por el nombre); la exposición de su EXIF podría delatar
 // los bias, pero eso queda para más adelante.
 
+import { t } from './idioma.js';
 const PALABRAS = {
   lights: ['light', 'lights', 'luz', 'luces', 'object', 'objeto', 'science'],
   darks: ['dark', 'darks', 'oscura', 'oscuras', 'oscuro', 'oscuros'],
@@ -25,7 +26,6 @@ const PALABRAS = {
 const PALABRA_A_TIPO = new Map(Object.entries(PALABRAS).flatMap(([t, l]) => l.map((p) => [p, t])));
 const CLAVES_FITS = ['IMAGETYP', 'FRAME', 'FRAMETYP', 'OBSTYPE'];
 const ES_FITS = /\.(fits?|fts)$/i;
-const NOMBRE = { lights: 'luz', darks: 'oscura', flats: 'plana', biases: 'bias' };
 
 /** Tipo según un texto libre (valor de cabecera o trozo de ruta), o null. */
 export function tipoDeTexto(texto) {
@@ -67,18 +67,18 @@ export async function clasificarArchivo(archivo) {
     const cab = await cabeceraFits(archivo).catch(() => null);
     for (const c of CLAVES_FITS) {
       const tipo = cab?.[c] !== undefined ? tipoDeTexto(cab[c]) : null;
-      if (tipo) return { tipo, motivo: `cabecera FITS: ${c} = ${cab[c]}` };
+      if (tipo) return { tipo, motivo: t('cabecera FITS: {clave} = {valor}', { clave: c, valor: cab[c] }) };
     }
   }
   const partes = rutaDe(archivo).split('/').filter(Boolean);
   const nombre = partes.pop() ?? archivo.name;
   const tipo = tipoDeTexto(nombre.replace(/\.[^.]+$/, ''));
-  if (tipo) return { tipo, motivo: 'por el nombre' };
+  if (tipo) return { tipo, motivo: t('por el nombre') };
   for (const carpeta of partes.reverse()) {
-    const t = tipoDeTexto(carpeta);
-    if (t) return { tipo: t, motivo: `por la carpeta «${carpeta}»` };
+    const tc = tipoDeTexto(carpeta);
+    if (tc) return { tipo: tc, motivo: t('por la carpeta «{carpeta}»', { carpeta }) };
   }
-  return { tipo: 'lights', motivo: `sin pistas: ${NOMBRE.lights} por defecto` };
+  return { tipo: 'lights', motivo: t('sin pistas: luz por defecto') };
 }
 
 /**

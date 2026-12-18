@@ -11,6 +11,7 @@
 // motor (motor.limitarMemoria) al arrancar y cada vez que cambia. Por defecto sale de la RAM
 // del dispositivo (navigator.deviceMemory).
 import { ESCALAS } from './script-siril.js';
+import { t, tn } from './idioma.js';
 
 const CLAVE = 'siril-ajustes';
 
@@ -30,7 +31,7 @@ export const AJUSTES_DEFECTO = Object.freeze({
 export const LIMITES = [1024, 2048, 3072];
 const LIMITE_MIN = 256, LIMITE_MAX = 3072, LIMITE_SIN_DATO = 1024;
 
-export const ESCALA_NOMBRE = { 1: 'completa', 0.5: 'mitad', 0.25: 'un cuarto' };
+export const ESCALA_NOMBRE = { 1: t('completa'), 0.5: t('mitad'), 0.25: t('un cuarto') };
 
 /** Ajustes válidos a partir de lo que sea (lo guardado puede ser viejo o estar roto). */
 export function normalizarAjustes(a) {
@@ -68,8 +69,8 @@ export function limiteEfectivo(a, gb = globalThis.navigator?.deviceMemory) {
 
 /** «2048 MB (automático: 8 GB de RAM)», «1024 MB (elegido)». */
 export function describirLimite(l) {
-  if (!l.automatico) return `${l.mb} MB (elegido)`;
-  return `${l.mb} MB (automático: ${l.gb ? `${l.gb} GB de RAM` : 'el navegador no dice la RAM'})`;
+  if (!l.automatico) return t('{mb} MB (elegido)', l);
+  return l.gb ? t('{mb} MB (automático: {gb} GB de RAM)', l) : t('{mb} MB (automático: el navegador no dice la RAM)', l);
 }
 
 export function leerAjustes(almacen = globalThis.localStorage) {
@@ -123,11 +124,11 @@ export function pintarResumen(el, texto) {
 export function resumirAjustes(a, maximos = null) {
   const h = hilosEfectivos(a, maximos);
   return [
-    h === null ? 'todos los hilos' : `${h} ${h === 1 ? 'hilo' : 'hilos'}`,
-    `${Math.round(a.memoria * 100)} % de memoria`,
-    `resolución ${ESCALA_NOMBRE[a.escala]}`,
+    h === null ? t('todos los hilos') : tn(h, '{n} hilo', '{n} hilos'),
+    t('{p} % de memoria', { p: Math.round(a.memoria * 100) }),
+    t('resolución {escala}', { escala: ESCALA_NOMBRE[a.escala] }),
     `${a.bits} bits`,
-    a.borrarIntermedios ? null : 'se guardan los intermedios',
+    a.borrarIntermedios ? null : t('se guardan los intermedios'),
   ].filter(Boolean).join(' · ');
 }
 

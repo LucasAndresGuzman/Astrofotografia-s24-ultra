@@ -74,6 +74,7 @@ const CASOS = {
 const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-edicion-'));
 const ejecutable = process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {};
 const ctx = await chromium.launchPersistentContext(perfil, {
+  locale: 'es-ES',   // la página elige el idioma del navegador (E15); la prueba mira textos en español
   ...ejecutable, viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, acceptDownloads: true,
 });
 const pagina = await ctx.newPage();

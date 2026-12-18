@@ -6,6 +6,8 @@
 // native/runtime/generar-tomas.c compilado para la web (../ejemplo/generar-tomas.js) con la
 // escena de tools/testdata.py (../ejemplo/escena.txt). Son 230 MB de FITS de 1200×800.
 
+import { t } from './idioma.js';
+
 const BASE = new URL('../ejemplo/', import.meta.url);
 
 /**
@@ -13,7 +15,7 @@ const BASE = new URL('../ejemplo/', import.meta.url);
  * @returns {Promise<File[]>} light_001.fits … light_020.fits
  */
 export async function tomasDeEjemplo(alProgreso = () => {}) {
-  alProgreso(-1, 'Preparando el generador de tomas');
+  alProgreso(-1, t('Preparando el generador de tomas'));
   const [{ default: crear }, escena] = await Promise.all([
     import(new URL('generar-tomas.js', BASE).href),
     fetch(new URL('escena.txt', BASE)).then((r) => {
@@ -25,7 +27,7 @@ export async function tomasDeEjemplo(alProgreso = () => {}) {
   const m = await crear({ noInitialRun: true, print: (t) => salida.push(t), printErr: (t) => salida.push(t) });
   m.FS.writeFile('/escena.txt', escena);
   m.FS.mkdir('/tomas');
-  alProgreso(-1, 'Generando las tomas de ejemplo');
+  alProgreso(-1, t('Generando las tomas de ejemplo'));
   // deja pintar el aviso antes de bloquear el hilo unos segundos
   await new Promise((r) => setTimeout(r, 50));
   const rc = m.callMain(['/escena.txt', '/tomas']);

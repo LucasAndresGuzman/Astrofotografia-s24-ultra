@@ -5,10 +5,11 @@
 // mientras el motor todavía carga. Abrir un proyecto (sus tomas) llega en E5.
 import { Proyectos, TIPOS, ErrorProyecto } from './proyectos.js';
 import { alAbrir, vistaActual } from './vistas.js';
+import { t, tn, locale } from './idioma.js';
 
 const $ = (id) => document.getElementById(id);
-const FECHA = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
-const NUMERO = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
+const FECHA = new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' });
+const NUMERO = new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 });
 const ICONO_EDITAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.3V20h2.7l8-8L12 9.3l-8 8Zm12.7-7.4 1.9-1.9a1 1 0 0 0 0-1.4l-1.2-1.2a1 1 0 0 0-1.4 0l-1.9 1.9 2.6 2.6Z"/></svg>';
 const ICONO_BORRAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Zm4 2v8h1.5v-8H10Zm2.5 0v8H14v-8h-1.5Z"/></svg>';
 
@@ -18,11 +19,13 @@ export function tamañoLegible(bytes) {
   return `${NUMERO.format(bytes / 1e9)} GB`;
 }
 
+const PLURAL = { lights: t('luz'), darks: t('oscuras'), flats: t('planas'), biases: t('bias') };
+
 /** "20 luz · 10 oscuras" (solo los tipos con tomas) o "Sin tomas todavía". */
 export function textoRecuento(recuento) {
-  const partes = TIPOS.filter((t) => recuento[t.clave] > 0)
-    .map((t) => `${recuento[t.clave]} ${t.nombre.toLowerCase()}`);
-  return partes.length ? partes.join(' · ') : 'Sin tomas todavía';
+  const partes = TIPOS.filter((x) => recuento[x.clave] > 0)
+    .map((x) => `${recuento[x.clave]} ${PLURAL[x.clave]}`);
+  return partes.length ? partes.join(' · ') : t('Sin tomas todavía');
 }
 
 function el(etiqueta, { dataset, ariaLabel, ...props } = {}, ...hijos) {
@@ -48,25 +51,25 @@ export function iniciarProyectos(almacen) {
 
   function tarjeta(p) {
     // el nombre abre el proyecto; con su ::after, toda la tarjeta (salvo los botones)
-    const nombre = p.dañado ? el('strong', { className: 'nombre-proyecto', textContent: p.nombre })
-      : el('a', { className: 'nombre-proyecto abrir', textContent: p.nombre, href: `#/proyecto/${encodeURIComponent(p.id)}` });
+    const nombre = p.dañado ? el('strong', { className: 'nombre-proyecto', textContent: p.nombre, translate: false })
+      : el('a', { className: 'nombre-proyecto abrir', textContent: p.nombre, translate: false, href: `#/proyecto/${encodeURIComponent(p.id)}` });
     const info = el('div', { className: 'info-proyecto' }, nombre);
     if (p.dañado) {
-      info.append(el('span', { className: 'chip', textContent: 'Dañado', dataset: { estado: 'error' } }),
-        el('span', { className: 'nota', textContent: 'No se pudo leer su ficha. Puedes borrarlo.' }));
+      info.append(el('span', { className: 'chip', textContent: t('Dañado'), dataset: { estado: 'error' } }),
+        el('span', { className: 'nota', textContent: t('No se pudo leer su ficha. Puedes borrarlo.') }));
     } else {
       info.append(el('span', { className: 'recuento', textContent: textoRecuento(p.recuento) }),
-        el('span', { className: 'fecha', textContent: `Modificado ${FECHA.format(new Date(p.modificado))}` }));
+        el('span', { className: 'fecha', textContent: t('Modificado {fecha}', { fecha: FECHA.format(new Date(p.modificado)) }) }));
     }
     const acciones = el('div', { className: 'acciones-proyecto' });
     if (!p.dañado) {
       const b = el('button', { type: 'button', className: 'icono', innerHTML: ICONO_EDITAR,
-        title: 'Renombrar', ariaLabel: `Renombrar «${p.nombre}»`, dataset: { accion: 'renombrar' } });
+        title: t('Renombrar'), ariaLabel: t('Renombrar «{nombre}»', { nombre: p.nombre }), dataset: { accion: 'renombrar' } });
       b.addEventListener('click', () => abrirNombre('renombrar', p));
       acciones.append(b);
     }
     const b = el('button', { type: 'button', className: 'icono', innerHTML: ICONO_BORRAR,
-      title: 'Borrar', ariaLabel: `Borrar «${p.nombre}»`, dataset: { accion: 'borrar' } });
+      title: t('Borrar'), ariaLabel: t('Borrar «{nombre}»', { nombre: p.nombre }), dataset: { accion: 'borrar' } });
     b.addEventListener('click', () => abrirBorrar(p));
     acciones.append(b);
     return el('li', { className: 'proyecto', dataset: { id: p.id } }, info, acciones);
@@ -79,7 +82,7 @@ export function iniciarProyectos(almacen) {
       $('proyectos-vacio').hidden = lista.length > 0;
       $('lista-proyectos').dataset.listo = 'si';  // para las pruebas: ya se pintó
     } catch (e) {
-      aviso(`No se pudieron leer los proyectos: ${e.message}`);
+      aviso(t('No se pudieron leer los proyectos: {error}', { error: e.message }));
     }
   }
 
@@ -92,8 +95,8 @@ export function iniciarProyectos(almacen) {
 
   function abrirNombre(modo, p) {
     enCurso = { modo, id: p?.id };
-    $('dn-titulo').textContent = modo === 'crear' ? 'Nuevo proyecto' : 'Renombrar proyecto';
-    $('dn-aceptar').textContent = modo === 'crear' ? 'Crear' : 'Guardar';
+    $('dn-titulo').textContent = t(modo === 'crear' ? 'Nuevo proyecto' : 'Renombrar proyecto');
+    $('dn-aceptar').textContent = t(modo === 'crear' ? 'Crear' : 'Guardar');
     $('dn-nombre').value = p?.nombre ?? '';
     errorNombre(null);
     $('dialogo-nombre').showModal();
@@ -117,7 +120,7 @@ export function iniciarProyectos(almacen) {
         almacen.persistir?.();
       }
     } catch (err) {
-      errorNombre(err instanceof ErrorProyecto ? err.message : `No se pudo guardar: ${err.message}`);
+      errorNombre(err instanceof ErrorProyecto ? err.message : t('No se pudo guardar: {error}', { error: err.message }));
       $('dn-nombre').focus();
     } finally {
       boton.disabled = false;
@@ -129,16 +132,17 @@ export function iniciarProyectos(almacen) {
   async function abrirBorrar(p) {
     aBorrar = p;
     $('db-error').hidden = true;
-    $('db-titulo').textContent = `¿Borrar «${p.nombre}»?`;
+    $('db-titulo').textContent = t('¿Borrar «{nombre}»?', { nombre: p.nombre });
     let bytes = 0, tomas = 0;
-    for (const t of TIPOS) {
-      const l = await repo.tomas(p.id, t.clave).catch(() => []);
+    for (const x of TIPOS) {
+      const l = await repo.tomas(p.id, x.clave).catch(() => []);
       tomas += l.length;
       bytes += l.reduce((s, x) => s + x.tamaño, 0);
     }
     $('db-texto').textContent = tomas
-      ? `Se borrarán sus ${tomas} ${tomas === 1 ? 'toma' : 'tomas'} (${tamañoLegible(bytes)}) de este navegador. No se puede deshacer.`
-      : 'El proyecto no tiene tomas. No se puede deshacer.';
+      ? tn(tomas, 'Se borrará su toma ({tamaño}) de este navegador. No se puede deshacer.',
+        'Se borrarán sus {n} tomas ({tamaño}) de este navegador. No se puede deshacer.', { tamaño: tamañoLegible(bytes) })
+      : t('El proyecto no tiene tomas. No se puede deshacer.');
     $('dialogo-borrar').showModal();
     $('dialogo-borrar').querySelector('button[value="cancelar"]').focus();  // lo seguro, a mano
   }
@@ -152,7 +156,7 @@ export function iniciarProyectos(almacen) {
       await refrescar();
     } catch (err) {
       $('db-error').hidden = false;
-      $('db-error').textContent = `No se pudo borrar: ${err.message}`;
+      $('db-error').textContent = t('No se pudo borrar: {error}', { error: err.message });
     } finally {
       $('db-aceptar').disabled = false;
     }

@@ -55,7 +55,9 @@ const ejecutable = process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM
 // INCOGNITO=1 vuelve a ese modo.
 const incognito = process.env.INCOGNITO === '1';
 const navegador = incognito ? await chromium.launch(ejecutable) : null;
+// la página elige el idioma del navegador (E15); la prueba mira textos en español
 async function abrirContexto(opciones) {
+  opciones = { locale: 'es-ES', ...opciones };
   if (incognito) return navegador.newContext(opciones);
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-prueba-'));
   return chromium.launchPersistentContext(perfil, { ...ejecutable, ...opciones });

@@ -20,12 +20,13 @@ import { AlmacenMemoria } from './almacen.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { tamañoLegible } from './vista-proyectos.js';
 import { ayudaFallo, pintarFallo } from './errores.js';
+import { t as tr } from './idioma.js';
 
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
 const RGB = /\.(jpe?g|png|tiff?)$/i;
 const MAX_VISTA = 4096;     // lado mayor de la vista previa (el visor, E9, la usa para el 1:1)
 const MAX_LINEAS = 3000;    // del registro
-const PLURAL = { lights: 'luz', darks: 'oscuras', flats: 'planas', biases: 'bias' };
+const PLURAL = { lights: tr('luz'), darks: tr('oscuras'), flats: tr('planas'), biases: tr('bias') };
 
 /** Nombre de archivo para descargar: sin acentos (Chromium cambia por «download» los nombres
  *  con caracteres fuera de ASCII en descargas de blob) ni caracteres prohibidos. */
@@ -46,7 +47,7 @@ export function duracion(ms) {
 
 class FalloPaso extends Error {
   constructor(linea, r, cancelado) {
-    super(cancelado ? 'cancelado' : `Siril no pudo ejecutar «${linea}»`);
+    super(cancelado ? 'cancelado' : tr('Siril no pudo ejecutar «{comando}»', { comando: linea }));
     this.cancelado = cancelado;
     this.registro = r?.registro ?? [];
   }
@@ -72,7 +73,7 @@ export function iniciarProcesar(almacen) {
   function pasosDe(t) {
     if (t) return t.pasos;
     if (!plan?.pasos) return [];
-    return [...plan.pasos, { id: 'vista', titulo: 'Vista previa' }].map((p) => ({ ...p, estado: 'pendiente' }));
+    return [...plan.pasos, { id: 'vista', titulo: tr('Vista previa') }].map((p) => ({ ...p, estado: 'pendiente' }));
   }
 
   function pintarPasos() {
@@ -99,7 +100,7 @@ export function iniciarProcesar(almacen) {
     const dentro = p ? (t.subpaso + Math.max(0, t.fraccion)) / Math.max(1, p.comandos?.length ?? 1) : 0;
     const total = Math.min(1, (t.actual + dentro) / n);
     $('procesar-barra').style.width = `${Math.round(total * 100)}%`;
-    $('procesar-texto').textContent = [`Paso ${t.actual + 1} de ${n}: ${p?.titulo ?? ''}`, t.texto, `${Math.round(total * 100)} %`]
+    $('procesar-texto').textContent = [tr('Paso {i} de {n}: {paso}', { i: t.actual + 1, n, paso: p?.titulo ?? '' }), t.texto, `${Math.round(total * 100)} %`]
       .filter(Boolean).join(' · ');
   }
 
@@ -110,7 +111,7 @@ export function iniciarProcesar(almacen) {
   function pintarRegistro(t) {
     const lineas = t?.lineas ?? [];
     $('procesar-log').replaceChildren(...lineas.map(lineaRegistro));
-    $('procesar-lineas').textContent = lineas.length ? `(${lineas.length} líneas)` : '';
+    $('procesar-lineas').textContent = lineas.length ? tr('({n} líneas)', { n: lineas.length }) : '';
   }
 
   function lineaRegistro(e) {
@@ -131,7 +132,7 @@ export function iniciarProcesar(almacen) {
     }
     pintarResumen($('procesar-ajustes'), resumirAjustes(ajustes, motor?.hilosMaximos ?? null));
     $('procesar-ir-ajustes').hidden = enCurso;
-    $('procesar-motivo').textContent = deducida && camara === deducida.camara ? `— ${deducida.motivo}` : deducida ? '— elegida a mano' : '';
+    $('procesar-motivo').textContent = deducida && camara === deducida.camara ? `— ${deducida.motivo}` : deducida ? tr('— elegida a mano') : '';
     const avisos = plan?.error ? [plan.error] : plan?.avisos ?? [];
     $('procesar-avisos').hidden = !avisos.length;
     $('procesar-avisos').replaceChildren(...avisos.map((a) => Object.assign(document.createElement('li'), { textContent: a })));
@@ -140,14 +141,14 @@ export function iniciarProcesar(almacen) {
 
     let motivo = null;
     if (!enDisco || (motor && motor.almacenamiento !== 'opfs'))
-      motivo = 'Procesar necesita guardar los archivos en el disco del navegador (OPFS), y este navegador no lo permite (¿navegación privada?).';
-    else if (!motor) motivo = 'Esperando a que arranque el motor de Siril…';
-    else if (ocupado && !(t && enCurso)) motivo = `El motor está ocupado: ${ocupado.nombre}. Espera a que termine.`;
+      motivo = tr('Procesar necesita guardar los archivos en el disco del navegador (OPFS), y este navegador no lo permite (¿navegación privada?).');
+    else if (!motor) motivo = tr('Esperando a que arranque el motor de Siril…');
+    else if (ocupado && !(t && enCurso)) motivo = tr('El motor está ocupado: {quien}. Espera a que termine.', { quien: ocupado.nombre });
     $('procesar-ocupado').hidden = !motivo;
     $('procesar-ocupado').textContent = motivo ?? '';
     $('procesar-empezar').disabled = Boolean(motivo) || enCurso || !plan?.pasos;
     $('procesar-empezar').hidden = enCurso;
-    $('procesar-empezar').textContent = t && !enCurso ? 'Procesar de nuevo' : 'Procesar';
+    $('procesar-empezar').textContent = tr(t && !enCurso ? 'Procesar de nuevo' : 'Procesar');
     $('procesar-cancelar').hidden = !enCurso;
     $('procesar-cancelar').disabled = Boolean(t?.cancelando);
 
@@ -157,8 +158,8 @@ export function iniciarProcesar(almacen) {
     const estado = $('procesar-estado');
     estado.hidden = !t || enCurso || t.estado === 'error';
     estado.dataset.estado = t?.estado ?? '';   // para las pruebas
-    estado.textContent = !t ? '' : t.estado === 'terminado' ? `Terminado en ${duracion(t.fin - t.inicio)}.`
-      : t.estado === 'cancelado' ? 'Procesado cancelado. Lo que ya estaba hecho se borra al volver a procesar.' : '';
+    estado.textContent = !t ? '' : t.estado === 'terminado' ? tr('Terminado en {tiempo}.', { tiempo: duracion(t.fin - t.inicio) })
+      : t.estado === 'cancelado' ? tr('Procesado cancelado. Lo que ya estaba hecho se borra al volver a procesar.') : '';
     $('procesar-error').hidden = t?.estado !== 'error';
     if (t?.estado === 'error') {
       pintarFallo('procesar', t.error);
@@ -175,14 +176,14 @@ export function iniciarProcesar(almacen) {
   // ── abrir un proyecto ─────────────────────────────────────────────────────
   async function deducirCamara(luces) {
     const n = luces[0]?.nombre ?? '';
-    if (RAW.test(n)) return { camara: 'color', motivo: `por el formato (${n.split('.').pop().toUpperCase()})` };
-    if (RGB.test(n)) return { camara: 'rgb', motivo: `por el formato (${n.split('.').pop().toUpperCase()})` };
+    if (RAW.test(n)) return { camara: 'color', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
+    if (RGB.test(n)) return { camara: 'rgb', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
     // sin luces, o con una que no se puede leer, no hay pistas (el await va dentro del catch:
     // archivoToma también falla si la toma no existe)
     const cab = n ? await repo.archivoToma(id, 'lights', n).then((f) => cabeceraFits(f)).catch(() => null) : null;
-    if (cab?.BAYERPAT) return { camara: 'color', motivo: `cabecera FITS: BAYERPAT = ${cab.BAYERPAT}` };
-    if (Number(cab?.NAXIS3) === 3) return { camara: 'rgb', motivo: 'cabecera FITS: 3 canales' };
-    return { camara: 'mono', motivo: cab ? 'cabecera FITS sin BAYERPAT' : 'sin pistas: monocromo' };
+    if (cab?.BAYERPAT) return { camara: 'color', motivo: tr('cabecera FITS: BAYERPAT = {v}', { v: cab.BAYERPAT }) };
+    if (Number(cab?.NAXIS3) === 3) return { camara: 'rgb', motivo: tr('cabecera FITS: 3 canales') };
+    return { camara: 'mono', motivo: tr(cab ? 'cabecera FITS sin BAYERPAT' : 'sin pistas: monocromo') };
   }
 
   function rehacerPlan() {
@@ -207,7 +208,7 @@ export function iniciarProcesar(almacen) {
       $('procesar-nombre').textContent = f.nombre;
       const bytes = (await Promise.all(TIPOS.map((t) => repo.tomas(id, t.clave)))).flat().reduce((s, x) => s + x.tamaño, 0);
       $('procesar-tomas').textContent = `${TIPOS.map((t) => `${f.recuento[t.clave]} ${PLURAL[t.clave]}`).join(' · ')} · ${tamañoLegible(bytes)}`;
-      document.title = `Siril · procesar ${f.nombre}`;
+      document.title = `Siril · ${tr('procesar')} ${f.nombre}`;
       if (trabajo?.id === id && trabajo.estado === 'en-curso') {
         // en curso: se ve tal cual (plan y cámara son los del trabajo)
         ({ camara, plan, deducida, ajustes } = trabajo);
@@ -221,8 +222,8 @@ export function iniciarProcesar(almacen) {
     } catch (e) {
       id = nuevo;
       ficha = null;
-      plan = { error: e.codigo === 'no-existe' ? 'Ese proyecto ya no existe.' : `No se pudo abrir: ${e.message}` };
-      $('procesar-nombre').textContent = 'Proyecto no encontrado';
+      plan = { error: e.codigo === 'no-existe' ? tr('Ese proyecto ya no existe.') : tr('No se pudo abrir: {error}', { error: e.message }) };
+      $('procesar-nombre').textContent = tr('Proyecto no encontrado');
       $('procesar-tomas').textContent = '';
     }
     pintar();
@@ -245,7 +246,7 @@ export function iniciarProcesar(almacen) {
       cancelando: false, error: null, resultado: null,
     };
     const dueño = {
-      nombre: `procesando «${t.nombre}»`,
+      nombre: tr('procesando «{nombre}»', { nombre: t.nombre }),
       registro: (e) => {
         t.lineas.push(e);
         if (t.lineas.length > MAX_LINEAS) t.lineas.shift();
@@ -254,7 +255,7 @@ export function iniciarProcesar(almacen) {
         pre.append(lineaRegistro(e));
         while (pre.childNodes.length > MAX_LINEAS) pre.firstChild.remove();
         pre.scrollTop = pre.scrollHeight;
-        $('procesar-lineas').textContent = `(${t.lineas.length} líneas)`;
+        $('procesar-lineas').textContent = tr('({n} líneas)', { n: t.lineas.length });
       },
       progreso: (e) => {
         t.fraccion = e.fraccion;
@@ -308,10 +309,10 @@ export function iniciarProcesar(almacen) {
       if (t.ajustes.borrarIntermedios) await motor.borrar(`${c}/process`).catch(() => {});
       t.estado = 'terminado';
       t.fin = performance.now();
-      const luces = t.pasos.find((p) => p.id === 'apilar')?.titulo.replace(/^Apilar /, '');
+      const luces = ficha?.recuento.lights ?? '?';
       t.resultado.datos = [dim ? `${dim[0]}×${dim[1]} px` : null,
-        alineadas !== null ? `${alineadas} de ${ficha?.recuento.lights ?? '?'} luces alineadas` : luces,
-        `en ${duracion(t.fin - t.inicio)}`].filter(Boolean).join(' · ');
+        alineadas !== null ? tr('{a} de {n} luces alineadas', { a: alineadas, n: luces }) : tr('{n} luces', { n: luces }),
+        tr('en {tiempo}', { tiempo: duracion(t.fin - t.inicio) })].filter(Boolean).join(' · ');
     } catch (e) {
       const p = t.pasos[t.actual];
       if (e.cancelado) {
@@ -324,7 +325,7 @@ export function iniciarProcesar(almacen) {
         const reg = e.registro ?? [];
         const rojas = reg.filter((x) => x.color === 'red' || x.color === 'rojo').map((x) => x.texto);
         t.error = {
-          titulo: `Falló el paso «${p.titulo}»: ${e.message}.`,
+          titulo: tr('Falló el paso «{paso}»: {error}.', { paso: p.titulo, error: e.message }),
           ayuda: ayudaFallo({ mensaje: e.message, registro: reg, almacenamiento: motor.almacenamiento }),
           detalle: (rojas.length ? rojas : reg.slice(-6).map((x) => x.texto)).slice(-6).join('\n'),
         };

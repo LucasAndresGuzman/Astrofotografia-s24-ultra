@@ -20,6 +20,7 @@ import { PASOS, pasoPorDefecto, comandosEdicion, ajustarGht, resumirEdicion, pun
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
 import { pintarFallo } from './errores.js';
+import { t } from './idioma.js';
 
 const LADO_PREVIA = 1024;   // lado mayor de la copia para la vista previa
 const MAX_VISTA = 4096;     // lado mayor de vista.jpg (como el procesado, E8/E9)
@@ -59,8 +60,8 @@ export function iniciarEditar(almacen) {
     return `${v.toFixed(dec).replace('.', ',')}${p.unidad ? ` ${p.unidad}` : ''}`;
   }
 
-  const NOMBRES = { humano: 'Luminancia', par: 'Luminancia par', independiente: 'Por canal',
-    todos: 'RGB', luminancia: 'Luminancia', saturacion: 'Saturación' };
+  const NOMBRES = { humano: t('Luminancia'), par: t('Luminancia par'), independiente: t('Por canal'),
+    todos: 'RGB', luminancia: t('Luminancia'), saturacion: t('Saturación') };
 
   function construirControles(paso) {
     const m = catalogo(paso);
@@ -98,7 +99,7 @@ export function iniciarEditar(almacen) {
       filas.push(fila);
     }
     if (!m.parametros || !Object.keys(m.parametros).length) {
-      filas.push(Object.assign(document.createElement('p'), { className: 'nota', textContent: 'El fondo se deja como está.' }));
+      filas.push(Object.assign(document.createElement('p'), { className: 'nota', textContent: t('El fondo se deja como está.') }));
     }
     $(`${pre}-controles`).replaceChildren(...filas);
   }
@@ -143,19 +144,20 @@ export function iniciarEditar(almacen) {
     const motor = motorActual();
     const otro = ocupadoPor();
     let motivo = null;
-    if (!motor) motivo = 'Esperando a que arranque el motor de Siril…';
-    else if (motor.almacenamiento !== 'opfs') motivo = 'Editar necesita el disco del navegador (OPFS), y este navegador no lo permite (¿navegación privada?).';
-    else if (otro && otro !== dueño) motivo = `El motor está ocupado: ${otro.nombre}. Espera a que termine.`;
+    if (!motor) motivo = t('Esperando a que arranque el motor de Siril…');
+    else if (motor.almacenamiento !== 'opfs') motivo = t('Editar necesita el disco del navegador (OPFS), y este navegador no lo permite (¿navegación privada?).');
+    else if (otro && otro !== dueño) motivo = t('El motor está ocupado: {quien}. Espera a que termine.', { quien: otro.nombre });
     $('editar-ocupado').hidden = !motivo;
     $('editar-ocupado').textContent = motivo ?? '';
     const listo = Boolean(base && base.id === id);
     $('editar-aplicar').disabled = !listo || aplicando || Boolean(motivo);
-    $('editar-aplicar').textContent = aplicando ? 'Aplicando…' : 'Aplicar al resultado';
+    $('editar-aplicar').textContent = aplicando ? t('Aplicando…') : t('Aplicar al resultado');
     $('editar-calculando').hidden = !(calculando || (pendiente && listo)) && listo;
-    $('editar-calculando').textContent = listo ? 'Calculando…' : 'Preparando la vista previa…';
+    $('editar-calculando').textContent = listo ? t('Calculando…') : t('Preparando la vista previa…');
     $('editar-estado').textContent = !listo ? '' : base.previa[0] < base.dim[0]
-      ? `Vista previa reducida a ${base.previa[0]}×${base.previa[1]}; «Aplicar» trabaja con el resultado entero (${base.dim[0]}×${base.dim[1]}).`
-      : `Vista previa a tamaño real (${base.dim[0]}×${base.dim[1]}).`;
+      ? t('Vista previa reducida a {a}×{b}; «Aplicar» trabaja con el resultado entero ({ancho}×{alto}).',
+        { a: base.previa[0], b: base.previa[1], ancho: base.dim[0], alto: base.dim[1] })
+      : t('Vista previa a tamaño real ({ancho}×{alto}).', { ancho: base.dim[0], alto: base.dim[1] });
     $('editar-error').hidden = !error;
     if (error) {
       pintarFallo('editar', error, { almacenamiento: motorActual()?.almacenamiento });
@@ -182,7 +184,7 @@ export function iniciarEditar(almacen) {
     if (r.estado !== 'ok') {
       const reg = r.registro ?? [];
       const rojas = reg.filter((x) => x.color === 'red' || x.color === 'rojo').map((x) => x.texto);
-      const e = new Error(`Siril no pudo ejecutar «${linea}»`);
+      const e = new Error(t('Siril no pudo ejecutar «{linea}»', { linea }));
       e.detalle = (rojas.length ? rojas : reg.slice(-6).map((x) => x.texto)).slice(-6).join('\n');
       throw e;
     }
@@ -197,7 +199,7 @@ export function iniciarEditar(almacen) {
   async function conMotor(fn) {
     const motor = motorActual();
     if (!motor || motor.almacenamiento !== 'opfs') return false;
-    dueño.nombre = `editando «${ficha?.nombre ?? ''}»`;
+    dueño.nombre = t('editando «{nombre}»', { nombre: ficha?.nombre ?? '' });
     if (!ocupar(dueño)) return false;
     try {
       await fn(motor);
@@ -221,7 +223,7 @@ export function iniciarEditar(almacen) {
       await ejecutar(motor, 'save edicion-base');
       await ejecutar(motor, 'close');
       if (gen === generacion) base = { id, dim: dim ?? [0, 0], previa: previa ?? [0, 0] };
-    }).catch((e) => { error = { titulo: `No se pudo preparar la vista previa: ${e.message}.`, detalle: e.detalle ?? '' }; return true; });
+    }).catch((e) => { error = { titulo: t('No se pudo preparar la vista previa: {error}.', { error: e.message }), detalle: e.detalle ?? '' }; return true; });
     if (gen !== generacion) return;
     if (ok && base?.id === id) previa();
     pintar();
@@ -269,7 +271,7 @@ export function iniciarEditar(almacen) {
       });
       if (!hecho) pendiente = true;   // motor ocupado: se repite cuando quede libre
     } catch (e) {
-      error = { titulo: `No se pudo calcular la vista previa: ${e.message}.`, detalle: e.detalle ?? '' };
+      error = { titulo: t('No se pudo calcular la vista previa: {error}.', { error: e.message }), detalle: e.detalle ?? '' };
     } finally {
       calculando = false;
     }
@@ -295,10 +297,10 @@ export function iniciarEditar(almacen) {
         await ejecutar(motor, 'close');
       });
       await guardar({ aplicado: { ...e, comandos } });
-      aplicado = `Aplicado al resultado: ${resumirEdicion(e).largo}. Guardado como editado.fit; el visor ya lo muestra.`;
+      aplicado = t('Aplicado al resultado: {pasos}. Guardado como editado.fit; el visor ya lo muestra.', { pasos: resumirEdicion(e).largo });
       nAplicados++;
     } catch (x) {
-      error = { titulo: `No se pudo aplicar: ${x.message}.`, detalle: x.detalle ?? '' };
+      error = { titulo: t('No se pudo aplicar: {error}.', { error: x.message }), detalle: x.detalle ?? '' };
     } finally {
       aplicando = false;
       pintar();
@@ -421,19 +423,19 @@ export function iniciarEditar(almacen) {
     } catch (e) {
       if (gen !== generacion) return;
       ficha = null;
-      $('editar-nombre').textContent = 'Proyecto no encontrado';
-      sinResultado(e.codigo === 'no-existe' ? 'Ese proyecto ya no existe.' : `No se pudo abrir: ${e.message}`, false);
+      $('editar-nombre').textContent = t('Proyecto no encontrado');
+      sinResultado(e.codigo === 'no-existe' ? t('Ese proyecto ya no existe.') : t('No se pudo abrir: {error}', { error: e.message }), false);
       $('editar-cuerpo').dataset.listo = 'si';
       return;
     }
     $('editar-nombre').textContent = ficha.nombre;
-    document.title = `Siril · editar ${ficha.nombre}`;
+    document.title = `Siril · ${t('editar')} ${ficha.nombre}`;
     const hay = await almacen.existe(`proyectos/${id}/resultado.fit`);
     let guardado = null;
     try { guardado = JSON.parse(await almacen.leerTexto(`proyectos/${id}/edicion.json`)); } catch { /* sin edición */ }
     if (gen !== generacion) return;
     if (!hay) {
-      sinResultado('Este proyecto todavía no tiene resultado: procésalo y aquí podrás estirarlo.', true);
+      sinResultado(t('Este proyecto todavía no tiene resultado: procésalo y aquí podrás estirarlo.'), true);
       $('editar-cuerpo').dataset.listo = 'si';
       return;
     }

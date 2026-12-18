@@ -14,6 +14,7 @@ import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { cabeceraFits } from './clasificar.js';
 import { Encuadre, esDobleToque } from './encuadre.js';
 import { resumirEdicion } from './edicion.js';
+import { t } from './idioma.js';
 
 const PASO_ZOOM = 1.5;           // botones + y − y teclado
 const PASO_FLECHA = 60;          // px por pulsación de flecha
@@ -180,8 +181,8 @@ export function iniciarVisor(almacen) {
       ficha = await repo.obtener(nuevo);
     } catch (e) {
       if (n !== generacion) return;
-      $('visor-nombre').textContent = 'Proyecto no encontrado';
-      vacio(e.codigo === 'no-existe' ? 'Ese proyecto ya no existe.' : `No se pudo abrir: ${e.message}`, false);
+      $('visor-nombre').textContent = t('Proyecto no encontrado');
+      vacio(e.codigo === 'no-existe' ? t('Ese proyecto ya no existe.') : t('No se pudo abrir: {error}', { error: e.message }), false);
       marco.dataset.listo = 'si';
       return;
     }
@@ -191,7 +192,7 @@ export function iniciarVisor(almacen) {
     const jpg = await almacen.archivo(`${c}/vista.jpg`).catch(() => null);
     if (n !== generacion) return;
     if (!jpg) {
-      vacio('Este proyecto todavía no tiene resultado: procésalo y aquí podrás verlo de cerca.', true);
+      vacio(t('Este proyecto todavía no tiene resultado: procésalo y aquí podrás verlo de cerca.'), true);
       marco.dataset.listo = 'si';
       return;
     }
@@ -203,7 +204,7 @@ export function iniciarVisor(almacen) {
       await img.decode();
     } catch {
       if (n !== generacion) return;
-      vacio('La vista previa del resultado está dañada: vuelve a procesar el proyecto.', true);
+      vacio(t('La vista previa del resultado está dañada: vuelve a procesar el proyecto.'), true);
       marco.dataset.listo = 'si';
       return;
     }
@@ -223,11 +224,11 @@ export function iniciarVisor(almacen) {
     // solo los pasos («GHT + fondo + curvas»), para que quepa en una línea; los valores, al
     // pasar el dedo o el ratón
     let resumen = null;
-    try { resumen = edicion ? resumirEdicion(edicion) : null; } catch { resumen = { corto: 'sin detalles', largo: '' }; }
+    try { resumen = edicion ? resumirEdicion(edicion) : null; } catch { resumen = { corto: t('sin detalles'), largo: '' }; }
     const datos = $('visor-datos');
     datos.textContent = `${original[0]}×${original[1]} px` +
-      (original[0] !== ancho ? ` · vista previa de ${ancho}×${alto}` : '') +
-      (resumen ? ` · editado (${resumen.corto})` : ' · estirado para verlo');
+      (original[0] !== ancho ? ` · ${t('vista previa de {ancho}×{alto}', { ancho, alto })}` : '') +
+      ` · ${resumen ? t('editado ({pasos})', { pasos: resumen.corto }) : t('estirado para verlo')}`;
     datos.title = resumen?.largo ?? '';
     Object.assign($('visor-editar'), { href: `#/editar/${encodeURIComponent(nuevo)}`, hidden: false });
     Object.assign($('visor-exportar'), { href: `#/exportar/${encodeURIComponent(nuevo)}`, hidden: false });

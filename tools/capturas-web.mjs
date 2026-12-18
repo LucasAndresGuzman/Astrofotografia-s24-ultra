@@ -594,7 +594,7 @@ async function flujoEstados(pagina, pref, tema) {
     const { AlmacenOpfs } = await import('./almacen.js');
     const repo = new Proyectos(await AlmacenOpfs.abrir(), { reloj: () => new Date('2026-12-14T21:00:00+01:00') });
     const lista = await repo.listar();
-    const vacio = await repo.crear('Sin tomas');
+    const vacio = lista.find((p) => p.nombre === 'Sin tomas') ?? await repo.crear('Sin tomas');   // flujoIngles ya lo crea
     return { ple: lista.find((p) => p.nombre === 'Pléyades').id, vacio: vacio.id };
   });
 
@@ -686,6 +686,115 @@ async function flujoEstados(pagina, pref, tema) {
   comprobar(await pagina.isVisible('#proyectos-memoria') && await pagina.isVisible('#proyectos-vacio'), 'estados: sin OPFS, proyectos en memoria y avisado');
   await capturar(pagina, `${pref}-proyectos-sin-disco`, tema);
   await pagina.evaluate(() => sessionStorage.removeItem('simulado-sin-opfs'));
+}
+
+// ── La interfaz en inglés (E15) ──────────────────────────────────────────────
+// Con los proyectos que dejaron los flujos anteriores, se elige English en Ajustes (la página
+// se recarga), se recorren las vistas y se vuelve a Automático. En cada una: ningún texto
+// que esté en textos-en.js se queda en español, ni palabras sueltas en español a la vista.
+async function flujoIngles(pagina, pref, tema) {
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.reload();   // sin las marcas de sessionStorage del último estado
+  await pagina.waitForSelector('#estado-motor[data-estado="listo"]');
+  const ids = await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const repo = new Proyectos(await AlmacenOpfs.abrir(), { reloj: () => new Date('2026-12-14T21:00:00+01:00') });
+    const lista = await repo.listar();
+    const vacio = lista.find((p) => p.nombre === 'Sin tomas') ?? await repo.crear('Sin tomas');
+    return { ple: lista.find((p) => p.nombre === 'Pléyades').id, vacio: vacio.id };
+  });
+  const enEspañol = () => pagina.evaluate(async () => {
+    const { EN } = await import('./textos-en.js');
+    const norm = (s) => s.replace(/\s+/g, ' ').trim();
+    const fuera = (el) => !el || el.closest('[translate="no"], script, style, pre, code');
+    const malos = new Set();
+    const ingles = new Set(Object.values(EN));   // «bias» es español y también inglés
+    const ver = (s, visible) => {
+      const k = norm(s);
+      if (k in EN && EN[k] !== k && !ingles.has(k)) malos.add(k);
+      // palabras que no salen en inglés: lo que se escapa del diccionario (textos compuestos)
+      else if (visible && /(^|[^\p{L}])(de|del|las|los|para|que|con|una|tomas?|luz|luces|proyectos?|ajustes|motor|vista previa)($|[^\p{L}])/iu.test(k)) malos.add(k);
+    };
+    const paseo = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = paseo.nextNode(); n; n = paseo.nextNode())
+      if (!fuera(n.parentElement)) ver(n.nodeValue, n.parentElement.checkVisibility());
+    for (const el of document.querySelectorAll('[title], [aria-label], [placeholder], [alt]'))
+      if (!fuera(el)) for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (el.hasAttribute(a)) ver(el.getAttribute(a), false);
+    return [...malos];
+  });
+  const vista = async (hash, nombre, listo, opciones) => {
+    await pagina.goto(`${url}${hash}`);
+    await pagina.waitForSelector(`.vista[data-vista="${nombre}"]:not([hidden])`);
+    if (listo) await listo();
+    await pagina.waitForSelector('#estado-motor[data-estado="listo"]');
+  };
+  const revisar = async (captura, opciones) => {
+    igualTexto(await enEspañol(), [], `inglés: ${captura} sin textos en español`);
+    await capturar(pagina, `${pref}-en-${captura}`, tema, opciones);
+  };
+  const recargaCon = async (valor) => {
+    await Promise.all([pagina.waitForEvent('load'), pagina.click(`input[name="idioma"][value="${valor}"]`)]);
+    await pagina.waitForSelector('#estado-motor[data-estado="listo"]');
+  };
+  const navegacion = () => pagina.$$eval('.navegacion a span', (l) => l.map((x) => x.textContent));
+
+  // elegir English en Ajustes recarga la página en inglés
+  await vista('#/ajustes', 'ajustes');
+  comprobar(await pagina.isChecked('input[name="idioma"][value="auto"]'), 'inglés: Ajustes empieza en Automático');
+  await recargaCon('en');
+  igualTexto([await pagina.evaluate(() => [document.documentElement.lang, localStorage.getItem('siril-idioma')]), await navegacion(),
+    await pagina.isChecked('input[name="idioma"][value="en"]'), await pagina.textContent('#ajustes-resumen')],
+  [['en', 'en'], ['Projects', 'Stack', 'Settings'], true, 'Next processing: 8 threads · 90 % of memory · full resolution · 32 bits.'],
+  'inglés: English recarga la página en inglés');
+  await pagina.waitForFunction(() => document.querySelector('[data-dato="hilos"]').textContent !== '—');
+  await revisar('ajustes');
+
+  await vista('#/proyectos', 'proyectos', () => listaLista(pagina));
+  await revisar('proyectos');
+  await vista(`#/proyecto/${ids.ple}`, 'proyecto', () => pagina.waitForFunction(() =>
+    document.getElementById('proyecto-nombre').textContent === 'Pléyades' && document.querySelector('#grupos-tomas .miniatura')));
+  igualTexto(await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent)), ['20 lights', '10 darks', '15 flats', '5 biases'],
+    'inglés: recuento por tipo');
+  await revisar('proyecto');
+  await vista(`#/procesar/${ids.ple}`, 'procesar', async () => {
+    await pagina.waitForSelector('#procesar-pasos[data-listo="si"]', { state: 'attached' });
+    await pagina.waitForFunction(() => document.getElementById('procesar-nombre').textContent === 'Pléyades');
+  });
+  igualTexto((await pagina.$$eval('#procesar-pasos .titulo-paso', (l) => l.map((x) => x.textContent))).slice(0, 3),
+    ['Prepare', 'Master bias (5)', 'Master flat (15)'], 'inglés: pasos del procesado');
+  await revisar('procesar');
+  await vista(`#/visor/${ids.ple}`, 'visor', () => pagina.waitForSelector('#visor-marco[data-listo="si"]', { state: 'attached' }));
+  await revisar('visor', IMAGEN);
+  await vista(`#/editar/${ids.ple}`, 'editar', async () => {
+    await pagina.waitForSelector('#editar-cuerpo[data-listo="si"]', { state: 'attached' });
+    await pagina.waitForFunction(() => document.getElementById('editar-previa').dataset.listo === 'si' &&
+      document.getElementById('editar-calculando').hidden);
+  });
+  await revisar('editar', IMAGEN);
+  await vista(`#/exportar/${ids.ple}`, 'exportar', () => pagina.waitForSelector('#exportar-cuerpo[data-listo="si"]', { state: 'attached' }));
+  await revisar('exportar');
+  await vista(`#/procesar/${ids.vacio}`, 'procesar', () => pagina.waitForFunction(() =>
+    document.getElementById('procesar-nombre').textContent === 'Sin tomas' &&
+    document.getElementById('procesar-avisos').textContent.includes('At least 2')));
+  await revisar('procesar-sin-luces');
+  // la vista previa ya calculada se guarda: recargar para que Editar la vuelva a pedir
+  await pagina.reload();
+  await pagina.waitForSelector('#estado-motor[data-estado="listo"]');
+  await pagina.evaluate(() => SirilSimulado.fallarEn(/^(autostretch|asinh|ght|subsky|savejpg)/,
+    ['subsky: not enough memory to do this operation (412 MiB required per image, 96 MiB considered available)']));
+  await vista(`#/editar/${ids.ple}`, 'editar', () => pagina.waitForSelector('#editar-error:not([hidden])'));
+  comprobar((await pagina.textContent('#editar-error-ayuda')).startsWith('The engine ran out of memory. In Settings, lower'),
+    'inglés: la ayuda de los errores');
+  await revisar('editar-error');
+  await vista('#/apilar', 'apilar');
+  await revisar('apilar');
+
+  // Automático vuelve al idioma del navegador (aquí, español)
+  await vista('#/ajustes', 'ajustes');
+  await recargaCon('auto');
+  igualTexto([await pagina.evaluate(() => [document.documentElement.lang, localStorage.getItem('siril-idioma')]), await navegacion()],
+    [['es', null], ['Proyectos', 'Apilar', 'Ajustes']], 'inglés: Automático vuelve al idioma del navegador');
 }
 
 // ── Ajustes de procesado (E13) ───────────────────────────────────────────────
@@ -1175,6 +1284,8 @@ try {
       await flujoEdicion(pagina, pref, tema);
       await flujoExportar(pagina, pref, tema);
       await flujoAjustes(pagina, pref, tema);
+      // antes que los estados: «motor detenido» deja Pléyades sin resultado
+      if (pref === 'movil-oscuro') await flujoIngles(pagina, pref, tema);
       await flujoEstados(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda

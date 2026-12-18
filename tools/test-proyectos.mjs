@@ -33,6 +33,7 @@ const MODULOS = [
   ['exportar', 'comandos de exportar (E12)', 'exportar.prueba.js'],
   ['ajustes', 'ajustes de procesado (E13-E14)', 'ajustes.prueba.js'],
   ['errores', 'explicación de fallos (E15)', 'errores.prueba.js'],
+  ['textos', 'textos en español e inglés (E15)', 'textos.prueba.js'],
 ];
 const enNode = [];
 for (const [, titulo, archivo] of MODULOS) {
@@ -45,7 +46,8 @@ if (base) {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const navegador = await chromium.launch();
   try {
-    const pagina = await (await navegador.newContext()).newPage();
+    // en español, como en Node: las pruebas miran textos en español (el inglés, en textos.prueba.js)
+    const pagina = await (await navegador.newContext({ locale: 'es-ES' })).newPage();
     const errores = [];
     pagina.on('pageerror', (e) => errores.push(e.message));
     await pagina.goto(`${base}/pruebas/proyectos.prueba.js`);

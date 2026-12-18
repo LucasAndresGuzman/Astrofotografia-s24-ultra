@@ -6,8 +6,10 @@
 // y el botón Atrás del navegador o de Android vuelve a la anterior). Las vistas de los bloques
 // siguientes (proyectos, visor, edición…) solo tienen que añadir su <div> y, si necesitan
 // preparar algo al abrirse, registrarse con alAbrir().
+import { t } from './idioma.js';
 
-const TITULOS = { proyectos: 'proyectos', proyecto: 'proyecto', procesar: 'procesado', visor: 'visor', editar: 'edición', exportar: 'exportar', apilar: 'apilado', ajustes: 'ajustes' };
+const TITULOS = { proyectos: t('proyectos'), proyecto: t('proyecto'), procesar: t('procesado'), visor: t('visor'),
+  editar: t('edición'), exportar: t('exportar'), apilar: t('apilado'), ajustes: t('ajustes') };
 // vistas que cuelgan de otra: su pestaña de la barra se marca como la actual
 const PADRE = { proyecto: 'proyectos', procesar: 'proyectos', visor: 'proyectos', editar: 'proyectos', exportar: 'proyectos' };
 const POR_DEFECTO = 'apilar';
