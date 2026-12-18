@@ -8,7 +8,12 @@
 // cargar 30 MB de wasm. Se controla desde la prueba con globalThis.SirilSimulado:
 //   pausarEn(/patrón/)   el próximo comando que coincida se queda a medias (progreso 42 %)
 //                        hasta reanudar(); devuelve una promesa que se cumple al llegar ahí
-//   fallarEn(/patrón/)   el próximo comando que coincida falla con un registro de error
+//   fallarEn(/patrón/[, líneas])  el próximo comando que coincida falla con un registro de
+//                        error (por defecto, el de pocas estrellas; o las líneas dadas, E15)
+//   caer(razón)          el motor se detiene como un abort de wasm: avisa con alCaido y ya no
+//                        responde (E15)
+// Antes de cargar la página (sessionStorage, E15): 'simulado-no-arranca' = mensaje hace que
+// crear() falle; 'simulado-sin-opfs' quita el OPFS al navegador (como la navegación privada).
 //   lineas               todos los comandos recibidos, en orden (E8)
 //   limites              cada límite de memoria que le pone la página, en MB (E14)
 // Lleva la carpeta actual (cd) y guarda lo que «escribe» Siril con su ruta absoluta; al
@@ -16,14 +21,23 @@
 // resultado.fit y vista.jpg se escriben también en el OPFS de verdad (visor, E9), igual que lo
 // que se guarda con save (edición, E10). El último estirado (y las curvas, E11) cambia el brillo de los JPEG.
 (() => {
-  const control = { pausa: null, fallo: null, esperando: null, cancelado: false };
+  const control = { pausa: null, fallo: null, lineasFallo: null, esperando: null, cancelado: false, caido: null };
   let limite = 0;   // límite de memoria del motor en MB (E14; 0: sin límite)
+  let instancia = null;
+  const sinOpfs = sessionStorage.getItem('simulado-sin-opfs') === '1';
+  if (sinOpfs) {
+    StorageManager.prototype.getDirectory = () => Promise.reject(new DOMException('The operation is insecure.', 'SecurityError'));
+  }
   globalThis.SirilSimulado = {
     lineas: [],
     limites: [],          // cada limitarMemoria (E14)
     pausarEn(re) { return new Promise((llegar) => { control.pausa = { re, llegar }; }); },
     reanudar() { const r = control.esperando; control.esperando = null; r?.(); },
-    fallarEn(re) { control.fallo = re; },
+    fallarEn(re, lineas = null) { control.fallo = re; control.lineasFallo = lineas; },
+    caer(razon) {
+      control.caido = `el motor se detuvo (${razon})`;
+      instancia?.alCaido?.({ texto: control.caido });
+    },
   };
 
   // ruta absoluta normalizada (sin «.» ni «..»)
@@ -107,17 +121,23 @@
   class MotorSimulado {
     version = 'siril 1.5.0-simulado';
     tipo = 'simulado (pruebas de la interfaz)';
-    almacenamiento = 'opfs';
+    almacenamiento = sinOpfs ? 'memoria' : 'opfs';
     carpeta = '/opfs/sesion-simulada';
     alRegistro = null;
     alProgreso = null;
     alSalida = null;
+    alCaido = null;
     #archivos = new Map();   // ruta absoluta → datos
     #fotos = 0;
     #dir = this.carpeta;
     #brillo = 1;   // del último estirado desde el último load (E10)
 
-    static async crear() { return new MotorSimulado(); }
+    static async crear() {
+      const no = sessionStorage.getItem('simulado-no-arranca');
+      if (no) throw new Error(no);
+      instancia = new MotorSimulado();
+      return instancia;
+    }
 
     #registro(texto, color) {
       const e = { tipo: 'registro', texto, ...(color ? { color } : {}) };
@@ -128,6 +148,7 @@
     #abs(r) { return unir(this.carpeta, r); }
 
     async ejecutar(linea) {
+      if (control.caido) throw new Error(control.caido);
       globalThis.SirilSimulado.lineas.push(linea);
       const reg = [this.#registro(`> ${linea}`, 'green')];
       const [orden, ...args] = linea.split(' ');
@@ -150,8 +171,10 @@
       }
       if (control.fallo?.test(linea)) {
         control.fallo = null;
-        reg.push(this.#registro('Not enough stars detected in reference image (2 found, 10 required).', 'red'));
-        reg.push(this.#registro('Registration aborted.', 'red'));
+        for (const t of control.lineasFallo ?? ['Not enough stars detected in reference image (2 found, 10 required).', 'Registration aborted.']) {
+          reg.push(this.#registro(t, 'red'));
+        }
+        control.lineasFallo = null;
         return { estado: 'error', codigo: 1, registro: reg };
       }
       const salida = args.find((a) => a.startsWith('-out='))?.slice(5);

@@ -1,6 +1,7 @@
 // test-proyectos.mjs — pruebas unitarias del repositorio de proyectos (E2), del clasificador
 // de tomas (E4), de las miniaturas (E5), del generador de scripts de Siril (E6) y del
-// encuadre del visor (E9) y de los comandos de edición (E10).
+// encuadre del visor (E9), de la edición y la exportación (E10-E12), de los ajustes (E13-E14)
+// y de la explicación de fallos (E15).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Uso (lo llama tools/test-proyectos.sh): node tools/test-proyectos.mjs [URL_BASE]
 //   Corre web/pruebas/proyectos.prueba.js en Node con AlmacenMemoria y, con URL_BASE (donde
@@ -21,21 +22,23 @@ function informe(titulo, r) {
   return r.length;
 }
 
-const clasificar = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/clasificar.prueba.js')));
 const n = informe('Node · AlmacenMemoria', await ejecutar(() => new AlmacenMemoria()));
-const nc = informe('Node · clasificador (E4)', await clasificar.ejecutar());
-const miniaturas = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/miniaturas.prueba.js')));
-const nm = informe('Node · miniaturas (E5)', await miniaturas.ejecutar());
-const scripts = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/script-siril.prueba.js')));
-const ns = informe('Node · scripts de Siril (E6)', await scripts.ejecutar());
-const encuadre = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/encuadre.prueba.js')));
-const ne = informe('Node · encuadre del visor (E9)', await encuadre.ejecutar());
-const edicion = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/edicion.prueba.js')));
-const nd = informe('Node · comandos de edición (E10-E11)', await edicion.ejecutar());
-const exportar = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/exportar.prueba.js')));
-const nx = informe('Node · comandos de exportar (E12)', await exportar.ejecutar());
-const ajustes = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas/ajustes.prueba.js')));
-const na = informe('Node · ajustes de procesado (E13)', await ajustes.ejecutar());
+// los demás módulos: [nombre en el resumen, título, archivo de web/pruebas/]
+const MODULOS = [
+  ['clasificador', 'clasificador (E4)', 'clasificar.prueba.js'],
+  ['miniaturas', 'miniaturas (E5)', 'miniaturas.prueba.js'],
+  ['scripts de Siril', 'scripts de Siril (E6)', 'script-siril.prueba.js'],
+  ['encuadre', 'encuadre del visor (E9)', 'encuadre.prueba.js'],
+  ['edición', 'comandos de edición (E10-E11)', 'edicion.prueba.js'],
+  ['exportar', 'comandos de exportar (E12)', 'exportar.prueba.js'],
+  ['ajustes', 'ajustes de procesado (E13-E14)', 'ajustes.prueba.js'],
+  ['errores', 'explicación de fallos (E15)', 'errores.prueba.js'],
+];
+const enNode = [];
+for (const [, titulo, archivo] of MODULOS) {
+  const m = await import(pathToFileURL(path.join(RAIZ, 'web/pruebas', archivo)));
+  enNode.push(informe(`Node · ${titulo}`, await m.ejecutar()));
+}
 
 const base = process.argv[2];
 if (base) {
@@ -55,32 +58,17 @@ if (base) {
       return ejecutar(async () => new AlmacenOpfs(await raiz.getDirectoryHandle(`prueba-${++i}`, { create: true })));
     });
     const m = informe('Chromium · AlmacenOpfs (OPFS real)', r);
-    const mc = informe('Chromium · clasificador (E4)', await pagina.evaluate(async () =>
-      (await import('/pruebas/clasificar.prueba.js')).ejecutar()));
-    if (mc !== nc) { console.log(`  FALLO distinto número de casos del clasificador (${mc} frente a ${nc})`); fallos++; }
-    const mm = informe('Chromium · miniaturas (E5)', await pagina.evaluate(async () =>
-      (await import('/pruebas/miniaturas.prueba.js')).ejecutar()));
-    if (mm !== nm) { console.log(`  FALLO distinto número de casos de miniaturas (${mm} frente a ${nm})`); fallos++; }
-    const ms = informe('Chromium · scripts de Siril (E6)', await pagina.evaluate(async () =>
-      (await import('/pruebas/script-siril.prueba.js')).ejecutar()));
-    if (ms !== ns) { console.log(`  FALLO distinto número de casos de scripts (${ms} frente a ${ns})`); fallos++; }
-    const me = informe('Chromium · encuadre del visor (E9)', await pagina.evaluate(async () =>
-      (await import('/pruebas/encuadre.prueba.js')).ejecutar()));
-    if (me !== ne) { console.log(`  FALLO distinto número de casos del encuadre (${me} frente a ${ne})`); fallos++; }
-    const md = informe('Chromium · comandos de edición (E10-E11)', await pagina.evaluate(async () =>
-      (await import('/pruebas/edicion.prueba.js')).ejecutar()));
-    if (md !== nd) { console.log(`  FALLO distinto número de casos de edición (${md} frente a ${nd})`); fallos++; }
-    const mx = informe('Chromium · comandos de exportar (E12)', await pagina.evaluate(async () =>
-      (await import('/pruebas/exportar.prueba.js')).ejecutar()));
-    if (mx !== nx) { console.log(`  FALLO distinto número de casos de exportar (${mx} frente a ${nx})`); fallos++; }
-    const ma = informe('Chromium · ajustes de procesado (E13)', await pagina.evaluate(async () =>
-      (await import('/pruebas/ajustes.prueba.js')).ejecutar()));
-    if (ma !== na) { console.log(`  FALLO distinto número de casos de ajustes (${ma} frente a ${na})`); fallos++; }
+    for (const [k, [nombre, titulo, archivo]] of MODULOS.entries()) {
+      const c = informe(`Chromium · ${titulo}`, await pagina.evaluate(async (a) => (await import(`/pruebas/${a}`)).ejecutar(), archivo));
+      if (c !== enNode[k]) { console.log(`  FALLO distinto número de casos de ${nombre} (${c} frente a ${enNode[k]})`); fallos++; }
+    }
     if (m !== n) { console.log(`  FALLO distinto número de casos (${m} frente a ${n})`); fallos++; }
     if (errores.length) { console.log(`  FALLO errores en la página: ${errores.join(' | ')}`); fallos++; }
   } finally {
     await navegador.close();
   }
 }
-console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''}, clasificador ${nc}${base ? ' × 2' : ''}, miniaturas ${nm}${base ? ' × 2' : ''}, scripts de Siril ${ns}${base ? ' × 2' : ''}, encuadre ${ne}${base ? ' × 2' : ''}, edición ${nd}${base ? ' × 2' : ''}, exportar ${nx}${base ? ' × 2' : ''}, ajustes ${na}${base ? ' × 2' : ''})`);
+const veces = base ? ' × 2' : '';
+console.log(fallos ? `${fallos} fallo(s)` : `Proyectos OK (${n} casos${base ? ' × 2 almacenes' : ''}, ` +
+  MODULOS.map(([nombre], k) => `${nombre} ${enNode[k]}${veces}`).join(', ') + ')');
 process.exit(fallos ? 1 : 0);

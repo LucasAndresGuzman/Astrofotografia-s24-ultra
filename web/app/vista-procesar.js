@@ -19,6 +19,7 @@ import { cabeceraFits } from './clasificar.js';
 import { AlmacenMemoria } from './almacen.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { tamañoLegible } from './vista-proyectos.js';
+import { ayudaFallo, pintarFallo } from './errores.js';
 
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
 const RGB = /\.(jpe?g|png|tiff?)$/i;
@@ -160,8 +161,7 @@ export function iniciarProcesar(almacen) {
       : t.estado === 'cancelado' ? 'Procesado cancelado. Lo que ya estaba hecho se borra al volver a procesar.' : '';
     $('procesar-error').hidden = t?.estado !== 'error';
     if (t?.estado === 'error') {
-      $('procesar-error-titulo').textContent = t.error.titulo;
-      $('procesar-error-detalle').textContent = t.error.detalle;
+      pintarFallo('procesar', t.error);
     }
     pintarRegistro(t);
     $('procesar-resultado').hidden = t?.estado !== 'terminado';
@@ -177,7 +177,9 @@ export function iniciarProcesar(almacen) {
     const n = luces[0]?.nombre ?? '';
     if (RAW.test(n)) return { camara: 'color', motivo: `por el formato (${n.split('.').pop().toUpperCase()})` };
     if (RGB.test(n)) return { camara: 'rgb', motivo: `por el formato (${n.split('.').pop().toUpperCase()})` };
-    const cab = await cabeceraFits(await repo.archivoToma(id, 'lights', n)).catch(() => null);
+    // sin luces, o con una que no se puede leer, no hay pistas (el await va dentro del catch:
+    // archivoToma también falla si la toma no existe)
+    const cab = n ? await repo.archivoToma(id, 'lights', n).then((f) => cabeceraFits(f)).catch(() => null) : null;
     if (cab?.BAYERPAT) return { camara: 'color', motivo: `cabecera FITS: BAYERPAT = ${cab.BAYERPAT}` };
     if (Number(cab?.NAXIS3) === 3) return { camara: 'rgb', motivo: 'cabecera FITS: 3 canales' };
     return { camara: 'mono', motivo: cab ? 'cabecera FITS sin BAYERPAT' : 'sin pistas: monocromo' };
@@ -323,6 +325,7 @@ export function iniciarProcesar(almacen) {
         const rojas = reg.filter((x) => x.color === 'red' || x.color === 'rojo').map((x) => x.texto);
         t.error = {
           titulo: `Falló el paso «${p.titulo}»: ${e.message}.`,
+          ayuda: ayudaFallo({ mensaje: e.message, registro: reg, almacenamiento: motor.almacenamiento }),
           detalle: (rojas.length ? rojas : reg.slice(-6).map((x) => x.texto)).slice(-6).join('\n'),
         };
       }

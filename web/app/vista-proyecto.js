@@ -16,6 +16,7 @@ import { clasificar, archivosSoltados, rutaDe } from './clasificar.js';
 import { alAbrir, vistaActual, parametroVista } from './vistas.js';
 import { tamañoLegible } from './vista-proyectos.js';
 import { miniatura, dibujar, formatoDe } from './miniaturas.js';
+import { ayudaFallo } from './errores.js';
 
 const $ = (id) => document.getElementById(id);
 const PLURAL = { lights: 'luz', darks: 'oscuras', flats: 'planas', biases: 'bias' };
@@ -83,6 +84,8 @@ export function iniciarProyecto(almacen) {
       $('proyecto-tipos').replaceChildren();
       $('t-importar').closest('section').hidden = true;
       $('seccion-tomas').hidden = true;
+      // sin las miniaturas del proyecto anterior (ocultas, se quedarían sin dibujar)
+      $('grupos-tomas').replaceChildren();
       $('ir-procesar').hidden = true;
       $('ir-visor').hidden = true;
       $('ir-editar').hidden = true;
@@ -412,13 +415,16 @@ export function iniciarProyecto(almacen) {
     else frases.push(`${res.añadidas === 1 ? 'Importada 1 foto' : `Importadas ${res.añadidas} fotos`}${res.añadidas ? ` (${porTipos(res.porTipo)})` : ''}.`);
     if (res.repetidas) frases.push(`${res.repetidas === 1 ? '1 ya estaba y se saltó' : `${res.repetidas} ya estaban y se saltaron`}.`);
     Object.assign($('importar-resultado'), { hidden: false, textContent: frases.join(' ') });
-    if (error) aviso(/quota/i.test(`${error.name} ${error.message}`)
-      ? 'El navegador no deja guardar más: falta espacio. Borra proyectos que no uses o libera espacio en el teléfono.'
-      : `No se pudo copiar: ${error.message}`);
     revision = [];
     ignorados = [];
     pintarRevision();
     if (vistaActual() === 'proyecto' && parametroVista() === proyecto) await abrir();
+    // después de abrir(), que borra los avisos
+    if (error) {
+      const ayuda = ayudaFallo({ mensaje: `${error.name} ${error.message}` });
+      // con la causa reconocida, el mensaje del navegador (en inglés) sobra
+      aviso(ayuda ? `No se pudo copiar. ${ayuda}` : `No se pudo copiar: ${error.message}`);
+    }
   }
 
   // ── Enlaces ────────────────────────────────────────────────────────────────

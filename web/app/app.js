@@ -18,6 +18,7 @@ import { iniciarExportar } from './vista-exportar.js';
 import { iniciarAjustes } from './vista-ajustes.js';
 import { leerAjustes, alCambiarAjustes, limiteEfectivo, describirLimite, espacioLibre } from './ajustes.js';
 import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
+import { ayudaFallo } from './errores.js';
 
 const $ = (id) => document.getElementById(id);
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
@@ -31,6 +32,7 @@ let cancelando = false;   // el usuario pulsó Cancelar
 
 // ── Estado general ──────────────────────────────────────────────────────────
 
+let caido = false;   // el wasm abortó: ya no vuelve (E15)
 function estadoMotor(estado, texto) {
   const chip = $('estado-motor');
   chip.dataset.estado = estado;
@@ -52,7 +54,7 @@ function actualizarBotones() {
   $('cancelar').hidden = !ocupado;
   $('apilar-ocupado').hidden = !otro;
   $('apilar-ocupado').textContent = otro ? `El motor está ocupado: ${otro.nombre}. Espera a que termine.` : '';
-  estadoMotor(...(!motor ? [$('estado-motor').dataset.estado, $('estado-motor').textContent]
+  estadoMotor(...(caido ? ['error', 'Motor detenido'] : !motor ? [$('estado-motor').dataset.estado, $('estado-motor').textContent]
     : ocupado || subiendo || otro ? ['ocupado', subiendo ? 'Cargando fotos…' : otro ? 'Procesando…' : 'Trabajando…'] : ['listo', 'Motor listo']));
 }
 
@@ -213,13 +215,9 @@ async function apilar() {
       aviso('Apilado cancelado.');
     } else {
       const detalle = (e.registro ?? []).slice(-6).map((r) => r.texto).join('\n');
-      // en OPFS, un fallo de escritura casi siempre es falta de espacio: el navegador limita
-      // mucho más el almacenamiento en modo incógnito (allí va en memoria)
-      const espacio = motor.almacenamiento === 'opfs' &&
-        (e.registro ?? []).some((r) => /Error writing|I\/O error|Error opening file/.test(r.texto));
-      aviso(`${e.message}.${detalle ? '\n' + detalle : ''}` + (espacio
-        ? '\n\nParece que el navegador no deja escribir más: en modo incógnito el espacio es muy ' +
-          'limitado. Prueba en una ventana normal o libera espacio en el teléfono.' : ''));
+      // qué pasó y qué hacer (E15): sin espacio, sin memoria, sin estrellas…
+      const ayuda = ayudaFallo({ mensaje: e.message, registro: e.registro, almacenamiento: motor.almacenamiento });
+      aviso(`${e.message}.${ayuda ? '\n' + ayuda : ''}${detalle ? '\n\n' + detalle : ''}`);
     }
     $('progreso').hidden = true;  // el aviso ya dice qué pasó
   } finally {
@@ -347,6 +345,12 @@ async function arrancar() {
     }
     // stderr del motor (errores de Emscripten, de OPFS…): a la consola, para depurar
     motor.alSalida = (e) => { if (e.error) console.warn(`[motor] ${e.texto}`); };
+    // si el wasm se cae, no vuelve: lo dice el chip de arriba en todas las vistas (E15)
+    motor.alCaido = (e) => {
+      caido = true;
+      $('estado-motor').title = `${e.texto}. Recarga la página para volver a empezar.`;
+      actualizarBotones();
+    };
     // registro y progreso van al trabajo que ocupa el motor; sin trabajo, al registro de Apilar
     // hilos del motor antes de que nadie mande setcpu: el máximo de los ajustes (E13)
     motor.hilosMaximos = (await motor.memoria().catch(() => null))?.hilos ?? null;

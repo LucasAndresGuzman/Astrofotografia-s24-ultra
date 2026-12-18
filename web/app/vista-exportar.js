@@ -17,6 +17,7 @@ import { resumirEdicion } from './edicion.js';
 import { cabeceraFits } from './clasificar.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
+import { pintarFallo } from './errores.js';
 
 export function iniciarExportar(almacen) {
   const $ = (x) => document.getElementById(x);
@@ -83,8 +84,7 @@ export function iniciarExportar(almacen) {
 
     $('exportar-error').hidden = !error;
     if (error) {
-      $('exportar-error-titulo').textContent = error.titulo;
-      $('exportar-error-detalle').textContent = error.detalle;
+      pintarFallo('exportar', error, { almacenamiento: motorActual()?.almacenamiento });
     }
     const vigente = listo && listo.opciones === JSON.stringify(opciones);
     $('exportar-listo').hidden = !vigente;

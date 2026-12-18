@@ -19,6 +19,7 @@ import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { PASOS, pasoPorDefecto, comandosEdicion, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
+import { pintarFallo } from './errores.js';
 
 const LADO_PREVIA = 1024;   // lado mayor de la copia para la vista previa
 const MAX_VISTA = 4096;     // lado mayor de vista.jpg (como el procesado, E8/E9)
@@ -157,8 +158,7 @@ export function iniciarEditar(almacen) {
       : `Vista previa a tamaño real (${base.dim[0]}×${base.dim[1]}).`;
     $('editar-error').hidden = !error;
     if (error) {
-      $('editar-error-titulo').textContent = error.titulo;
-      $('editar-error-detalle').textContent = error.detalle;
+      pintarFallo('editar', error, { almacenamiento: motorActual()?.almacenamiento });
     }
     $('editar-resultado').hidden = !aplicado;
     $('editar-resultado').textContent = aplicado ?? '';
@@ -393,6 +393,8 @@ export function iniciarEditar(almacen) {
   }
 
   function sinResultado(texto, conEnlace) {
+    // sin resultado no hay nada que editar: fuera las tarjetas de fondo, estirado, color… (E15)
+    $('editar-cuerpo').closest('.vista').dataset.sinResultado = 'si';
     $('editar-vacio').hidden = false;
     $('editar-vacio-texto').textContent = texto;
     $('editar-ir-procesar').hidden = !conEnlace;
@@ -405,6 +407,7 @@ export function iniciarEditar(almacen) {
     $('editar-volver').href = `#/proyecto/${encodeURIComponent(nuevo)}`;
     $('editar-ir-procesar').href = `#/procesar/${encodeURIComponent(nuevo)}`;
     $('editar-cuerpo').dataset.listo = 'no';
+    delete $('editar-cuerpo').closest('.vista').dataset.sinResultado;
     if (nuevo !== id) {
       base = null;
       aplicado = null;

@@ -58,14 +58,21 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     dice el espacio libre de verdad del disco del navegador (`motor.espacioLibre`, de
     `navigator.storage.estimate()`). Con el parche 0013, Siril reparte el apilado en bloques y
     elige hilos para no pasar del límite.
+  - Errores (E15): `errores.js` (sin DOM) reconoce los fallos habituales de Siril y del
+    navegador (sin espacio, sin memoria, motor caído, pocas tomas, sin estrellas, tamaños
+    distintos, formato) y dice qué pasó y qué hacer; `pintarFallo()` lo pone en los avisos
+    de procesar, editar y exportar. Si el motor se cae (`motor.alCaido`), el chip dice
+    «Motor detenido».
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
   - `motor-simulado.js` (E1): motor falso con la API de siril.js, para probar la interfaz
-    sin wasm.
+    sin wasm. Para los estados de error (E15): `SirilSimulado.fallarEn(re, lineas)`,
+    `SirilSimulado.caer(razon)` y las marcas de `sessionStorage` `simulado-no-arranca` y
+    `simulado-sin-opfs`.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12) y `ajustes.prueba.js` (E13, E14):
+    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12), `ajustes.prueba.js` (E13, E14) y `errores.prueba.js` (E15):
     pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.

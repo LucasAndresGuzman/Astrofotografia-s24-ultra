@@ -453,3 +453,16 @@ dialog p { margin: 0 0 12px; }
 .resumen-ajustes { margin-top: 16px; color: var(--texto); }
 .sin-corte { white-space: nowrap; }
 #procesar-ir-ajustes { color: var(--acento); }
+
+/* Fallos explicados (E15): qué pasó y qué hacer, entre el título y el detalle de Siril. Los
+   avisos con partes (div) no respetan los saltos del HTML; los de solo texto (p) sí. */
+div.aviso { white-space: normal; }
+div.aviso pre { white-space: pre-wrap; }
+.ayuda-error { margin: 6px 0 4px; }
+.aviso pre:empty { display: none; }
+/* sin vista previa todavía (o si falló): nada de icono de imagen rota con su texto */
+.previa-edicion img:not([src]) { visibility: hidden; }
+/* editar sin resultado (E15): solo la tarjeta de arriba, con «Procesar» */
+.vista[data-sin-resultado] > section:not(:first-child) { display: none; }
+/* el pie: «versión · Siril · licencia», sin punto suelto si no hay versión */
+#version:not(:empty)::after { content: " · "; }

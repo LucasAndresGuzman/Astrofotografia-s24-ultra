@@ -72,6 +72,8 @@ export class MotorSiril {
   /** @type {(e:{fraccion:number,texto?:string})=>void} */ alProgreso = null;
   /** @type {(e:{id:number,linea:string,estado:string,ms?:number})=>void} */ alComando = null;
   /** @type {(e:{texto:string,error?:boolean})=>void} */ alSalida = null;
+  /** El motor se detuvo (abort de wasm o el worker falló): ya no responde (E15). */
+  /** @type {(e:{texto:string})=>void} */ alCaido = null;
 
   #worker;
   #soltar = null;
@@ -91,12 +93,13 @@ export class MotorSiril {
       const err = new Error(`error en el worker del motor: ${e.message}`);
       for (const p of this.#pendientes.values()) p.reject(err);
       this.#pendientes.clear();
+      this.alCaido?.({ texto: err.message });
     };
   }
 
   #evento(e) {
     const f = { registro: this.alRegistro, progreso: this.alProgreso,
-                comando: this.alComando, salida: this.alSalida }[e.tipo];
+                comando: this.alComando, salida: this.alSalida, caido: this.alCaido }[e.tipo];
     if (f) f(e);
   }
 

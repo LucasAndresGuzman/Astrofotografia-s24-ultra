@@ -579,6 +579,115 @@ async function flujoProcesado(pagina, pref, tema) {
   await capturar(pagina, `${pref}-procesar-terminado`, tema);
 }
 
+// ── Estados vacíos y de error (E15) ─────────────────────────────────────────
+// Lo que no sale en los otros flujos: proyecto que no existe, proyecto sin tomas en procesar,
+// editar y exportar; fallos explicados al editar, exportar e importar; el motor que se cae,
+// el que no arranca y el navegador sin OPFS. Va al final: deja el motor caído y la página
+// recargada.
+async function flujoEstados(pagina, pref, tema) {
+  const ir = async (hash, vista) => {
+    await pagina.goto(`${url}${hash}`);
+    await pagina.waitForSelector(`.vista[data-vista="${vista}"]:not([hidden])`);
+  };
+  const ids = await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const repo = new Proyectos(await AlmacenOpfs.abrir(), { reloj: () => new Date('2026-12-14T21:00:00+01:00') });
+    const lista = await repo.listar();
+    const vacio = await repo.crear('Sin tomas');
+    return { ple: lista.find((p) => p.nombre === 'Pléyades').id, vacio: vacio.id };
+  });
+
+  // proyecto que no existe (enlace viejo o borrado en otra pestaña)
+  await ir('#/proyecto/p-no-existe', 'proyecto');
+  await pagina.waitForSelector('#aviso-proyecto:not([hidden])');
+  igualTexto(await pagina.textContent('#aviso-proyecto'), 'Ese proyecto ya no existe. Vuelve a la lista de proyectos.', 'estados: proyecto que no existe');
+  await capturar(pagina, `${pref}-proyecto-no-existe`, tema);
+
+  // un proyecto sin tomas: procesar no puede, editar y exportar no tienen resultado
+  await ir(`#/procesar/${ids.vacio}`, 'procesar');
+  await pagina.waitForSelector('#procesar-pasos[data-listo="si"]', { state: 'attached' });
+  await pagina.waitForFunction(() => document.getElementById('procesar-nombre').textContent === 'Sin tomas' &&
+    document.getElementById('procesar-avisos').textContent.includes('Hacen falta'));
+  comprobar(await pagina.isDisabled('#procesar-empezar') &&
+    (await pagina.textContent('#procesar-avisos')).includes('Hacen falta al menos 2 tomas de luz'), 'estados: procesar sin luces lo explica');
+  await capturar(pagina, `${pref}-procesar-sin-luces`, tema);
+  for (const v of ['editar', 'exportar']) {
+    await ir(`#/${v}/${ids.vacio}`, v);
+    await pagina.waitForSelector(`#${v}-vacio:not([hidden])`);
+    comprobar(await pagina.isVisible(`#${v}-ir-procesar`), `estados: ${v} sin resultado lleva a procesar`);
+    await capturar(pagina, `${pref}-${v}-sin-resultado`, tema);
+  }
+
+  // importar sin espacio: el navegador rechaza la escritura (QuotaExceededError)
+  await ir(`#/proyecto/${ids.vacio}`, 'proyecto');
+  await pagina.waitForSelector('#proyecto-tipos[data-listo="si"] li', { state: 'attached' });
+  await pagina.evaluate(() => {
+    const w = FileSystemWritableFileStream.prototype.write;
+    globalThis.__escribir = w;
+    FileSystemWritableFileStream.prototype.write = () => Promise.reject(new DOMException('The quota has been exceeded.', 'QuotaExceededError'));
+  });
+  await pagina.setInputFiles('#importar', FOTOS_IMPORTAR.slice(0, 3));
+  await pagina.waitForFunction(() => document.querySelectorAll('#revision-lista li').length === 3);
+  await pagina.click('#importar-ya');
+  await pagina.waitForSelector('#aviso-proyecto:not([hidden])');
+  await pagina.evaluate(() => { FileSystemWritableFileStream.prototype.write = globalThis.__escribir; });
+  comprobar((await pagina.textContent('#aviso-proyecto')).includes('No queda espacio en el disco del navegador.'), 'estados: importar sin espacio lo explica');
+  igualTexto(await pagina.$$eval('#proyecto-tipos li strong', (l) => l.map((x) => x.textContent)), ['0', '0', '0', '0'],
+    'estados: la copia fallida no deja tomas vacías en el proyecto');
+  await capturar(pagina, `${pref}-importar-sin-espacio`, tema);
+
+  // editar: Siril se queda sin memoria al calcular la vista previa
+  await pagina.evaluate(() => SirilSimulado.fallarEn(/^(autostretch|asinh|ght|subsky|savejpg)/,
+    ['subsky: not enough memory to do this operation (412 MiB required per image, 96 MiB considered available)']));
+  await ir(`#/editar/${ids.ple}`, 'editar');
+  await pagina.waitForSelector('#editar-error:not([hidden])');
+  igualTexto(await pagina.textContent('#editar-error-ayuda'),
+    'El motor se quedó sin memoria. En Ajustes, baja el límite de memoria del motor, o procesa a la mitad de resolución o en 16 bits. Cierra otras pestañas y apps.',
+    'estados: editar sin memoria lo explica');
+  await capturar(pagina, `${pref}-editar-error`, tema);
+
+  // exportar: no se puede escribir el archivo (disco del navegador lleno)
+  await ir(`#/exportar/${ids.ple}`, 'exportar');
+  await pagina.waitForSelector('#exportar-cuerpo[data-listo="si"]', { state: 'attached' });
+  await pagina.evaluate(() => SirilSimulado.fallarEn(/^savejpg/, ['savejpg: Error writing file exportar.jpg']));
+  await pagina.click('#exportar-preparar');
+  await pagina.waitForSelector('#exportar-error:not([hidden])');
+  comprobar((await pagina.textContent('#exportar-error-ayuda')).startsWith('No se pudo escribir en el disco del navegador; seguramente no queda espacio.'),
+    'estados: exportar sin espacio lo explica');
+  await capturar(pagina, `${pref}-exportar-error`, tema);
+
+  // el motor se cae (abort de wasm): el chip lo dice en todas las vistas y procesar lo explica
+  await ir(`#/procesar/${ids.ple}`, 'procesar');
+  await pagina.waitForSelector('#procesar-empezar:not([disabled])');
+  await pagina.evaluate(() => SirilSimulado.caer('Aborted(Assertion failed)'));
+  await pagina.click('#procesar-empezar');
+  await pagina.waitForSelector('#procesar-error:not([hidden])');
+  igualTexto([await pagina.textContent('#estado-motor'), await pagina.getAttribute('#estado-motor', 'data-estado'),
+    (await pagina.textContent('#procesar-error-ayuda')).split('.')[0]],
+  ['Motor detenido', 'error', 'El motor de Siril se detuvo de golpe'], 'estados: motor caído');
+  await capturar(pagina, `${pref}-motor-detenido`, tema);
+
+  // el motor no arranca
+  await pagina.evaluate(() => sessionStorage.setItem('simulado-no-arranca', 'no se pudo compilar el módulo de WebAssembly'));
+  await pagina.goto(`${url}#/apilar`);
+  await pagina.reload();
+  await pagina.waitForSelector('#estado-motor[data-estado="error"]');
+  await pagina.waitForSelector('#aviso:not([hidden])');
+  comprobar((await pagina.textContent('#aviso')).startsWith('No se pudo arrancar el motor de Siril'), 'estados: el motor no arranca');
+  await capturar(pagina, `${pref}-motor-no-arranca`, tema);
+
+  // sin OPFS (navegación privada en algunos navegadores): proyectos en memoria y aviso
+  await pagina.evaluate(() => { sessionStorage.removeItem('simulado-no-arranca'); sessionStorage.setItem('simulado-sin-opfs', '1'); });
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.reload();
+  await pagina.waitForSelector('#estado-motor[data-estado="listo"]');
+  await listaLista(pagina);
+  comprobar(await pagina.isVisible('#proyectos-memoria') && await pagina.isVisible('#proyectos-vacio'), 'estados: sin OPFS, proyectos en memoria y avisado');
+  await capturar(pagina, `${pref}-proyectos-sin-disco`, tema);
+  await pagina.evaluate(() => sessionStorage.removeItem('simulado-sin-opfs'));
+}
+
 // ── Ajustes de procesado (E13) ───────────────────────────────────────────────
 async function flujoAjustes(pagina, pref, tema) {
   await pagina.click('.navegacion a[data-vista="ajustes"]');
@@ -1066,6 +1175,7 @@ try {
       await flujoEdicion(pagina, pref, tema);
       await flujoExportar(pagina, pref, tema);
       await flujoAjustes(pagina, pref, tema);
+      await flujoEstados(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda
       await pagina.click('#modo-rojo');

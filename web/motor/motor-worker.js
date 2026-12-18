@@ -16,9 +16,20 @@ let almacenamiento = 'memoria';
 const esperando = new Map();  // id de comando del motor → {id de petición, registro[]}
 let listo = null;             // resolve de la petición 'iniciar'
 let enMarcha = 0;             // id del comando que está ejecutando el motor
+let caido = null;             // por qué se detuvo el motor (abort de wasm), o null (E15)
 
 function responder(id, resultado) { postMessage({ id, ok: true, resultado }); }
 function fallar(id, e) { postMessage({ id, ok: false, error: String(e?.message ?? e) }); }
+
+// el wasm abortó (sin memoria, aserción…): nada de lo pendiente va a terminar ya. Se rechaza
+// todo para que la página no espere para siempre, y se avisa (E15).
+function detener(razon) {
+  if (caido) return;
+  caido = `el motor se detuvo (${razon})`;
+  for (const c of esperando.values()) fallar(c.peticion, new Error(caido));
+  esperando.clear();
+  postMessage({ evento: { tipo: 'caido', texto: caido } });
+}
 
 function ruta(r) {
   // rutas relativas: dentro de la carpeta de trabajo
@@ -64,6 +75,7 @@ async function iniciar(msg) {
     // pila desde el backend de OPFS): se juntan todos
     print: (...a) => postMessage({ evento: { tipo: 'salida', texto: a.map(String).join(' ') } }),
     printErr: (...a) => postMessage({ evento: { tipo: 'salida', texto: a.map(String).join(' '), error: true } }),
+    onAbort: (razon) => detener(String(razon ?? 'abort')),
   });
   api = {
     iniciar: M.cwrap('siril_puente_iniciar', 'number', ['string']),
@@ -116,6 +128,7 @@ onmessage = async ({ data: msg }) => {
   const { id, op } = msg;
   try {
     if (op !== 'iniciar' && !api) throw new Error('el motor no está iniciado');
+    if (caido) throw new Error(caido);
     switch (op) {
       case 'iniciar':
         responder(id, await iniciar(msg));

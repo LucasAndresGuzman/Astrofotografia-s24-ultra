@@ -138,7 +138,9 @@ export class AlmacenOpfs {
 
   async escribir(ruta, datos) {
     const p = partes(ruta);
-    const h = await (await this.#carpeta(p.slice(0, -1), true)).getFileHandle(p.at(-1), { create: true });
+    const dir = await this.#carpeta(p.slice(0, -1), true);
+    const existia = await dir.getFileHandle(p.at(-1)).then(() => true, () => false);
+    const h = await dir.getFileHandle(p.at(-1), { create: true });
     // createWritable escribe en un archivo aparte y lo cambia por el bueno al cerrar: si algo
     // falla a medias, el archivo anterior queda intacto
     const w = await h.createWritable();
@@ -147,6 +149,8 @@ export class AlmacenOpfs {
       await w.close();
     } catch (e) {
       await w.abort().catch(() => {});
+      // si era nuevo, no se deja vacío (sin espacio, una toma de 0 bytes en el proyecto; E15)
+      if (!existia) await dir.removeEntry(p.at(-1)).catch(() => {});
       throw e;
     }
   }

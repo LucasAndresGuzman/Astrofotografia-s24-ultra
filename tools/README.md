@@ -70,7 +70,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   fondo, saturación y curvas, la curva dibujada y el visor con la edición entera) y de
   **exportar** (E12: opciones y comandos, preparar, compartir con el menú simulado, FITS sin
   compartir, descarga) y de los **ajustes de procesado** (E13: elegirlos, el plan con el paso
-  de reducir y los comandos que recibe el motor, valores por defecto).
+  de reducir y los comandos que recibe el motor, valores por defecto) y los **estados de
+  error y vacíos** (E15: proyecto que no existe, procesar sin luces, editar y exportar sin
+  resultado, importar sin espacio, error al editar y al exportar, motor detenido, motor que
+  no arranca y sin disco del navegador).
   `SOLO=movil-oscuro` corre una sola combinación. Si la prueba se corta, muestra los errores de
   JavaScript de la página (`PILA=1`: con la pila).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
@@ -82,7 +85,8 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   proyectos (`web/pruebas/proyectos.prueba.js`), del clasificador de tomas
   (`clasificar.prueba.js`, E4), de las miniaturas (`miniaturas.prueba.js`, E5) y del
   generador de scripts de Siril (`script-siril.prueba.js`, E6 y E8) y del encuadre del visor
-  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11), de exportar (`exportar.prueba.js`, E12) y de los ajustes (`ajustes.prueba.js`, E13). Los mismos casos corren en
+  (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11), de exportar (`exportar.prueba.js`, E12), de los ajustes (`ajustes.prueba.js`, E13) y de la
+  explicación de fallos (`errores.prueba.js`, E15). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
 - `test-procesado-web.sh` + `test-procesado-web.mjs` (E8): la pantalla de procesado con el
   motor wasm real en Chromium. Crea un proyecto, importa por la interfaz un proyecto
