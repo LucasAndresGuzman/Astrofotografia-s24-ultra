@@ -198,6 +198,9 @@ export function iniciarProcesar(almacen) {
 
   async function abrir() {
     const nuevo = parametroVista();
+    // «listo» vale para este proyecto: al abrir otro se quita hasta tener su plan (G1b: la
+    // prueba de la beta leía la cámara del proyecto anterior)
+    delete $('procesar-pasos').dataset.listo;
     $('procesar-volver').href = `#/proyecto/${encodeURIComponent(nuevo)}`;
     try {
       const f = await repo.obtener(nuevo);

@@ -95,6 +95,7 @@ try {
     await pagina.waitForFunction(() => document.getElementById('ir-procesar').href.endsWith(location.hash.split('/').pop()));
     await pagina.click('#ir-procesar');
     await pagina.waitForSelector('.vista[data-vista="procesar"]:not([hidden]) #procesar-pasos[data-listo="si"]', { state: 'attached' });
+    comprobar(await pagina.textContent('#procesar-nombre') === p.nombre, `procesar: abre «${p.nombre}»`);
     await pagina.waitForFunction(() => document.querySelector('#procesar-camara [aria-pressed="true"]'));
     const camara = await pagina.getAttribute('#procesar-camara [aria-pressed="true"]', 'data-valor');
     comprobar(camara === p.camara, `procesar: cámara deducida «${camara}» ${await pagina.textContent('#procesar-motivo')}`);

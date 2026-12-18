@@ -161,6 +161,12 @@ Textos en inglés: 27 nuevos.
 error de consola. Esas dos pruebas fallaban por «sin errores en la consola». La página ya lo
 lleva bien («Esta página no trae catálogos…»); las pruebas ahora sirven los catálogos falsos.
 
+**Segundo arreglo tras la CI.** En la CI, la prueba de la beta leyó en el proyecto DNG la
+cámara del proyecto JPEG anterior. `vista-procesar.js` ponía `data-listo="si"` al terminar de
+abrir, pero no lo quitaba al abrir otro proyecto. Con el segundo, la prueba no esperaba nada
+y leía la vista antes de que se dedujera la cámara: aquí pasaba por suerte. Ahora la marca se
+quita al empezar a abrir, y la prueba comprueba además el nombre del proyecto.
+
 **G1 completo:** catálogo descargado y verificado, desde la interfaz y por Siril.
 
 **Para G2:**
