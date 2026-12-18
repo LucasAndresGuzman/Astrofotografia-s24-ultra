@@ -1,0 +1,183 @@
+// Prueba G2 en Chromium: resolver la placa del conjunto de referencia con el motor wasm.
+// Para cada caso: Siril da las estrellas del campo (conesearch con los catálogos de G1),
+// tools/cielo-real.py pinta la foto, y web/app/astrometria.js arma los pasos de platesolve a
+// partir de un objeto conocido alejado del centro. Se compara con la verdad: centro, escala,
+// giro y la posición de las estrellas brillantes según el WCS guardado.
+//   node tools/test-astrometria-web.mjs URL CARPETA      (lo lanza tools/test-astrometria-web.sh)
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as A from '../web/app/astrometria.js';
+
+const [url, carpeta] = process.argv.slice(2);
+const CIELO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cielo-real.py');
+const { chromium } = createRequire(import.meta.url)('playwright');
+let fallos = 0;
+const ok = (c, que, detalle = '') => {
+  console.log(`  ${c ? 'OK  ' : 'FALLO'} ${que}${detalle ? ` (${detalle})` : ''}`);
+  if (!c) fallos++;
+};
+
+// El conjunto de referencia. «verdad» es la foto; «pista», lo que diría quien la sacó (un
+// objeto cerca del centro) y la cámara (su focal equivalente de fábrica, no la exacta).
+const CASOS = [
+  { nombre: 'tele 5×, Orión', mag: 10,
+    verdad: { centro: [83.0, -1.5], escala: 32.29, giro: 12, k1: 2e-9 },
+    pista: { objeto: 'M42', ra: 83.82, dec: -5.39, focal35: 111 } },
+  { nombre: 'tele 3×, entre las Pléyades y las Híades', mag: 9,
+    verdad: { centro: [60.0, 20.0], escala: 55.0, giro: 175, k1: 3e-9 },
+    pista: { objeto: 'M45', ra: 56.75, dec: 24.12, focal35: 67 } },
+  { nombre: 'principal 1×, Orión y Tauro', mag: 8,
+    verdad: { centro: [84.0, 2.0], escala: 161.4, giro: -8, k1: 3e-9 },
+    pista: { objeto: 'Betelgeuse', ra: 88.79, dec: 7.41, focal35: 23 } },
+];
+const [ANCHO, ALTO] = [2000, 1500];
+
+/** Distancia angular en grados. */
+function separacion(r1, d1, r2, d2) {
+  const R = Math.PI / 180;
+  const c = Math.sin(d1 * R) * Math.sin(d2 * R) + Math.cos(d1 * R) * Math.cos(d2 * R) * Math.cos((r1 - r2) * R);
+  return Math.acos(Math.min(1, c)) / R;
+}
+
+/** Dónde pintó cielo-real.py una estrella (píxel FITS, desde 1): el mismo modelo. */
+function pixelVerdad(v, ra, dec) {
+  const R = Math.PI / 180;
+  const [ra0, dec0] = v.centro;
+  const a = (ra - ra0) * R, d = dec * R, d0 = dec0 * R;
+  const den = Math.sin(d) * Math.sin(d0) + Math.cos(d) * Math.cos(d0) * Math.cos(a);
+  const xi = (Math.cos(d) * Math.sin(a)) / den / R;
+  const eta = (Math.sin(d) * Math.cos(d0) - Math.cos(d) * Math.sin(d0) * Math.cos(a)) / den / R;
+  const c = Math.cos(v.giro * R), s = Math.sin(v.giro * R);
+  let u = ((-xi * c + eta * s) * 3600) / v.escala, w = ((xi * s + eta * c) * 3600) / v.escala;
+  const r2 = u * u + w * w;
+  [u, w] = [u * (1 + v.k1 * r2), w * (1 + v.k1 * r2)];
+  return [(ANCHO - 1) / 2 + u + 1, (ALTO - 1) / 2 + w + 1];
+}
+
+const navegador = await chromium.launch();
+const informe = [];
+try {
+  const pagina = await (await navegador.newContext({ locale: 'es-ES' })).newPage();
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(e.message));
+  await pagina.goto(`${url}/catalogos/indice.json`);
+  ok(await pagina.evaluate(() => crossOriginIsolated), 'página aislada (hilos del motor)');
+
+  // catálogos al OPFS y un motor para toda la prueba
+  const marca = await pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const c = await import('/app/catalogos.js');
+    const { MotorSiril } = await import('/motor/siril.js');
+    const al = await AlmacenOpfs.abrir();
+    const marca = await c.descargarCatalogos({ almacen: al, base: '/catalogos/' });
+    window.motor = await MotorSiril.crear({ almacenamiento: 'opfs' });
+    await window.motor.script(c.comandosCatalogos(marca).join('\n'));
+    window.correr = async (lineas) => {
+      const t0 = performance.now();
+      const r = await window.motor.script(lineas);
+      const registro = r.comandos?.flatMap((x) => (x.registro ?? []).map((y) => y.texto ?? y)) ?? [];
+      return { estado: r.estado, registro, ms: Math.round(performance.now() - t0) };
+    };
+    window.subir = async (nombre) => {
+      const datos = new Uint8Array(await (await fetch(`/datos/${nombre}`)).arrayBuffer());
+      await window.motor.escribir(nombre, datos);
+      return `${window.motor.carpeta}/${nombre}`;
+    };
+    return marca;
+  });
+  ok(marca.archivos.length === 3, 'catálogos en OPFS y motor listo');
+
+  for (const [k, caso] of CASOS.entries()) {
+    const { verdad: v, pista } = caso;
+    console.log(`== ${caso.nombre}`);
+    const centro = v.centro.join(',');
+    const comunes = ['--centro', centro, '--escala', String(v.escala), '--giro', String(v.giro),
+      '--tamano', `${ANCHO}x${ALTO}`];
+    // 1. las estrellas del campo, con Siril y los catálogos
+    const campo = `campo${k}.fit`;
+    execFileSync('python3', ['-I', CIELO, '--campo', path.join(carpeta, campo), ...comunes]);
+    const csv = await pagina.evaluate(async ([campo, mag]) => {
+      const ruta = await window.subir(campo);
+      const r = await window.correr(`load ${ruta}\nconesearch ${mag} -out=${window.motor.carpeta}/estrellas.csv`);
+      if (r.estado !== 'ok') return { error: r.registro.slice(-5).join(' | ') };
+      return { texto: new TextDecoder().decode(await window.motor.leer('estrellas.csv')) };
+    }, [campo, caso.mag]);
+    if (csv.error) { ok(false, 'estrellas del campo', csv.error); continue; }
+    const estrellas = path.join(carpeta, `estrellas${k}.csv`);
+    fs.writeFileSync(estrellas, csv.texto);
+
+    // 2. la foto
+    const foto = `foto${k}.fit`;
+    const pintada = execFileSync('python3', ['-I', CIELO, estrellas, path.join(carpeta, foto), ...comunes,
+      '--k1', String(v.k1)]).toString().trim();
+    ok(true, 'foto sintética', pintada.replace(/^.*?: /, ''));
+
+    // 3. resolver con el plan de astrometria.js
+    const desvio = separacion(pista.ra, pista.dec, ...v.centro);
+    const r = await pagina.evaluate(async ([foto, pista, ancho, alto]) => {
+      const A = await import('/app/astrometria.js');
+      const ruta = await window.subir(foto);
+      const plan = A.planResolver({ ruta, ancho, alto, focal35: pista.focal35, ra: pista.ra, dec: pista.dec,
+        salida: `${window.motor.carpeta}/resuelta` });
+      const pasos = [];
+      let paso = plan.pasos[0];
+      for (let i = 0; i < plan.pasos.length; i++) {
+        const r = await window.correr(paso.script);
+        const sol = A.leerSolucion(r.registro);
+        pasos.push({ script: paso.script, ms: r.ms, sol, estado: r.estado,
+          registro: sol.error ? r.registro.slice(-12) : undefined });
+        if (sol.error) return { pasos };
+        if (i + 1 < plan.pasos.length) paso = A.pasoFinal(plan, sol);
+      }
+      const bytes = await window.motor.leer('resuelta.fit');
+      const cab = new TextDecoder('latin1').decode(bytes.slice(0, 2880 * 12));
+      return { pasos, cabecera: cab };
+    }, [foto, pista, ANCHO, ALTO]);
+    const ms = r.pasos.reduce((s, p) => s + p.ms, 0);
+    const ultimo = r.pasos.at(-1);
+    ok(!ultimo.sol.error, `resuelta desde ${pista.objeto}, a ${desvio.toFixed(1)}° del centro`,
+      `${r.pasos.length} paso(s), ${(ms / 1000).toFixed(1)} s`);
+    if (ultimo.sol.error) {
+      console.log(r.pasos.map((p) => `${p.script}\n→ ${p.sol.error ?? 'ok'}\n${(p.registro ?? []).join('\n')}`).join('\n'));
+      continue;
+    }
+    const s = ultimo.sol;
+    const w = A.leerWcs(r.cabecera);
+    ok(w !== null, 'WCS guardado en el FITS', w ? `SIP ${w.a ? 'sí' : 'no'}` : '');
+    if (!w) continue;
+    const [ra, dec] = A.centroWcs(w, ANCHO, ALTO);
+    const errCentro = separacion(ra, dec, ...v.centro) * 3600;
+    ok(errCentro < 0.5 * v.escala + 5, 'centro', `${A.textoCoordenadas(ra, dec)}, a ${errCentro.toFixed(1)}″ de la verdad`);
+    const errEscala = Math.abs(s.segundos / v.escala - 1) * 100;
+    ok(errEscala < 0.5, 'escala', `${s.segundos.toFixed(3)}″/px, ${errEscala.toFixed(2)} %`);
+    const giro = A.giroWcs(w);
+    const errGiro = Math.abs(((giro - v.giro + 540) % 360) - 180);
+    ok(errGiro < 0.2 && Math.abs(((s.giro - v.giro + 540) % 360) - 180) < 0.2, 'giro',
+      `${giro.toFixed(2)}° (Siril: ${s.giro.toFixed(2)}°)`);
+    // las estrellas brillantes: dónde están en la foto y dónde las pone el WCS
+    const filas = csv.texto.trim().split('\n').slice(1).map((l) => l.split(',').map(Number));
+    let peor = 0, n = 0;
+    for (const [sra, sdec, , , mag] of filas) {
+      if (mag > 6) continue;
+      const [xv, yv] = pixelVerdad(v, sra, sdec);
+      if (!(xv > 1 && xv < ANCHO && yv > 1 && yv < ALTO)) continue;
+      const p = A.cieloAPixel(w, sra, sdec);
+      if (!p) { peor = Infinity; continue; }
+      peor = Math.max(peor, Math.hypot(p[0] - xv, p[1] - yv));
+      n++;
+    }
+    ok(n >= 10 && peor < 2, 'estrellas brillantes en su sitio según el WCS', `${n} de magnitud ≤ 6, error máximo ${peor.toFixed(2)} px`);
+    informe.push({ caso: caso.nombre, pista: pista.objeto, desvio: +desvio.toFixed(2), pasos: r.pasos.map((p) => ({ script: p.script, ms: p.ms })),
+      centro: [ra, dec], errCentro: +errCentro.toFixed(1), segundos: s.segundos, giro, errEstrellasPx: +peor.toFixed(2) });
+  }
+  await pagina.evaluate(() => window.motor.cerrar());
+  ok(!errores.length, 'sin errores de JavaScript', errores.join(' | '));
+} finally {
+  await navegador.close();
+}
+fs.writeFileSync(path.join(carpeta, 'informe.json'), JSON.stringify(informe, null, 1));
+if (fallos) { console.log(`${fallos} fallo(s)`); process.exit(1); }

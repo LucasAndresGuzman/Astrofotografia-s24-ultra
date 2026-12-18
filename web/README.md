@@ -81,6 +81,12 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     `vista-catalogos.js` (G1b) es la tarjeta **Ajustes → Catálogos de estrellas**: estado,
     descargar (con datos móviles avisa y pide pulsar otra vez; mira antes si cabe), progreso,
     cancelar, comprobar y borrar. Si quedan dañados, se borran.
+  - Astrometría (G2): `astrometria.js` arma los pasos de `platesolve` para una foto de móvil:
+    la escala sale de la focal equivalente en 35 mm (`escalaCamara`; `CAMARAS` trae las del
+    S24 Ultra) y el centro aproximado, de un objeto conocido. Con campos de más de 25°
+    (`planResolver`), primero un recorte central y luego la foto entera con el centro hallado
+    (`pasoFinal`). `leerSolucion` entiende el registro de Siril; `leerWcs`, la cabecera FITS
+    guardada (TAN con SIP), y `pixelACielo`/`cieloAPixel` pasan de una a otra para anotar.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:

@@ -1,0 +1,115 @@
+Asunto: platesolve con campos anchos (los de un móvil: de 18° a 90°).
+
+El solucionador de Siril está pensado para telescopios (de 0,5 a 5″/px y menos de 5°). Con
+las fotos de un móvil (de 30 a 160″/px) fallaba por cuatro motivos:
+
+1. Búsqueda cercana (siril_near_platesolve(), la que prueba otros centros cuando el aproximado
+   no sirve): traía del catálogo las estrellas a menos del radio de búsqueda (10° por defecto)
+   del centro aproximado, y luego, para cada centro, se quedaba con las que caían a menos de
+   medio campo de él. A los centros del borde les faltaban la mayoría de sus estrellas
+   («Fetched 220 stars» para un campo de 34°). Ahora el cono es el radio de búsqueda más
+   medio campo.
+2. Búsqueda cercana: separaba los centros medio campo (9° con el tele 5×, 13° con un recorte
+   de 25°), pero la resolución solo tolera un error del centro de unos 0,5° a 1°, sea cual
+   sea el campo (medido con recortes de 13°, 27° y 56°). Ahora los separa como mucho 0,6°:
+   con radio 10° son unos 900 centros, y se prueban en 1 a 6 s.
+3. La comprobación de la primera transformación (check_affine_TRANS_sanity) exigía que sus
+   términos, en segundos de arco por píxel, fueran simétricos con 0,1 de margen absoluto: un
+   10 % a 1″/px, pero un 0,06 % a los 161″/px de la cámara principal, que la distorsión de la
+   lente rompe («Transformation matrix is invalid», o no, según qué estrellas se
+   emparejaran). Ahora el margen es el mayor de 0,1 y el 5 % de la escala: igual que antes
+   hasta 2″/px.
+4. Tras el emparejado por triángulos, new_star_match() y re_star_match() (match.c) vuelven a
+   emparejar todas las estrellas con un radio de AT_MATCH_RADIUS (5) en unidades de la lista
+   B, que en astrometría son segundos de arco: 5 px a 1″/px, pero 0,03 px a 161″/px. Casi
+   ninguna estrella entraba: la solución lineal se quedaba con las del triángulo y los
+   polinomios de distorsión (SIP) no salían nunca («could not find distortion polynomials
+   … returned a linear solution»), con errores de 30″ y 0,2° en las fotos enteras. Ahora,
+   en astrometría, el radio es de al menos 5 píxeles de la imagen (5″ por la escala de la
+   transformación); en el registro de imágenes, todo igual.
+
+Con los cuatro cambios, un recorte central de 25° de una foto de la cámara principal se
+resuelve con el centro desviado hasta 9° (radio 10°) o 22° (radio 25°), el tele 5× hasta 8°,
+y la foto entera de la principal (90° × 67°) con el centro del recorte y una distorsión
+radial de hasta un 1 % en las esquinas (2 % con el tele 3×), con SIP de orden 3: el centro a
+menos de 1″ y el giro a menos de 0,01°. Con escalas de telescopio, todo igual. Fallos también
+en escritorio; candidato a upstream.
+
+--- a/src/algos/astrometry_solver.c
++++ b/src/algos/astrometry_solver.c
+@@ -59,7 +59,9 @@
+ 
+ #define DOWNSAMPLE_FACTOR 0.25
+ #define CONV_TOLERANCE 1E-2 // convergence tolerance in arcsec from the projection center
++#define NEAR_SOLVE_MAX_STEP 0.6 // degrees between the centers tested by the near solve
+ #define TRANS_SANITY_CHECK 0.1 // TRANS sanity check to validate the first TRANS structure
++#define TRANS_SANITY_RELATIVE 0.05 // same, relative to the resolution, for wide fields
+ #define NB_GRID_POINTS 7 // the number of points in one direction to create the X,Y meshgrid for inverse polynomial fiiting
+ 
+ #define CHECK_FOR_CANCELLATION_RET if (!processing_should_continue()) { args->ret = SOLVE_CANCELLED; goto clearup;}
+@@ -255,8 +257,12 @@
+ 	double var1 = 0., var2 = 0.;
+ 	var1 = fabs(trans->x10) - fabs(trans->y01);
+ 	var2 = fabs(trans->y10) - fabs(trans->x01);
+-	siril_log_debug("abs(diff_cos)=%f et abs(diff_sin)=%f\n", var1, var2);
+-	return (fabs(var1) < TRANS_SANITY_CHECK && fabs(var2) < TRANS_SANITY_CHECK);
++	// the terms are in arcsec per pixel: an absolute tolerance fits telescope scales (1 to 2"/px)
++	// but asks wide fields (a phone: 30 to 160"/px) for a symmetry their lens distortion breaks
++	double resolution = sqrt(trans->x10 * trans->x10 + trans->y10 * trans->y10);
++	double tolerance = max(TRANS_SANITY_CHECK, TRANS_SANITY_RELATIVE * resolution);
++	siril_log_debug("abs(diff_cos)=%f et abs(diff_sin)=%f (tolerance %f)\n", var1, var2, tolerance);
++	return (fabs(var1) < tolerance && fabs(var2) < tolerance);
+ }
+ 
+ static gboolean check_affine_TRANS_scale(TRANS *trans, double scalemin, double scalemax) {
+@@ -1189,8 +1195,11 @@
+ static point *get_centers(double fov_deg, double search_radius_deg, double ra0, double dec0, int *nb) {
+ 	point *centers;
+ 	int N;
+-	double radius = fov_deg * 0.5 * DEGTORAD;
+-	int n = (int)ceil(2. * search_radius_deg / fov_deg) - 1; // number of dec rings
++	// spacing between the centers: half the field, but no more than what a solve tolerates
++	// (about 0.5° to 1° whatever the field: wide fields need many more centers)
++	double step_deg = min(fov_deg * 0.5, NEAR_SOLVE_MAX_STEP);
++	double radius = step_deg * DEGTORAD;
++	int n = (int)ceil(search_radius_deg / step_deg) - 1; // number of dec rings
+ 	double *d = malloc(n * sizeof(double));
+ 	int *nl = malloc(n * sizeof(int));
+ 	N = 0;
+@@ -1253,7 +1262,10 @@
+ 	// we just want to have a good enough linear solution to resend a normal solve afterwards
+ 	siril_catalogue *siril_search_cat = calloc(1, sizeof(siril_catalogue));
+ 	siril_catalogue_copy(args->ref_stars, siril_search_cat, TRUE);
+-	siril_search_cat->radius = args->searchradius * 60.;
++	// the cone must hold the search radius plus half the field: each center tested below
++	// takes the stars within the field radius around it (with only the search radius, wide
++	// fields, larger than the search cone, missed most of their stars and never solved)
++	siril_search_cat->radius = args->searchradius * 60. + args->ref_stars->radius;
+ 	if (args->mag_mode == LIMIT_MAG_ABSOLUTE) {
+ 		double mag1 = compute_mag_limit_from_position_and_fov(ra0, dec0, args->used_fov / 60., BRIGHTEST_STARS / 10);
+ 		double mag2 = compute_mag_limit_from_position_and_fov(ra0, dec0, args->used_fov / 60., BRIGHTEST_STARS);
+--- a/src/registration/matching/match.c
++++ b/src/registration/matching/match.c
+@@ -265,6 +265,10 @@
+ 	 * of stars, each in the same coordinate system
+ 	 */
+ 	atApplyTrans(numA, star_list_A, trans);
++	/* for astrometry, list B is in arcsec: match within AT_MATCH_RADIUS pixels of the image at
++	 * least (see re_star_match) */
++	if (for_astrometry)
++		match_radius = AT_MATCH_RADIUS * max(1., sqrt(trans->x10 * trans->x10 + trans->y10 * trans->y10));
+ 
+ 	/* now match up the two sets of items, and find four subsets:
+ 	 *
+@@ -455,7 +459,10 @@
+ 	int num_matched_A, num_matched_B;
+ 	int numA_copy;
+ 	int max_iter = AT_MATCH_MAXITER;
+-	double match_radius = AT_MATCH_RADIUS; /* in units of list B */
++	/* in units of list B: for astrometry, arcsec. At least AT_MATCH_RADIUS pixels of the image
++	 * (with 5 arcsec, a wide field at 30 to 160 arcsec/px matched almost no star: no distortion
++	 * polynomials ever) */
++	double match_radius = AT_MATCH_RADIUS * max(1., sqrt(trans->x10 * trans->x10 + trans->y10 * trans->y10));
+ 	double halt_sigma = AT_MATCH_HALTSIGMA;
+ 	int num_matches = 0; /* number of matching pairs */
+ 	struct s_star *star_list_A = NULL, *star_list_B = NULL;

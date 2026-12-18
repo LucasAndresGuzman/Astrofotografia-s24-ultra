@@ -123,11 +123,14 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe y catálogos; E2-G1)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos y astrometría; E2-G2)
         run: tools/test-proyectos.sh
 
       - name: Catálogos de estrellas; descargados al navegador y usados por Siril sin conexión (G1)
         run: tools/test-catalogos-web.sh
+
+      - name: Astrometría; el motor wasm resuelve el conjunto de referencia (G2)
+        run: tools/test-astrometria-web.sh
 
       # referencia nativa con los mismos parches que el motor wasm (unos 2 minutos)
       - name: siril-cli para Linux (referencia de E10 y E11)
