@@ -156,6 +156,11 @@ y a través del service worker:
 
 Textos en inglés: 27 nuevos.
 
+**Arreglo tras la CI.** En un servidor sin `catalogos/` (los de desarrollo y las pruebas
+`test-ajustes-web` y `test-memoria-web`), pedir `indice.json` da 404, y Chromium lo anota como
+error de consola. Esas dos pruebas fallaban por «sin errores en la consola». La página ya lo
+lleva bien («Esta página no trae catálogos…»); las pruebas ahora sirven los catálogos falsos.
+
 **G1 completo:** catálogo descargado y verificado, desde la interfaz y por Siril.
 
 **Para G2:**
