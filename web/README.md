@@ -69,6 +69,10 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     lo marcado `translate="no"` (nombres de proyectos y de archivos). El idioma: el del
     navegador (español o, si no, inglés) o el elegido en Ajustes → Idioma (`localStorage`
     `siril-idioma`; cambiarlo recarga la página).
+  - Informe (E16): `informe.js` guarda el último fallo que vio la persona (`anotarFallo`, lo
+    llaman `pintarFallo`, los avisos y los errores sin capturar). «Copiar datos para un
+    informe» (Ajustes → Motor) copia la versión, el navegador, la RAM, el disco, los ajustes y
+    ese fallo, sin nombres de proyectos ni de fotos.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
@@ -78,7 +82,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     `simulado-sin-opfs`.
   - `capturas/`: capturas de referencia de `tools/capturas-web.sh`.
   - `proyectos.prueba.js` (E2), `clasificar.prueba.js` (E4), `miniaturas.prueba.js` (E5) y
-    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12), `ajustes.prueba.js` (E13, E14), `errores.prueba.js` y `textos.prueba.js` (E15):
+    `script-siril.prueba.js` (E6, E8), `encuadre.prueba.js` (E9), `edicion.prueba.js` (E10, E11), `exportar.prueba.js` (E12), `ajustes.prueba.js` (E13, E14), `errores.prueba.js` y `textos.prueba.js` (E15) e `informe.prueba.js` (E16):
     pruebas unitarias, para `tools/test-proyectos.sh`.
   - `ficheros-prueba.js` (E5): FITS, TIFF y DNG sintéticos para las pruebas de miniaturas y
     las capturas.

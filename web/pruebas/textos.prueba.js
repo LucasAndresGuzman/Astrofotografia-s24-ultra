@@ -7,7 +7,7 @@ import { EN } from '../app/textos-en.js';
 import { t, tn, idioma, ponerIdioma, normalizar, traducirDom } from '../app/idioma.js';
 
 // los módulos de la interfaz con textos (el caso «lista completa» comprueba en Node que no falta ninguno)
-const ARCHIVOS = ['ajustes', 'app', 'clasificar', 'edicion', 'ejemplo', 'errores', 'exportar', 'proyectos',
+const ARCHIVOS = ['ajustes', 'app', 'clasificar', 'edicion', 'ejemplo', 'errores', 'exportar', 'informe', 'proyectos',
   'script-siril', 'vista-ajustes', 'vista-editar', 'vista-exportar', 'vista-procesar', 'vista-proyecto',
   'vista-proyectos', 'vista-visor', 'vistas'];
 // textos del HTML que se quedan igual en los dos idiomas

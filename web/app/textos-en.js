@@ -511,4 +511,11 @@ export const EN = {
     'Could not write to the browser’s disk; most likely there is no space left.',
   // ── ajustes: idioma ───────────────────────────────────────────────────────
   '— el del navegador': '— the browser’s',
+  // ── informe (E16) ─────────────────────────────────────────────────────────
+  'Si algo falla, copia estos datos y pégalos al contarlo: versión, navegador, memoria y el último error. No llevan nombres de proyectos ni de fotos.':
+    'If something goes wrong, copy these details and paste them when you report it: version, browser, memory and the last error. They do not include project or photo names.',
+  'Copiar datos para un informe': 'Copy details for a report',
+  'Copiados: pégalos en tu mensaje.': 'Copied: paste them into your message.',
+  'No se pudieron copiar solos: selecciónalos aquí abajo.':
+    'They could not be copied automatically: select them below.',
 };

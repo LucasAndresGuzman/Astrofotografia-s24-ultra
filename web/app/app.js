@@ -20,6 +20,7 @@ import { iniciarAjustes } from './vista-ajustes.js';
 import { leerAjustes, alCambiarAjustes, limiteEfectivo, describirLimite, espacioLibre } from './ajustes.js';
 import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { ayudaFallo } from './errores.js';
+import { anotarFallo, escucharFallos, reunirInforme, textoInforme } from './informe.js';
 
 const $ = (id) => document.getElementById(id);
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
@@ -219,6 +220,7 @@ async function apilar() {
       // qué pasó y qué hacer (E15): sin espacio, sin memoria, sin estrellas…
       const ayuda = ayudaFallo({ mensaje: e.message, registro: e.registro, almacenamiento: motor.almacenamiento });
       aviso(`${e.message}.${ayuda ? '\n' + ayuda : ''}${detalle ? '\n\n' + detalle : ''}`);
+      anotarFallo('apilar', e.message, [ayuda, detalle].filter(Boolean).join('\n'));
     }
     $('progreso').hidden = true;  // el aviso ya dice qué pasó
   } finally {
@@ -278,6 +280,20 @@ async function limitarMemoria(a) {
 // ── Arranque ────────────────────────────────────────────────────────────────
 
 function enlazar() {
+  // Ajustes → Motor (E16): los datos para contar un fallo, al portapapeles
+  $('copiar-informe').addEventListener('click', async () => {
+    const texto = textoInforme(await reunirInforme({ motor }));
+    const estado = $('informe-estado');
+    try {
+      await navigator.clipboard.writeText(texto);
+      Object.assign(estado, { hidden: false, textContent: t('Copiados: pégalos en tu mensaje.') });
+      $('informe-texto').hidden = true;
+    } catch {
+      // sin permiso para el portapapeles: a la vista, para seleccionarlos a mano
+      Object.assign(estado, { hidden: false, textContent: t('No se pudieron copiar solos: selecciónalos aquí abajo.') });
+      Object.assign($('informe-texto'), { hidden: false, textContent: texto });
+    }
+  });
   $('fotos').addEventListener('change', (e) => { elegir(e.target.files); e.target.value = ''; });
   const zona = $('zona-fotos');
   zona.addEventListener('dragover', (e) => { e.preventDefault(); zona.classList.add('encima'); });
@@ -315,6 +331,7 @@ async function ejemplo() {
 async function arrancar() {
   // el HTML está escrito en español: en inglés se traduce antes de que nada pinte encima (E15)
   traducirDom();
+  escucharFallos();
   iniciarTema();
   iniciarVistas();
   // alAbrir guarda una función por vista: la tarjeta de procesado (E13) y los datos del motor
@@ -351,6 +368,7 @@ async function arrancar() {
     // si el wasm se cae, no vuelve: lo dice el chip de arriba en todas las vistas (E15)
     motor.alCaido = (e) => {
       caido = true;
+      anotarFallo('motor', 'Motor detenido', e.texto);
       $('estado-motor').title = t('{causa}. Recarga la página para volver a empezar.', { causa: e.texto });
       actualizarBotones();
     };
@@ -372,6 +390,7 @@ async function arrancar() {
     if (document.documentElement.dataset.vista === 'ajustes') datosMotor();
   } catch (e) {
     estadoMotor('error', t('Motor no disponible'));
+    anotarFallo('motor', `No arranca: ${e.message}`, `crossOriginIsolated: ${globalThis.crossOriginIsolated}`);
     aviso(t('No se pudo arrancar el motor de Siril: {error}', { error: e.message }) +
       (globalThis.crossOriginIsolated ? '' : t('\nEl navegador no permite hilos en esta página (falta aislamiento COOP/COEP).')));
   }

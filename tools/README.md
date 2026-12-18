@@ -89,7 +89,8 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   generador de scripts de Siril (`script-siril.prueba.js`, E6 y E8) y del encuadre del visor
   (`encuadre.prueba.js`, E9) y de la edición (`edicion.prueba.js`, E10 y E11), de exportar (`exportar.prueba.js`, E12), de los ajustes (`ajustes.prueba.js`, E13) y de la
   explicación de fallos (`errores.prueba.js`, E15) y de los textos en español e inglés
-  (`textos.prueba.js`, E15: todo texto tiene traducción). Los mismos casos corren en
+  (`textos.prueba.js`, E15: todo texto tiene traducción) y del informe para contar fallos
+  (`informe.prueba.js`, E16). Los mismos casos corren en
   Node (almacén en memoria) y en Chromium (OPFS real).
 - Las pruebas con navegador abren la página con `locale: 'es-ES'` (E15): miran textos en
   español, y la página elige el idioma del navegador.
@@ -123,6 +124,14 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   después (hilos, `get core.mem_ratio`, `get core.force_16bit`), el FITS (240×160, 16 bits) y
   que `process/` sigue en OPFS. Contraprueba con los valores por defecto (todos los hilos, 0,9,
   480×320 a 32 bits, sin `process/`). Resultados en `build/prueba-ajustes/`.
+- `test-beta-web.sh` + `test-beta-web.mjs` (E16): prueba integral de la beta. Recorre, en el
+  sitio tal como se publica (`montar-web.sh`, en subcarpeta y sin cabeceras) y con el motor
+  real, lo que hará el usuario con fotos de móvil: crear el proyecto, importar, procesar con
+  la cámara deducida, visor, editar y aplicar, exportar y descargar. Dos proyectos: 8 JPEG de
+  12 MP, y 6 DNG con 3 oscuras. Mide los archivos descargados. Capturas de cada paso en
+  `build/prueba-beta/`.
+- `tomas-movil.py` (E16): fotos sintéticas de móvil (JPEG en color y DNG Bayer con oscuras):
+  cielo con contaminación lumínica, estrellas de colores, y deriva y giro entre tomas.
 - `test-memoria-web.sh` + `test-memoria-web.mjs` (E14): 60 tomas de 12 MP con el motor wasm
   real en Chromium, que dice tener 4 GB de RAM (límite automático: 1024 MB). Las importa y
   procesa desde la interfaz midiendo `memoria()` cada segundo. Comprueba que el montón de wasm

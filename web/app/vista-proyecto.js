@@ -17,6 +17,7 @@ import { alAbrir, vistaActual, parametroVista } from './vistas.js';
 import { tamañoLegible } from './vista-proyectos.js';
 import { miniatura, dibujar, formatoDe } from './miniaturas.js';
 import { ayudaFallo } from './errores.js';
+import { anotarFallo } from './informe.js';
 import { t as tr, tn } from './idioma.js';
 
 const $ = (id) => document.getElementById(id);
@@ -430,6 +431,7 @@ export function iniciarProyecto(almacen) {
       const ayuda = ayudaFallo({ mensaje: `${error.name} ${error.message}` });
       // con la causa reconocida, el mensaje del navegador (en inglés) sobra
       aviso(ayuda ? tr('No se pudo copiar. {ayuda}', { ayuda }) : tr('No se pudo copiar: {error}', { error: error.message }));
+      anotarFallo('importar', `${error.name}: ${error.message}`);
     }
   }
 

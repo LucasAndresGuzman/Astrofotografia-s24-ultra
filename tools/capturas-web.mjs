@@ -849,6 +849,15 @@ async function flujoAjustes(pagina, pref, tema) {
   await pagina.click('#ajustes-defecto');
   igualTexto([await pagina.textContent('#ajustes-resumen'), await pagina.isChecked('#ajustes-borrar')],
     ['Próximo procesado: 8 hilos · 90 % de memoria · resolución completa · 32 bits.', true], 'ajustes: valores por defecto');
+  // datos para un informe (E16): al portapapeles o, sin permiso, a la vista
+  await pagina.click('#copiar-informe');
+  await pagina.waitForSelector('#informe-estado:not([hidden])');
+  const informe = await pagina.isVisible('#informe-texto') ? await pagina.textContent('#informe-texto')
+    : await pagina.evaluate(() => navigator.clipboard.readText());
+  const filas = informe.split('\n');
+  comprobar(filas[0] === 'Siril web · informe' && filas.some((l) => l.startsWith('Siril: ') && l.includes('1.5.0-simulado · motor: simulado')) &&
+    filas.some((l) => l.startsWith('Ajustes: 8 hilos · 90 % de memoria')) && filas.some((l) => l.startsWith('Último fallo')) &&
+    !/Pléyades|M42_/.test(informe), `ajustes: datos para un informe (${filas.length} líneas, sin nombres de proyectos ni de fotos)`);
 }
 
 // ── Visor (E9): gestos de verdad sobre el resultado de Pléyades ──────────────
@@ -1222,6 +1231,7 @@ try {
       if (process.env.SOLO && process.env.SOLO !== `${vista}-${tema}`) continue;
       console.log(`== ${vista} · ${tema}`);
       const ctx = await navegador.newContext({ ...opciones, deviceScaleFactor: 1, locale: 'es-ES',
+        permissions: ['clipboard-read', 'clipboard-write'],   // «Copiar datos para un informe» (E16)
         timezoneId: 'Europe/Madrid', colorScheme: 'dark', reducedMotion: 'reduce' });
       await ctx.addInitScript(simulado);
       // reloj parado: el tiempo del apilado sale siempre "0.0 s" en las capturas

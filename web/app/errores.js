@@ -7,6 +7,7 @@
 // la vista enseña el mensaje y las últimas líneas del registro, como antes.
 
 import { t } from './idioma.js';
+import { anotarFallo } from './informe.js';
 
 /**
  * Cada causa: expresiones que la delatan (en el mensaje del error o en el registro de Siril),
@@ -109,6 +110,7 @@ export function pintarFallo(prefijo, fallo, { almacenamiento = null, doc = globa
   const $ = (s) => doc.getElementById(`${prefijo}-error-${s}`);
   const ayuda = fallo.ayuda ?? ayudaFallo({ mensaje: fallo.titulo, almacenamiento,
     registro: String(fallo.detalle ?? '').split('\n').map((texto) => ({ texto })) });
+  anotarFallo(prefijo, fallo.titulo, [ayuda, fallo.detalle].filter(Boolean).join('\n'));
   $('titulo').textContent = fallo.titulo;
   Object.assign($('ayuda'), { hidden: !ayuda, textContent: ayuda });
   $('detalle').textContent = fallo.detalle ?? '';

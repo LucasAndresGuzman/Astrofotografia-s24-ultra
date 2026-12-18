@@ -116,7 +116,7 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes y memoria; E2-E14)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos e informe; E2-E16)
         run: tools/test-proyectos.sh
 
       # referencia nativa con los mismos parches que el motor wasm (unos 2 minutos)
@@ -140,6 +140,11 @@ jobs:
       - name: Memoria; 60 tomas de 12 MP sin pasar del límite (E14)
         run: tools/test-memoria-web.sh
 
+      # el recorrido entero con fotos de móvil (JPEG de 12 MP y DNG con oscuras), en el sitio
+      # tal como se publica
+      - name: Beta; recorrido completo con fotos de móvil en el sitio publicable (E16)
+        run: tools/test-beta-web.sh
+
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio
 
@@ -158,6 +163,7 @@ jobs:
             build/prueba-pagina/escritorio/*.png
             build/prueba-pagina/servidor.log
             build/prueba-pagina/*/metrics.json
+            build/prueba-beta/*/*.png
             build/prueba-procesado/*.png
             build/prueba-procesado/medida.txt
             build/prueba-edicion/*.png
