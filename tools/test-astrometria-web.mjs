@@ -180,13 +180,19 @@ try {
   console.log('== la pantalla Astrometría (G2b)');
   const k = CASOS.findIndex((c) => c.pista.focal35 === 23);
   // una toma de luz con el EXIF de un S24 Ultra (focal equivalente 23 mm)
+  // (el EXIF se escribe a mano: según la versión de Pillow, el IFD EXIF no se guarda)
   execFileSync('python3', ['-I', '-c', `
+import io, struct, sys
 from PIL import Image
-import sys
-im = Image.new('RGB', (64, 48), (12, 12, 12))
-ex = Image.Exif(); ex[0x10f] = 'samsung'; ex[0x110] = 'SM-S928B'
-ifd = ex.get_ifd(0x8769); ifd[0xa405] = 23
-im.save(sys.argv[1], exif=ex.tobytes())`, path.join(carpeta, 'luz-exif.jpg')]);
+b = io.BytesIO(); Image.new('RGB', (64, 48), (12, 12, 12)).save(b, 'JPEG'); jpg = b.getvalue()
+marca, modelo = b'samsung\\0', b'SM-S928B\\0'
+ent = lambda tag, tipo, n, v: struct.pack('<HHII', tag, tipo, n, v)
+# TIFF: cabecera (8), IFD0 con 3 entradas (2 + 36 + 4 = 42) en 8, IFD EXIF (1 entrada: 18) en 50, textos en 68
+ifd0 = struct.pack('<H', 3) + ent(0x10f, 2, len(marca), 68) + ent(0x110, 2, len(modelo), 68 + len(marca)) + ent(0x8769, 4, 1, 50) + struct.pack('<I', 0)
+exif = struct.pack('<H', 1) + struct.pack('<HHIHH', 0xa405, 3, 1, 23, 0) + struct.pack('<I', 0)
+tiff = b'II*\\0' + struct.pack('<I', 8) + ifd0 + exif + marca + modelo
+app1 = b'Exif\\0\\0' + tiff
+open(sys.argv[1], 'wb').write(jpg[:2] + b'\\xff\\xe1' + struct.pack('>H', len(app1) + 2) + app1 + jpg[2:])`, path.join(carpeta, 'luz-exif.jpg')]);
   const idProyecto = await pagina.evaluate(async (foto) => {
     const { AlmacenOpfs } = await import('/app/almacen.js');
     const { Proyectos } = await import('/app/proyectos.js');
