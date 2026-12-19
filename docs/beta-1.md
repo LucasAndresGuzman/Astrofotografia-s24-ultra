@@ -85,6 +85,9 @@ Con los catálogos descargados y un proyecto procesado:
   (0,6×, 1×, 3× o 5×)? Con DNG o JPEG del Galaxy debería.
 - [ ] **Resolver**: ¿cuánto tarda? ¿El centro que da tiene sentido? Si falla, ¿se entiende
   qué hacer? Cuéntame qué objeto elegiste, la cámara y el error.
+- [ ] Vuelve al **visor**: ¿salen las constelaciones, los objetos y las estrellas encima de la
+  foto, y en su sitio? Prueba a acercar y a apagar y encender **Constelaciones**, **Objetos** y
+  **Estrellas**. Una captura me sirve mucho.
 
 ## Cómo contarme lo que falle
 

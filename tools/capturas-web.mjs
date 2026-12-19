@@ -766,7 +766,7 @@ async function flujoIngles(pagina, pref, tema) {
   igualTexto((await pagina.$$eval('#procesar-pasos .titulo-paso', (l) => l.map((x) => x.textContent))).slice(0, 3),
     ['Prepare', 'Master bias (5)', 'Master flat (15)'], 'inglés: pasos del procesado');
   await revisar('procesar');
-  await vista(`#/visor/${ids.ple}`, 'visor', () => pagina.waitForSelector('#visor-marco[data-listo="si"]', { state: 'attached' }));
+  await vista(`#/visor/${ids.ple}`, 'visor', () => pagina.waitForSelector('#visor-marco[data-listo="si"][data-etiquetas]:not([data-etiquetas="0"])', { state: 'attached' }));
   await revisar('visor', IMAGEN);
   await vista(`#/editar/${ids.ple}`, 'editar', async () => {
     await pagina.waitForSelector('#editar-cuerpo[data-listo="si"]', { state: 'attached' });
@@ -1019,6 +1019,15 @@ async function flujoAstrometria(pagina, pref, tema) {
   igualTexto(await pagina.$$eval('#astrometria-solucion dd', (l) => l.map((x) => x.textContent)),
     ['03h 47m 00s · +24° 07′ 12″', '20,02″ por píxel', '6,7° × 4,4°', '3,4°', 'M45 · Pléyades, a 0,1° del centro'], 'astrometría: resuelta');
   await capturar(pagina, `${pref}-astrometria-resuelta`, tema);
+
+  // y el visor la anota (G2c): constelaciones, objetos y estrellas sobre la foto
+  await pagina.goto(`${url}#/visor/${ple}`);
+  await pagina.reload();
+  await pagina.waitForSelector('#visor-marco[data-listo="si"][data-etiquetas]:not([data-etiquetas="0"])', { state: 'attached' });
+  igualTexto(await pagina.evaluate(() => [document.getElementById('visor-capas').hidden,
+    [...document.querySelectorAll('#visor-capas [aria-pressed="true"]')].map((b) => b.textContent)]),
+  [false, ['Constelaciones', 'Objetos', 'Estrellas']], 'visor: anotaciones con las tres capas');
+  await capturar(pagina, `${pref}-visor-anotado`, tema, IMAGEN);
 }
 
 // ── Visor (E9): gestos de verdad sobre el resultado de Pléyades ──────────────

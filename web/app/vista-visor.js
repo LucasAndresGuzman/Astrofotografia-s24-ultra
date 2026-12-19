@@ -9,17 +9,27 @@
 //   - la rueda del ratón (o el pellizco del panel táctil) acerca y aleja bajo el puntero;
 //   - teclado en el marco: + y − acercan y alejan, 0 ajusta, 1 pone 1:1, flechas mueven.
 // El porcentaje es respecto al resultado original (tamaño de la cabecera de resultado.fit).
+// Con la astrometría resuelta (astrometria.json, G2b) dibuja encima, en un canvas del tamaño del
+// marco, las constelaciones, los objetos y las estrellas con nombre (anotaciones.js, G2c): las
+// líneas y las letras no cambian de grosor con el zoom y las etiquetas que se tapan no salen.
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { cabeceraFits } from './clasificar.js';
 import { Encuadre, esDobleToque } from './encuadre.js';
 import { resumirEdicion } from './edicion.js';
-import { t } from './idioma.js';
+import { t, idioma } from './idioma.js';
+import { calcularAnotaciones, colocarEtiquetas } from './anotaciones.js';
 
 const PASO_ZOOM = 1.5;           // botones + y − y teclado
 const PASO_FLECHA = 60;          // px por pulsación de flecha
 const TOQUE_PX = 10;             // un toque que se mueve más es un arrastre
 const PIXELADO = 200;            // desde este %, los píxeles se ven como cuadrados
+const CAPAS = ['constelaciones', 'objetos', 'estrellas'];
+const CLAVE_CAPAS = 'siril-visor-capas';   // localStorage: las capas encendidas
+const COLOR = {
+  linea: 'rgba(110, 160, 255, 0.6)', constelacion: 'rgba(150, 190, 255, 0.9)',
+  objeto: 'rgba(255, 185, 80, 0.95)', estrella: 'rgba(255, 240, 190, 0.95)', fondo: 'rgba(0, 0, 0, 0.75)',
+};
 
 export function iniciarVisor(almacen) {
   const $ = (id) => document.getElementById(id);
@@ -30,6 +40,13 @@ export function iniciarVisor(almacen) {
   let url = null;
   let id = null;
   let generacion = 0;   // descarta una carga vieja si se abre otro proyecto mientras tanto
+  const lienzo = $('visor-anotaciones');
+  let anotaciones = null;   // {lineas, objetos} en píxeles de vista.jpg
+  let capas = new Set(CAPAS);
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE_CAPAS));
+    if (Array.isArray(g)) capas = new Set(g.filter((c) => CAPAS.includes(c)));
+  } catch { /* todas */ }
 
   function pintar() {
     const e = encuadre;
@@ -46,6 +63,111 @@ export function iniciarVisor(almacen) {
     $('visor-1a1').disabled = Math.abs(e.escala - Math.min(e.maximo, Math.max(e.minimo, e.unoAUno))) < 1e-9;
     // para las pruebas
     Object.assign(marco.dataset, { escala: e.escala.toFixed(5), x: e.x.toFixed(2), y: e.y.toFixed(2), ajustada: e.ajustada ? 'si' : 'no' });
+    dibujar();
+  }
+
+  // ── anotaciones (G2c) ──────────────────────────────────────────────────────
+  // se dibujan con cada cambio del encuadre (los pointermove ya llegan uno por fotograma);
+  // unos pocos cientos de trazos, menos de un milisegundo
+  function dibujar() {
+    const r = marco.getBoundingClientRect();
+    const dpr = devicePixelRatio || 1;
+    const [w, h] = [Math.round(r.width * dpr), Math.round(r.height * dpr)];
+    if (lienzo.width !== w || lienzo.height !== h) Object.assign(lienzo, { width: w, height: h });
+    const ctx = lienzo.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const e = encuadre;
+    if (!e || !anotaciones || !capas.size) { lienzo.hidden = true; marco.dataset.etiquetas = '0'; return; }
+    lienzo.hidden = false;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const X = (x) => e.x + x * e.escala, Y = (y) => e.y + y * e.escala;
+    // solo sobre la foto, no en las franjas de los lados
+    const borde = [X(0), Y(0), X(e.ancho), Y(e.alto)];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(borde[0], borde[1], borde[2] - borde[0], borde[3] - borde[1]);
+    ctx.clip();
+    const fuera = (x, y, m) => x < -m || y < -m || x > r.width + m || y > r.height + m;
+    ctx.lineJoin = 'round';
+    if (capas.has('constelaciones')) {
+      ctx.strokeStyle = COLOR.linea;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const l of anotaciones.lineas) {
+        ctx.moveTo(X(l[0]), Y(l[1]));
+        for (let i = 2; i < l.length; i += 2) ctx.lineTo(X(l[i]), Y(l[i + 1]));
+      }
+      ctx.stroke();
+    }
+    // etiquetas: cada una con su marca; las que se tapan con otra más importante no salen
+    const etiquetas = [];
+    for (const o of anotaciones.objetos) {
+      const capa = o.tipo === 'constelacion' ? 'constelaciones' : o.tipo === 'estrella' ? 'estrellas' : 'objetos';
+      if (!capas.has(capa)) continue;
+      const [x, y] = [X(o.x), Y(o.y)];
+      if (fuera(x, y, 40)) continue;
+      const marca = o.tipo === 'constelacion' ? 0 : o.tipo === 'estrella' ? 6 : Math.max(7, o.radio * e.escala);
+      const grande = o.tipo === 'constelacion';
+      ctx.font = grande ? '600 14px system-ui, sans-serif' : '12px system-ui, sans-serif';
+      const ancho = ctx.measureText(o.titulo).width;
+      const alto = grande ? 16 : 14;
+      // la constelación, centrada en su punto; lo demás, a la derecha de la marca (a la
+      // izquierda si no cabe en la foto)
+      const lado = Math.min(marca, 40) + 4;
+      const tx = grande ? x - ancho / 2
+        : x + lado + ancho > Math.min(borde[2], r.width) ? x - lado - ancho : x + lado;
+      const ty = grande ? y : y + (marca > 40 ? -marca * 0.7 : 0);
+      etiquetas.push({ ...o, sx: x, sy: y, marca, tx, ty, grande, caja: [tx - 2, ty - alto / 2 - 1, tx + ancho + 2, ty + alto / 2 + 1] });
+    }
+    const puestas = colocarEtiquetas(etiquetas);
+    ctx.textBaseline = 'middle';
+    for (const o of puestas) {
+      if (o.marca) {
+        ctx.strokeStyle = COLOR.fondo;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(o.sx, o.sy, o.marca, 0, 2 * Math.PI); ctx.stroke();
+        ctx.strokeStyle = o.tipo === 'estrella' ? COLOR.estrella : COLOR.objeto;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(o.sx, o.sy, o.marca, 0, 2 * Math.PI); ctx.stroke();
+      }
+      ctx.font = o.grande ? '600 14px system-ui, sans-serif' : '12px system-ui, sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = COLOR.fondo;
+      ctx.strokeText(o.titulo, o.tx, o.ty);
+      ctx.fillStyle = o.grande ? COLOR.constelacion : o.tipo === 'estrella' ? COLOR.estrella : COLOR.objeto;
+      ctx.fillText(o.titulo, o.tx, o.ty);
+    }
+    ctx.restore();
+    marco.dataset.etiquetas = String(puestas.length);
+  }
+
+  function pintarCapas() {
+    for (const c of CAPAS) $(`visor-capa-${c}`).setAttribute('aria-pressed', String(capas.has(c)));
+    dibujar();
+  }
+  for (const c of CAPAS) {
+    $(`visor-capa-${c}`).addEventListener('click', () => {
+      if (capas.has(c)) capas.delete(c); else capas.add(c);
+      try { localStorage.setItem(CLAVE_CAPAS, JSON.stringify([...capas])); } catch { /* sin guardar */ }
+      pintarCapas();
+    });
+  }
+  pintarCapas();
+
+  /** astrometria.json, si vale para este resultado; si no, null y el porqué. */
+  async function leerAstrometria(proyecto, resultado, original, vista) {
+    let a;
+    try { a = JSON.parse(await almacen.leerTexto(`proyectos/${proyecto}/astrometria.json`)); } catch { return null; }
+    if (!a?.wcs || !Array.isArray(a.tamano)) return null;
+    if (a.resultadoModificado != null && resultado && a.resultadoModificado !== resultado.lastModified) return { motivo: 'desactualizada' };
+    if (a.tamano[0] !== original[0] || a.tamano[1] !== original[1]) return { motivo: 'desactualizada' };
+    try {
+      return calcularAnotaciones(a.wcs, { tamano: a.tamano, vista, idioma: idioma() });
+    } catch (e) {
+      console.warn('anotaciones:', e);
+      return null;
+    }
   }
 
   function medir() {
@@ -167,6 +289,8 @@ export function iniciarVisor(almacen) {
     $('visor-editar').hidden = true;
     $('visor-exportar').hidden = true;
     $('visor-astrometria').hidden = true;
+    $('visor-capas').hidden = true;
+    anotaciones = null;
     pintar();
   }
 
@@ -177,6 +301,8 @@ export function iniciarVisor(almacen) {
     $('visor-volver').href = `#/proyecto/${encodeURIComponent(nuevo)}`;
     $('visor-ir-procesar').href = `#/procesar/${encodeURIComponent(nuevo)}`;
     marco.dataset.listo = 'no';
+    anotaciones = null;   // las del proyecto anterior, fuera ya
+    dibujar();
     let ficha;
     try {
       ficha = await repo.obtener(nuevo);
@@ -197,7 +323,8 @@ export function iniciarVisor(almacen) {
       marco.dataset.listo = 'si';
       return;
     }
-    const cab = await almacen.archivo(`${c}/resultado.fit`).then((f) => cabeceraFits(f)).catch(() => null);
+    const resultado = await almacen.archivo(`${c}/resultado.fit`).catch(() => null);
+    const cab = resultado ? await cabeceraFits(resultado).catch(() => null) : null;
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(jpg);
     img.src = url;
@@ -234,6 +361,14 @@ export function iniciarVisor(almacen) {
     Object.assign($('visor-editar'), { href: `#/editar/${encodeURIComponent(nuevo)}`, hidden: false });
     Object.assign($('visor-exportar'), { href: `#/exportar/${encodeURIComponent(nuevo)}`, hidden: false });
     Object.assign($('visor-astrometria'), { href: `#/astrometria/${encodeURIComponent(nuevo)}`, hidden: false });
+    const a = await leerAstrometria(nuevo, resultado, original, [ancho, alto]);
+    if (n !== generacion) return;
+    anotaciones = a?.lineas ? a : null;
+    $('visor-capas').hidden = !anotaciones;
+    $('visor-capas-aviso').hidden = a?.motivo !== 'desactualizada';
+    if (a?.motivo === 'desactualizada') $('visor-capas').hidden = false;
+    for (const c of CAPAS) $(`visor-capa-${c}`).disabled = !anotaciones;
+    marco.dataset.anotaciones = anotaciones ? `${anotaciones.lineas.length} ${anotaciones.objetos.length}` : '';
     encuadre = new Encuadre({ ancho, alto, factor: ancho / original[0], dpr: devicePixelRatio || 1 });
     medir();
     marco.dataset.listo = 'si';

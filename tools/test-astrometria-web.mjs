@@ -250,6 +250,84 @@ open(sys.argv[1], 'wb').write(jpg[:2] + b'\\xff\\xe1' + struct.pack('>H', len(ap
   ok(await pagina.isVisible('#astrometria-solucion') && (await pagina.textContent('#astrometria-elegido')).includes('Betelgeuse'),
     'al volver: la solución y el objeto guardados');
   await pagina.screenshot({ path: path.join(carpeta, 'pantalla.png'), fullPage: true });
+
+  // ── G2c: las anotaciones en el visor, sobre la vista previa que hace Siril ──
+  console.log('== las anotaciones en el visor (G2c)');
+  // vista.jpg como al procesar (app.js): estirada y reducida, aquí a la mitad para probar la escala
+  const hecha = await pagina.evaluate(async (id) => {
+    const { motorListo } = await import('/app/motor-compartido.js');
+    const m = await motorListo();
+    const c = `/opfs/proyectos/${id}`;
+    const r = await m.script(`close\nload ${c}/resultado.fit\nautostretch\nresample -maxdim=1000\nsavejpg ${c}/vista 90\nclose`);
+    return r.estado;
+  }, idProyecto);
+  ok(hecha === 'ok', 'vista.jpg hecha por Siril (1000 × 750)', hecha);
+  await pagina.goto(`${url}/app/index.html#/visor/${idProyecto}`);
+  await pagina.waitForSelector('#visor-marco[data-listo="si"][data-etiquetas]:not([data-etiquetas="0"])', { timeout: 60_000 });
+  const visor = await pagina.evaluate(() => ({
+    capas: !document.getElementById('visor-capas').hidden,
+    aviso: !document.getElementById('visor-capas-aviso').hidden,
+    anotaciones: document.getElementById('visor-marco').dataset.anotaciones,
+    etiquetas: Number(document.getElementById('visor-marco').dataset.etiquetas),
+  }));
+  ok(visor.capas && !visor.aviso && visor.etiquetas >= 10, 'el visor anota la foto',
+    `${visor.anotaciones.split(' ')[0]} tramos de líneas, ${visor.anotaciones.split(' ')[1]} objetos, ${visor.etiquetas} etiquetas a la vista`);
+  // las estrellas con nombre, ¿caen sobre las estrellas de vista.jpg? (centroide del brillo)
+  const sitio = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const { calcularAnotaciones } = await import('/app/anotaciones.js');
+    const al = await AlmacenOpfs.abrir();
+    const a = JSON.parse(await al.leerTexto(`proyectos/${id}/astrometria.json`));
+    const bmp = await createImageBitmap(await al.archivo(`proyectos/${id}/vista.jpg`));
+    const cv = new OffscreenCanvas(bmp.width, bmp.height);
+    const cx = cv.getContext('2d');
+    cx.drawImage(bmp, 0, 0);
+    const px = cx.getImageData(0, 0, bmp.width, bmp.height).data;
+    const brillo = (x, y) => px[(y * bmp.width + x) * 4 + 1];
+    const fondo = [...Array(2000)].map((_, i) => brillo((i * 7919) % bmp.width, (i * 104729) % bmp.height)).sort((p, q) => p - q)[1000];
+    // centroide en un cuadrado de 7 px alrededor del punto (centro del píxel j: j + 0,5)
+    const centroide = (x, y) => {
+      let s = 0, sx = 0, sy = 0, max = 0;
+      for (let j = Math.round(y - 0.5) - 3; j <= Math.round(y - 0.5) + 3; j++)
+        for (let i = Math.round(x - 0.5) - 3; i <= Math.round(x - 0.5) + 3; i++) {
+          if (i < 0 || j < 0 || i >= bmp.width || j >= bmp.height) continue;
+          const b = Math.max(0, brillo(i, j) - fondo);
+          s += b; sx += b * (i + 0.5); sy += b * (j + 0.5); max = Math.max(max, b);
+        }
+      return max > 60 ? Math.hypot(sx / s - x, sy / s - y) : 99;
+    };
+    const r = calcularAnotaciones(a.wcs, { tamano: a.tamano, vista: [bmp.width, bmp.height] });
+    const brillantes = r.objetos.filter((o) => o.tipo === 'estrella' && o.mag < 2.5 && o.x > 5 && o.y > 5 && o.x < bmp.width - 5 && o.y < bmp.height - 5);
+    const errores = brillantes.map((o) => centroide(o.x, o.y)).sort((p, q) => p - q);
+    // con las filas sin invertir, no tendrían que caer en su sitio
+    const alReves = brillantes.map((o) => centroide(o.x, bmp.height - o.y)).sort((p, q) => p - q);
+    // el canvas tiene dibujo
+    const lienzo = document.getElementById('visor-anotaciones');
+    const l = lienzo.getContext('2d').getImageData(0, 0, lienzo.width, lienzo.height).data;
+    let pintados = 0;
+    for (let i = 3; i < l.length; i += 4) if (l[i]) pintados++;
+    return { tamano: [bmp.width, bmp.height], n: brillantes.length, mediana: errores[errores.length >> 1],
+      peor: errores[errores.length - 1], alReves: alReves[alReves.length >> 1], pintados, lienzo: lienzo.hidden };
+  }, idProyecto);
+  ok(sitio.tamano.join('×') === '1000×750' && sitio.n >= 8 && sitio.mediana < 0.5 && sitio.peor < 1.5 && sitio.alReves > 5,
+    'las estrellas con nombre caen sobre las de la imagen',
+    `${sitio.n} estrellas, error mediano ${sitio.mediana?.toFixed(2)} px y peor ${sitio.peor?.toFixed(2)} px de la vista; con las filas sin invertir, ${sitio.alReves?.toFixed(1)} px`);
+  ok(!sitio.lienzo && sitio.pintados > 2000, 'el canvas de anotaciones tiene dibujo', `${sitio.pintados} píxeles`);
+  await pagina.screenshot({ path: path.join(carpeta, 'visor-anotado.png'), fullPage: true });
+  // apagar las tres capas deja la foto limpia; se recuerda al volver
+  for (const c of ['constelaciones', 'objetos', 'estrellas']) await pagina.click(`#visor-capa-${c}`);
+  await pagina.waitForSelector('#visor-anotaciones[hidden]', { state: 'attached' });
+  await pagina.reload();
+  await pagina.waitForSelector('#visor-marco[data-listo="si"]', { timeout: 60_000 });
+  await pagina.waitForTimeout(300);
+  const apagado = await pagina.evaluate(() => ({
+    lienzo: document.getElementById('visor-anotaciones').hidden,
+    pulsados: document.querySelectorAll('#visor-capas [aria-pressed="true"]').length,
+  }));
+  ok(apagado.lienzo && apagado.pulsados === 0, 'capas apagadas y recordadas');
+  await pagina.click('#visor-capa-estrellas');
+  await pagina.waitForSelector('#visor-anotaciones:not([hidden])', { state: 'attached' });
+  ok(true, 'y se vuelven a encender');
   ok(!errores.length, 'sin errores de JavaScript', errores.join(' | '));
 } finally {
   await navegador.close();

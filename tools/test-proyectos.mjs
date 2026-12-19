@@ -38,6 +38,7 @@ const MODULOS = [
   ['catálogos', 'catálogos de estrellas y SHA-256 (G1)', 'catalogos.prueba.js'],
   ['astrometría', 'astrometría: escala, plan de Siril y WCS (G2)', 'astrometria.prueba.js'],
   ['objetos', 'objetos del cielo y cámara del EXIF (G2b)', 'objetos.prueba.js'],
+  ['anotaciones', 'anotaciones de la astrometría (G2c)', 'anotaciones.prueba.js'],
 ];
 const enNode = [];
 for (const [, titulo, archivo] of MODULOS) {

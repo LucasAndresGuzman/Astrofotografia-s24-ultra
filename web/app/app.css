@@ -338,6 +338,14 @@ body.con-seleccion { padding-bottom: calc(var(--nav-alto) + 150px + env(safe-are
 #visor-menos, #visor-mas { font-size: 1.3rem; line-height: 1; padding-left: 0; padding-right: 0; }
 #visor-zoom { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
 .ayuda-visor { margin: 10px 0 0; text-align: center; }
+/* Anotaciones de la astrometría (G2c): un canvas del tamaño del marco y los botones de capas */
+.visor-marco canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.visor-capas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
+.visor-capas span { color: var(--tenue); font-size: .9rem; }
+.visor-capas button { padding: 6px 8px; min-height: 36px; font-size: .85rem; }
+.visor-capas button[aria-pressed="true"] { color: var(--acento); border-color: var(--acento);
+  background: color-mix(in srgb, var(--acento) 12%, transparent); }
+.visor-capas .nota { flex-basis: 100%; margin: 0; text-align: center; }
 .vacio-visor { display: grid; gap: 12px; justify-items: start; margin: 12px 0 0; }
 @media (min-width: 700px) { .visor-marco { height: calc(100dvh - 380px); } }
 code { font-size: .85em; }
@@ -430,6 +438,11 @@ dialog p { margin: 0 0 12px; }
 .visor-cabecera .nota:empty { display: none; }
 .visor-acciones { flex: none; display: flex; gap: 6px; }
 .visor-acciones .boton { padding-left: 12px; padding-right: 12px; }
+/* en el móvil, los botones en su propia fila bajo el nombre (con Astrometría ya no caben al lado) */
+@media (max-width: 600px) {
+  .visor-cabecera { flex-wrap: wrap; gap: 8px; }
+  .visor-cabecera > div:first-child { flex: 1 1 100%; }
+}
 
 /* Exportar (E12) */
 .elegir-tipo.dos { grid-template-columns: repeat(2, 1fr); }

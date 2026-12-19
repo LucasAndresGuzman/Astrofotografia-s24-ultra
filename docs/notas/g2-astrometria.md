@@ -123,9 +123,74 @@ Pruebas:
 - Capturas en los cuatro modos: sin catálogos, buscar, fallo explicado y resuelta, y la
   resuelta en inglés.
 
+## G2c: anotaciones en el visor
+
+Con la astrometría resuelta, el visor dibuja encima de la foto las figuras y los nombres de las
+constelaciones, los objetos Messier y los otros conocidos (con un círculo de su tamaño
+aparente) y las estrellas con nombre. Debajo del zoom, **Anotar:** con tres botones
+(Constelaciones, Objetos, Estrellas) que se encienden y apagan; se recuerda en el navegador.
+
+### De dónde cae cada píxel
+
+Antes de dibujar había que saber cómo se corresponde `vista.jpg` (la imagen del visor, con la
+fila de arriba primero) con los píxeles del WCS (los de `resultado.fit`, desde 1 y con la y
+hacia arriba). Medido con `siril-cli` sobre la foto sintética de la cámara principal,
+buscando el centroide de las 14 estrellas más brillantes en el JPEG:
+
+| Origen | `y` invertida | `y` tal cual |
+|---|---|---|
+| FITS resuelto → `savejpg` | 0,07 px | sin estrella |
+| Lo mismo tras `resample -maxdim=1000` | 0,18 px | 51 px |
+| JPEG de móvil → `load` → FITS (`ROWORDER = BOTTOM-UP`) → resuelto | 0,04 px | sin estrella |
+
+O sea: `savejpg` escribe la fila de arriba de la foto primero y Siril guarda la de abajo primero,
+también con las fotos JPEG del móvil. `resample` escala el WCS con la imagen. Con (X, Y) el
+píxel FITS, ancho × alto los de `resultado.fit` y la vista en píxeles CSS de la imagen:
+
+    x = (X − 0,5) · ancho_vista / ancho        y = (alto − Y + 0,5) · alto_vista / alto
+
+Las ediciones (E10, E11) no recortan ni giran, así que `vista.jpg` editada sigue valiendo.
+
+### El cálculo: `anotaciones.js`
+
+- `calcularAnotaciones(wcs, {tamano, vista, idioma})` devuelve los tramos de las líneas y los
+  objetos que caen en la foto, en píxeles de la vista. Las líneas salen de
+  `constellations.csv` de Siril (763 segmentos), que `tools/objetos-cielo.py` añade ahora a
+  `objetos-cielo.js` como `LINEAS`, junto con la magnitud y el diámetro de cada objeto. Cada
+  segmento se recorre por el círculo máximo cada 0,25°, porque con 90° de campo las rectas del
+  cielo se curvan en la foto.
+- Solo se proyecta lo que está a menos de la esquina más lejana (+15 %) del centro: el polinomio
+  SIP no vale lejos de la imagen. Cada punto se comprueba ida y vuelta (cielo → píxel → cielo)
+  para descartar los pliegues del polinomio.
+- `colocarEtiquetas`: primero las constelaciones, luego los objetos y las estrellas por brillo.
+  La que tapa a otra más importante no sale. Se recalcula con cada zoom, así que al acercarse
+  aparecen más.
+- Se dibuja en un `canvas` del tamaño del marco, en píxeles de la pantalla: las líneas y las
+  letras no engordan con el zoom, y el dibujo se recorta a la foto. En modo rojo, el filtro rojo
+  también le llega al canvas.
+- Si `resultado.fit` cambió después de resolver (o su tamaño no coincide), no anota y lo dice.
+- De paso: en el móvil, desde G2b los tres botones de la cabecera del visor (Editar, Exportar,
+  Astrometría) tapaban el nombre del proyecto. Ahora, por debajo de 600 px, van en su propia fila.
+
+### Pruebas
+
+- 6 pruebas unitarias × 2 (`anotaciones.prueba.js`), con la cabecera real de Siril de la cámara
+  principal. Cubren el paso FITS → vista, los objetos donde dice el WCS, el norte arriba y el
+  este a la izquierda, las líneas por Betelgeuse, el inglés, un campo de tele sin SIP, nada en
+  las antípodas y las etiquetas sin taparse.
+- En `tools/test-astrometria-web.sh`, con el motor real, tras resolver desde la pantalla:
+  - Siril hace `vista.jpg` como al procesar, reducida a 1000 × 750.
+  - El visor anota 32 etiquetas.
+  - Las 13 estrellas con nombre de magnitud < 2,5 caen sobre las de la imagen: error mediano de
+    0,07 px y peor de 0,5 px. Con la `y` sin invertir no coincidiría ninguna.
+  - Apagar las tres capas limpia la foto, y eso se recuerda al recargar.
+- Capturas del visor anotado en los cuatro modos, y en inglés.
+
 ## Pendiente
 - Fotos de 4000 × 3000: la distorsión en píxeles se duplica; quizá resolver a mitad de
   tamaño y escalar el WCS.
 - El gran angular (0,6×, 120° de campo) no está probado: la proyección gnómica de la foto
   entera se estira mucho en los bordes.
-- G2c: anotaciones con el WCS sobre el visor.
+- Tocar un objeto anotado para ver su ficha (nombre completo, tipo, magnitud).
+- NGC e IC más allá de los 18 «otros»: Siril tiene los catálogos (`ngc.csv`, `ic.csv`), pero
+  son miles; habría que elegir por brillo y tamaño.

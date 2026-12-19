@@ -8,9 +8,12 @@ JavaScript compacto:
 
     tools/objetos-cielo.py [SALIDA]        (por defecto web/app/objetos-cielo.js)
 
-Cada objeto: [tipo, nombre, nombre en español, nombre en inglés, ra, dec, otros nombres]
-con tipo 'm' (Messier), 'e' (estrella), 'c' (constelación) u 'o' (otro); ra y dec J2000 en
-grados. Siempre sale igual: se puede comprobar con --comprobar.
+Cada objeto: [tipo, nombre, nombre en español, nombre en inglés, ra, dec, otros nombres,
+magnitud, diámetro en minutos de arco] con tipo 'm' (Messier), 'e' (estrella), 'c'
+(constelación) u 'o' (otro); ra y dec J2000 en grados; los dos últimos solo si se saben.
+Además, las líneas de las constelaciones (constellations.csv) para anotar la imagen (G2c):
+LINEAS = [ra, dec, ra1, dec1, …], un segmento cada cuatro números.
+Siempre sale igual: se puede comprobar con --comprobar.
 """
 import csv
 import os
@@ -35,22 +38,22 @@ MESSIER_ES = {
 
 # fuera de Messier: [nombre, español, inglés, ra, dec, otros]
 OTROS = [
-    ['LMC', 'Gran Nube de Magallanes', 'Large Magellanic Cloud', 80.894, -69.756, 'Nube Mayor de Magallanes'],
-    ['SMC', 'Pequeña Nube de Magallanes', 'Small Magellanic Cloud', 13.187, -72.829, 'Nube Menor de Magallanes'],
-    ['NGC 3372', 'Nebulosa de Carina', 'Carina Nebula', 161.265, -59.867, 'Eta Carinae'],
-    ['NGC 5139', 'Omega Centauri', 'Omega Centauri', 201.697, -47.480, ''],
-    ['NGC 104', '47 Tucanae', '47 Tucanae', 6.024, -72.081, ''],
-    ['NGC 4755', 'Joyero', 'Jewel Box', 193.400, -60.370, 'Caja de Joyas|Kappa Crucis'],
-    ['IC 2602', 'Pléyades del Sur', 'Southern Pleiades', 160.740, -64.400, 'Theta Carinae'],
-    ['NGC 5128', 'Centauro A', 'Centaurus A', 201.365, -43.019, ''],
-    ['NGC 2070', 'Nebulosa de la Tarántula', 'Tarantula Nebula', 84.676, -69.101, '30 Doradus'],
-    ['Saco de Carbón', '', 'Coalsack Nebula', 192.500, -62.500, ''],
-    ['NGC 869', 'Doble Cúmulo de Perseo', 'Double Cluster', 34.750, 57.130, 'NGC 884|h Persei|chi Persei'],
-    ['NGC 7000', 'Nebulosa Norteamérica', 'North America Nebula', 314.820, 44.520, ''],
-    ['NGC 2237', 'Nebulosa Roseta', 'Rosette Nebula', 97.980, 4.950, 'NGC 2244'],
-    ['Mel 25', 'Híades', 'Hyades', 66.750, 15.870, ''],
-    ['B33', 'Nebulosa Cabeza de Caballo', 'Horsehead Nebula', 85.250, -2.460, ''],
-    ['NGC 2024', 'Nebulosa de la Llama', 'Flame Nebula', 85.420, -1.850, ''],
+    ['LMC', 'Gran Nube de Magallanes', 'Large Magellanic Cloud', 80.894, -69.756, 'Nube Mayor de Magallanes', None, 650],
+    ['SMC', 'Pequeña Nube de Magallanes', 'Small Magellanic Cloud', 13.187, -72.829, 'Nube Menor de Magallanes', None, 320],
+    ['NGC 3372', 'Nebulosa de Carina', 'Carina Nebula', 161.265, -59.867, 'Eta Carinae', None, 120],
+    ['NGC 5139', 'Omega Centauri', 'Omega Centauri', 201.697, -47.480, '', None, 36],
+    ['NGC 104', '47 Tucanae', '47 Tucanae', 6.024, -72.081, '', None, 31],
+    ['NGC 4755', 'Joyero', 'Jewel Box', 193.400, -60.370, 'Caja de Joyas|Kappa Crucis', None, 10],
+    ['IC 2602', 'Pléyades del Sur', 'Southern Pleiades', 160.740, -64.400, 'Theta Carinae', None, 50],
+    ['NGC 5128', 'Centauro A', 'Centaurus A', 201.365, -43.019, '', None, 25],
+    ['NGC 2070', 'Nebulosa de la Tarántula', 'Tarantula Nebula', 84.676, -69.101, '30 Doradus', None, 40],
+    ['Saco de Carbón', '', 'Coalsack Nebula', 192.500, -62.500, '', None, 420],
+    ['NGC 869', 'Doble Cúmulo de Perseo', 'Double Cluster', 34.750, 57.130, 'NGC 884|h Persei|chi Persei', None, 60],
+    ['NGC 7000', 'Nebulosa Norteamérica', 'North America Nebula', 314.820, 44.520, '', None, 120],
+    ['NGC 2237', 'Nebulosa Roseta', 'Rosette Nebula', 97.980, 4.950, 'NGC 2244', None, 80],
+    ['Mel 25', 'Híades', 'Hyades', 66.750, 15.870, '', None, 330],
+    ['B33', 'Nebulosa Cabeza de Caballo', 'Horsehead Nebula', 85.250, -2.460, '', None, 8],
+    ['NGC 2024', 'Nebulosa de la Llama', 'Flame Nebula', 85.420, -1.850, '', None, 30],
     ['Tres Marías', '', "Orion's Belt", 84.053, -1.202, 'Cinturón de Orión|Alnilam'],
     ['Sgr A*', 'Centro de la Vía Láctea', 'Galactic Center', 266.417, -29.008, 'Centro galáctico'],
 ]
@@ -126,6 +129,20 @@ def filas(nombre):
         return list(csv.DictReader(f))
 
 
+def numero(x):
+    try:
+        return round(float(x), 2)
+    except ValueError:
+        return None
+
+
+def lineas():
+    r = []
+    for f in filas('constellations.csv'):
+        r += [round(float(f[k]), 3) for k in ('ra', 'dec', 'ra1', 'dec1')]
+    return r
+
+
 def objetos():
     lista = []
     for f in filas('messier.csv'):
@@ -133,7 +150,7 @@ def objetos():
         ingles = next((a for a in alias if not a[:3] in ('NGC', 'Sh2') and not a.startswith(('IC', 'Mel', 'Cr'))), '')
         otros = [a.replace('NGC', 'NGC ').replace('Sh2-', 'Sh2-') for a in alias if a != ingles]
         lista.append(['m', f['name'], MESSIER_ES.get(f['name'], ''), titulo(ingles),
-                      float(f['ra']), float(f['dec']), '|'.join(otros)])
+                      float(f['ra']), float(f['dec']), '|'.join(otros), numero(f['mag']), numero(f['diameter'])])
     for f in filas('stars.csv'):
         alias = [titulo(a) for a in f['alias'].split('/') if a] or ([SIN_NOMBRE[f['name']]] if f['name'] in SIN_NOMBRE else [])
         if not alias:
@@ -142,7 +159,7 @@ def objetos():
         otros = [a for a in alias if a != principal] + [bayer(f['name'])]
         es = ESTRELLAS_ES.get(principal, '')
         lista.append(['e', principal, es if es != principal else '', '', float(f['ra']), float(f['dec']),
-                      '|'.join(otros)])
+                      '|'.join(otros), numero(f['mag'])])
     constelaciones = filas('constellationsnames.csv')
     # a los datos de Siril les falta Libra (centro de la IAU)
     if not any(f['name'] == 'Libra' for f in constelaciones):
@@ -160,13 +177,22 @@ def modulo(lista):
     lineas = [
         '// objetos-cielo.js — objetos para elegir el centro aproximado de la astrometría (G2b).',
         '// Generado por tools/objetos-cielo.py a partir de siril/data (GPL-3.0-or-later): no editar.',
-        '// [tipo, nombre, español, inglés, ra, dec, otros nombres «|»]; tipo m, e, c u o.',
+        '// [tipo, nombre, español, inglés, ra, dec, otros nombres «|», magnitud, diámetro (′)];',
+        '// tipo m, e, c u o; los dos últimos solo si se saben.',
         'export const OBJETOS = [',
     ]
     for o in lista:
         o = list(o)
         o[4], o[5] = round(o[4], 4), round(o[5], 4)
+        while o[-1] is None:
+            o.pop()
         lineas.append('  ' + json.dumps(o, ensure_ascii=False) + ',')
+    lineas.append('];')
+    lineas.append('// líneas de las constelaciones (G2c): ra, dec, ra1, dec1 de cada segmento')
+    lineas.append('export const LINEAS = [')
+    numeros = globals()['lineas']()
+    for i in range(0, len(numeros), 16):
+        lineas.append('  ' + ', '.join(f'{v:g}' for v in numeros[i:i + 16]) + ',')
     lineas.append('];')
     return '\n'.join(lineas) + '\n'
 
@@ -183,7 +209,7 @@ def main():
         return
     with open(salida, 'w', encoding='utf-8') as f:
         f.write(texto)
-    print(f'{salida}: {texto.count(chr(10)) - 5} objetos, {len(texto.encode()) / 1024:.1f} kB')
+    print(f'{salida}: {len(objetos())} objetos, {len(lineas()) // 4} segmentos, {len(texto.encode()) / 1024:.1f} kB')
 
 
 if __name__ == '__main__':

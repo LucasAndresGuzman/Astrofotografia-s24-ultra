@@ -154,7 +154,8 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy
-  fotografiados. Con `--comprobar` dice si el módulo está al día (lo usa `test-proyectos.sh`).
+  fotografiados, y (G2c) las líneas de las constelaciones, la magnitud y el diámetro para
+  anotar la imagen. Con `--comprobar` dice si el módulo está al día (lo usa `test-proyectos.sh`).
 - `test-astrometria-web.sh` + `test-astrometria-web.mjs` (G2): el conjunto de referencia de la
   astrometría, resuelto con el motor wasm real en Chromium. Tres fotos del cielo de verdad
   (tele 5× en Orión, tele 3× entre las Pléyades y las Híades girada 175°, principal 1× de
@@ -164,7 +165,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   comparan con la verdad: centro, escala, giro y dónde pone el WCS guardado las estrellas
   brillantes. Al final (G2b), la pantalla Astrometría de la página: un proyecto con la foto
   de la principal y una luz con EXIF de S24 Ultra; cámara del EXIF, «betel», resolver, la
-  solución en pantalla y en `astrometria.json`, y que siga al recargar.
+  solución en pantalla y en `astrometria.json`, y que siga al recargar. Luego (G2c), Siril hace
+  `vista.jpg` reducida y el visor la anota: las estrellas con nombre tienen que caer sobre las
+  de la imagen (a menos de 0,5 px de mediana) y las capas apagadas se recuerdan.
 - `tomas-movil.py` (E16): fotos sintéticas de móvil (JPEG en color y DNG Bayer con oscuras):
   cielo con contaminación lumínica, estrellas de colores, y deriva y giro entre tomas.
 - `test-memoria-web.sh` + `test-memoria-web.mjs` (E14): 60 tomas de 12 MP con el motor wasm

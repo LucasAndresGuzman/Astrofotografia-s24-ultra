@@ -15,7 +15,7 @@ function igual(a, b, que) {
 }
 
 /** Cabecera que escribió Siril al resolver la foto sintética de la cámara principal (G2). */
-const TARJETAS = [
+export const TARJETAS = [
   'SIMPLE=T', 'BITPIX=-32', 'NAXIS=2', 'NAXIS1=2000', 'NAXIS2=1500',
   "CTYPE1='RA---TAN-SIP'",
   "CTYPE2='DEC--TAN-SIP'",
@@ -75,7 +75,7 @@ const TARJETAS = [
   'BP_0_3=9.89587029174171E-10',
   "COMMENT texto / con barra",
 ];
-const cabecera = (tarjetas) => tarjetas.map((t) => {
+export const cabecera = (tarjetas) => tarjetas.map((t) => {
   const [k, ...v] = t.split('=');
   return (k.startsWith('COMMENT') ? t : `${k.padEnd(8)}= ${v.join('=').padStart(20)}`).padEnd(80);
 }).join('') + 'END'.padEnd(80);

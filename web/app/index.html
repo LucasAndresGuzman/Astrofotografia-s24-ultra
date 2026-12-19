@@ -214,6 +214,7 @@
     <div id="visor-marco" class="visor-marco" tabindex="0" role="img"
       aria-label="Resultado. Pellizca o usa la rueda para acercar, arrastra para moverte; teclas + − 0 1 y flechas.">
       <img id="visor-img" alt="" draggable="false" hidden>
+      <canvas id="visor-anotaciones" hidden></canvas>
     </div>
     <p id="visor-vacio" class="nota vacio-visor" hidden><span id="visor-vacio-texto"></span>
       <a id="visor-ir-procesar" class="boton primario" href="#/procesar">Procesar</a></p>
@@ -224,6 +225,14 @@
       <button id="visor-mas" type="button" aria-label="Acercar" title="Acercar (+)">+</button>
       <button id="visor-ajustar" type="button" title="Ver la imagen entera (0)">Ajustar</button>
       <button id="visor-1a1" type="button" title="Un píxel del resultado por píxel de la pantalla (1)">1:1</button>
+    </div>
+    <div id="visor-capas" class="visor-capas" role="group" aria-label="Anotaciones de la astrometría" hidden>
+      <span>Anotar:</span>
+      <button id="visor-capa-constelaciones" type="button" aria-pressed="true">Constelaciones</button>
+      <button id="visor-capa-objetos" type="button" aria-pressed="true">Objetos</button>
+      <button id="visor-capa-estrellas" type="button" aria-pressed="true">Estrellas</button>
+      <p id="visor-capas-aviso" class="nota" hidden>El resultado cambió después de la astrometría: vuelve a
+        resolverla para anotarlo.</p>
     </div>
     <p class="nota ayuda-visor">Pellizca o usa la rueda para acercar, arrastra para moverte y toca dos veces para
       pasar de la imagen entera a 1:1.</p>

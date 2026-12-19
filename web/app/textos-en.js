@@ -607,4 +607,12 @@ export const EN = {
   "Principal (1×)": "Main (1×)",
   "Tele 3×": "Telephoto 3×",
   "Tele 5×": "Telephoto 5×",
+  // ── anotaciones en el visor (G2c) ────────────────────────────────────────────
+  'Anotaciones de la astrometría': 'Astrometry annotations',
+  'Anotar:': 'Annotate:',
+  'Constelaciones': 'Constellations',
+  'Objetos': 'Objects',
+  'Estrellas': 'Stars',
+  'El resultado cambió después de la astrometría: vuelve a resolverla para anotarlo.':
+    'The result changed after the astrometry: solve it again to annotate it.',
 };

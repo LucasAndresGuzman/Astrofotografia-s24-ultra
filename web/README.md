@@ -93,7 +93,10 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     `tools/objetos-cielo.py` (no editar a mano). La cámara sale del EXIF de la primera luz con
     `exif.js` (`FocalLengthIn35mmFilm`, JPEG y TIFF/DNG) o se elige. Resuelve con los catálogos
     de G1 y guarda la solución y el WCS en `astrometria.json` del proyecto (resultado.fit no se
-    toca).
+    toca). Con eso, el visor anota la foto (G2c): `anotaciones.js` proyecta las líneas de las
+    constelaciones, los objetos y las estrellas con nombre a píxeles de `vista.jpg` (las filas
+    al revés que el FITS, y escalada si se redujo) y elige qué etiquetas caben; `vista-visor.js`
+    lo dibuja en un canvas encima de la imagen, con tres capas que se encienden y apagan.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
