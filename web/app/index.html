@@ -74,6 +74,7 @@
       <a id="ir-visor" class="boton" href="#/visor" hidden>Ver resultado</a>
       <a id="ir-editar" class="boton" href="#/editar" hidden>Editar</a>
       <a id="ir-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
+      <a id="ir-astrometria" class="boton" href="#/astrometria" hidden>Astrometría</a>
     </div>
     <p id="nota-procesar" class="nota" hidden>Para procesar hacen falta al menos 2 tomas de luz.</p>
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
@@ -207,6 +208,7 @@
       <div class="visor-acciones">
         <a id="visor-editar" class="boton" href="#/editar" hidden>Editar</a>
         <a id="visor-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
+        <a id="visor-astrometria" class="boton" href="#/astrometria" hidden>Astrometría</a>
       </div>
     </div>
     <div id="visor-marco" class="visor-marco" tabindex="0" role="img"
@@ -316,6 +318,61 @@
       <a id="editar-ver" class="boton" href="#/visor" hidden>Ver en grande</a>
       <a id="editar-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
     </div>
+  </section>
+  </div>
+
+  <!-- ── Vista: astrometría del resultado (#/astrometria/<id>; G2b) ─────────────── -->
+  <div class="vista" data-vista="astrometria" hidden>
+  <section class="tarjeta" aria-labelledby="astrometria-nombre">
+    <a id="astrometria-volver" href="#/proyectos" class="volver">‹ Proyecto</a>
+    <h2 id="astrometria-nombre" translate="no"></h2>
+    <p class="nota">Siril compara las estrellas del resultado con el catálogo y averigua qué parte
+      del cielo es, con qué escala y giro. Necesita saber más o menos qué hay en el centro.</p>
+    <p id="astrometria-vacio" class="nota vacio-visor" hidden><span id="astrometria-vacio-texto"></span>
+      <a id="astrometria-ir-procesar" class="boton primario" href="#/procesar">Procesar</a></p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-astro-objeto">
+    <h2 id="t-astro-objeto">¿Qué hay cerca del centro?</h2>
+    <p class="nota">Un objeto, una estrella o una constelación a menos de unos 10° del centro de la foto.</p>
+    <label class="campo">
+      <span>Buscar</span>
+      <input id="astrometria-buscar" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Orión, M42, Cruz del Sur, Sirio…" aria-controls="astrometria-sugerencias">
+    </label>
+    <ul id="astrometria-sugerencias" class="sugerencias" aria-label="Objetos encontrados"></ul>
+    <p id="astrometria-elegido" class="elegido" hidden></p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-astro-camara">
+    <h2 id="t-astro-camara">Cámara</h2>
+    <p id="astrometria-exif" class="nota"></p>
+    <div id="astrometria-camaras" class="elegir-tipo" role="group" aria-label="Cámara del móvil"></div>
+    <label class="campo campo-focal">
+      <span>Focal equivalente en 35 mm (mm)</span>
+      <input id="astrometria-focal" type="number" min="5" max="3000" step="1" inputmode="numeric">
+    </label>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-astro-resolver">
+    <h2 id="t-astro-resolver">Resolver</h2>
+    <p id="astrometria-catalogos" class="nota aviso-suave" hidden>Faltan los catálogos de estrellas:
+      descárgalos en <a href="#/ajustes">Ajustes → Catálogos de estrellas</a> (39 MB, una vez).</p>
+    <div class="botones">
+      <button id="astrometria-resolver" class="primario" type="button" disabled>Resolver</button>
+    </div>
+    <p id="astrometria-estado" class="nota" role="status"></p>
+    <p id="astrometria-ocupado" class="nota aviso-suave" hidden></p>
+    <div id="astrometria-error" class="aviso" role="alert" hidden>
+      <strong id="astrometria-error-titulo"></strong>
+      <p id="astrometria-error-ayuda" class="ayuda-error" hidden></p>
+      <pre id="astrometria-error-detalle"></pre>
+    </div>
+    <dl id="astrometria-solucion" class="datos solucion" hidden></dl>
+    <details class="script-siril">
+      <summary>Comandos de Siril</summary>
+      <pre id="astrometria-comandos"></pre>
+    </details>
   </section>
   </div>
 

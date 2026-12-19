@@ -8,7 +8,7 @@ import { t, tn, idioma, ponerIdioma, normalizar, traducirDom } from '../app/idio
 
 // los módulos de la interfaz con textos (el caso «lista completa» comprueba en Node que no falta ninguno)
 const ARCHIVOS = ['ajustes', 'app', 'clasificar', 'edicion', 'ejemplo', 'errores', 'exportar', 'informe', 'proyectos',
-  'script-siril', 'vista-ajustes', 'vista-catalogos', 'vista-editar', 'vista-exportar', 'vista-procesar', 'vista-proyecto',
+  'script-siril', 'vista-ajustes', 'vista-astrometria', 'vista-catalogos', 'vista-editar', 'vista-exportar', 'vista-procesar', 'vista-proyecto',
   'vista-proyectos', 'vista-visor', 'vistas'];
 // textos del HTML que se quedan igual en los dos idiomas
 const IGUALES = new Set(['Siril', 'GPL-3.0-or-later', 'RGB', 'JPG', 'PNG', 'TIFF', 'FITS', 'GHT', 'Asinh',

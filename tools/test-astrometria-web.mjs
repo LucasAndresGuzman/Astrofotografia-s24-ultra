@@ -175,6 +175,75 @@ try {
       centro: [ra, dec], errCentro: +errCentro.toFixed(1), segundos: s.segundos, giro, errEstrellasPx: +peor.toFixed(2) });
   }
   await pagina.evaluate(() => window.motor.cerrar());
+
+  // ── G2b: la pantalla Astrometría, con la foto de la cámara principal como resultado ──
+  console.log('== la pantalla Astrometría (G2b)');
+  const k = CASOS.findIndex((c) => c.pista.focal35 === 23);
+  // una toma de luz con el EXIF de un S24 Ultra (focal equivalente 23 mm)
+  execFileSync('python3', ['-I', '-c', `
+from PIL import Image
+import sys
+im = Image.new('RGB', (64, 48), (12, 12, 12))
+ex = Image.Exif(); ex[0x10f] = 'samsung'; ex[0x110] = 'SM-S928B'
+ifd = ex.get_ifd(0x8769); ifd[0xa405] = 23
+im.save(sys.argv[1], exif=ex.tobytes())`, path.join(carpeta, 'luz-exif.jpg')]);
+  const idProyecto = await pagina.evaluate(async (foto) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const { Proyectos } = await import('/app/proyectos.js');
+    const al = await AlmacenOpfs.abrir();
+    const repo = new Proyectos(al);
+    const p = await repo.crear('Orión con la principal');
+    const bajar = async (n) => new Uint8Array(await (await fetch(`/datos/${n}`)).arrayBuffer());
+    await al.escribir(`proyectos/${p.id}/lights/luz-exif.jpg`, await bajar('luz-exif.jpg'));
+    await al.escribir(`proyectos/${p.id}/resultado.fit`, await bajar(foto));
+    return p.id;
+  }, `foto${k}.fit`);
+  await pagina.goto(`${url}/app/index.html#/astrometria/${idProyecto}`);
+  const v = '.vista[data-vista="astrometria"]';
+  await pagina.waitForSelector(`${v}:not([hidden]):not([data-mirando])`, { state: 'attached', timeout: 60_000 });
+  const camara = await pagina.evaluate(() => ({
+    exif: document.getElementById('astrometria-exif').textContent,
+    elegida: document.querySelector('#astrometria-camaras [aria-pressed="true"]')?.textContent,
+    focal: document.getElementById('astrometria-focal').value,
+    catalogos: document.getElementById('astrometria-catalogos').hidden,
+  }));
+  ok(/SM-S928B.*23 mm/.test(camara.exif) && camara.elegida === '1×' && camara.focal === '23',
+    'cámara leída del EXIF de la primera luz', `${camara.exif} → ${camara.elegida}`);
+  ok(camara.catalogos, 'los catálogos están (no hay aviso)');
+  await pagina.fill('#astrometria-buscar', 'betel');
+  await pagina.click('#astrometria-sugerencias button');
+  ok((await pagina.textContent('#astrometria-elegido')).includes('Betelgeuse'), 'objeto elegido: Betelgeuse');
+  await pagina.waitForSelector('#astrometria-resolver:not([disabled])', { timeout: 120_000 });   // el motor arranca
+  const t0 = Date.now();
+  await pagina.click('#astrometria-resolver');
+  await pagina.waitForSelector('#astrometria-solucion:not([hidden]), #astrometria-error:not([hidden])', { timeout: 120_000 });
+  const pantalla = await pagina.evaluate(() => ({
+    error: document.getElementById('astrometria-error').hidden ? null : document.getElementById('astrometria-error').innerText,
+    solucion: [...document.querySelectorAll('#astrometria-solucion dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling.textContent}`),
+    estado: document.getElementById('astrometria-estado').textContent,
+    boton: document.getElementById('astrometria-resolver').textContent,
+  }));
+  ok(!pantalla.error, 'resuelta desde la pantalla', pantalla.error ?? `${pantalla.estado} (${((Date.now() - t0) / 1000).toFixed(1)} s con la espera)`);
+  const texto = pantalla.solucion.join(' | ');
+  ok(texto.includes('Centro: 05h 36m 00s · +2° 00′ 00″') && texto.includes('Escala: 161,40″ por píxel')
+    && texto.includes('Giro del norte: −8,0°') && /Betelgeuse, a 7,2° del centro/.test(texto), 'solución en pantalla', texto);
+  ok(pantalla.boton === 'Resolver otra vez', 'botón «Resolver otra vez»');
+  const json = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    const j = JSON.parse(await al.leerTexto(`proyectos/${id}/astrometria.json`));
+    return { j, temporal: await al.existe(`proyectos/${id}/astrometria-resuelta.fit`) };
+  }, idProyecto);
+  const w = json.j.wcs;
+  const [ra, dec] = A.centroWcs(w, ANCHO, ALTO);
+  ok(json.j.objeto === 'e:Betelgeuse' && json.j.focal35 === 23 && w.a && separacion(ra, dec, 84, 2) * 3600 < 5 && !json.temporal,
+    'astrometria.json con el WCS (y sin el FITS temporal)', `centro del WCS a ${(separacion(ra, dec, 84, 2) * 3600).toFixed(1)}″`);
+  // al volver a la pantalla, la solución sigue ahí
+  await pagina.reload();
+  await pagina.waitForSelector(`${v}:not([hidden]):not([data-mirando])`, { state: 'attached', timeout: 60_000 });
+  ok(await pagina.isVisible('#astrometria-solucion') && (await pagina.textContent('#astrometria-elegido')).includes('Betelgeuse'),
+    'al volver: la solución y el objeto guardados');
+  await pagina.screenshot({ path: path.join(carpeta, 'pantalla.png'), fullPage: true });
   ok(!errores.length, 'sin errores de JavaScript', errores.join(' | '));
 } finally {
   await navegador.close();

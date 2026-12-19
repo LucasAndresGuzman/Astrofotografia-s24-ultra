@@ -466,3 +466,16 @@ div.aviso pre { white-space: pre-wrap; }
 .vista[data-sin-resultado] > section:not(:first-child) { display: none; }
 /* el pie: «versión · Siril · licencia», sin punto suelto si no hay versión */
 #version:not(:empty)::after { content: " · "; }
+
+/* ── Astrometría (G2b) ───────────────────────────────────────────────────── */
+[data-vista="astrometria"] .campo { margin-top: 12px; }
+.sugerencias { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.sugerencias:empty { display: none; }
+.sugerencias button { width: 100%; text-align: left; display: grid; gap: 2px; padding: 8px 12px; min-height: 44px; border-radius: 10px; }
+.sugerencias small { color: var(--tenue); font-size: .8rem; overflow-wrap: anywhere; }
+.elegido { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--acento); border-radius: 10px; }
+.elegido small { display: block; color: var(--tenue); font-size: .8rem; margin-top: 2px; }
+.campo-focal { max-width: 18rem; }
+#astrometria-catalogos a { color: var(--acento); }
+.solucion { margin-top: 14px; }
+#astrometria-error pre { margin: 6px 0 0; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue); }

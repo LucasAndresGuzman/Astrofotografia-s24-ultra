@@ -10,4 +10,6 @@ node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" /app/="$ROOT/web/app" /pr
 SERVIDOR=$!
 trap 'kill $SERVIDOR 2>/dev/null' EXIT
 for _ in $(seq 50); do grep -q escuchando "$O/servidor.log" && break; sleep 0.1; done
+# la lista de objetos del cielo (G2b) tiene que estar al día con su generador
+python3 -I "$ROOT/tools/objetos-cielo.py" --comprobar
 node "$ROOT/tools/test-proyectos.mjs" "http://127.0.0.1:$PUERTO"

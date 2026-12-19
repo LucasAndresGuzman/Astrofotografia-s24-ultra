@@ -76,6 +76,16 @@ Marca lo que vayas viendo. Cada punto es independiente.
 - [ ] Cierra Chrome y vuelve: ¿siguen descargados?
 - [ ] Si lo pruebas con datos móviles, primero tiene que avisarte y pedir que pulses otra vez.
 
+### 7. Extra (G2): astrometría
+Con los catálogos descargados y un proyecto procesado:
+- [ ] En el visor (o en el proyecto), **Astrometría**.
+- [ ] En **¿Qué hay cerca del centro?**, escribe lo que fotografiaste (por ejemplo «orion»,
+  «m42», «cruz del sur», «tres marias») y elige de la lista.
+- [ ] **Cámara**: ¿sale «Según la foto (SM-S928…): … mm equivalentes» y la cámara marcada
+  (0,6×, 1×, 3× o 5×)? Con DNG o JPEG del Galaxy debería.
+- [ ] **Resolver**: ¿cuánto tarda? ¿El centro que da tiene sentido? Si falla, ¿se entiende
+  qué hacer? Cuéntame qué objeto elegiste, la cámara y el error.
+
 ## Cómo contarme lo que falle
 
 Para cada cosa, en el chat:

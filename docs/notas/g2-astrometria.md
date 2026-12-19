@@ -3,10 +3,10 @@
 Plan: «Resolver la placa y anotar objetos sobre la imagen».
 Hecho cuando: «Resuelve el conjunto de referencia».
 
-G2a (este bloque): que Siril resuelva fotos de móvil en el navegador, con los catálogos de G1
-y sin conexión, y el módulo que arma los pasos y lee la solución. Quedan G2b (la pantalla:
-elegir un objeto cerca del centro y la cámara, resolver el resultado del proyecto) y G2c
-(anotar objetos sobre la imagen con el WCS).
+- G2a: que Siril resuelva fotos de móvil en el navegador, con los catálogos de G1 y sin
+  conexión, y el módulo que arma los pasos y lee la solución.
+- G2b: la pantalla **Astrometría** (abajo).
+- Queda G2c: anotar objetos sobre la imagen con el WCS.
 
 ## Sin astrometry.net: hace falta un centro aproximado
 
@@ -90,11 +90,40 @@ estrellas de magnitud ≤ 6 (de 60 a 626) a menos de 0,03 px de donde las pone e
 
 Sin el parche 0015, solo se resolvía el tele 5×.
 
-## Pendiente
+## G2b: la pantalla Astrometría
 
-- G2b: la pantalla. Elegir el objeto (lista de Siril: Messier, NGC, estrellas con nombre y
-  constelaciones, con nombres en español) y la cámara (del EXIF si está), resolver el
-  resultado del proyecto con progreso y guardar el WCS.
+`#/astrometria/<id>`, con un botón en el visor y en el proyecto (`vista-astrometria.js`):
+
+- **¿Qué hay cerca del centro?** Se escribe y se elige de la lista (`objetos.js`). Los objetos
+  salen de `objetos-cielo.js`, que genera `tools/objetos-cielo.py` a partir de los datos de
+  anotación de Siril: los 110 Messier, 336 estrellas con nombre y las 88 constelaciones
+  (a Siril le faltaba Libra). Añade los nombres en español (Nebulosa de Orión, Sirio, Cruz del
+  Sur, Can Mayor…) y 18 objetos muy fotografiados fuera de Messier, sobre todo australes: las
+  Nubes de Magallanes, Carina, Omega Centauri, 47 Tucanae, el Joyero, las Tres Marías, el
+  centro de la Vía Láctea… La búsqueda no distingue acentos ni mayúsculas, entiende «m 42»,
+  «ngc 224», «α Ori» y palabras sueltas, y en inglés da los nombres en inglés. La prueba de
+  textos comprueba que el módulo generado está al día.
+- **Cámara**: `exif.js` lee `FocalLengthIn35mmFilm` (y la marca y el modelo) del EXIF de la
+  primera toma de luz, en JPEG y en TIFF/DNG. Si está, la cámara sale marcada. Si no, se
+  elige 0,6×, 1×, 3× o 5× (como en la app de cámara) o se escribe la focal.
+- **Resolver**: con los catálogos de G1 (si faltan, lo dice y lleva a Ajustes), los pasos de
+  `planResolver` y el progreso («Paso 1 de 2…»). Si Siril no encuentra la solución, lo explica
+  y dice qué revisar. La solución (centro, escala, campo, giro y a cuántos grados estaba el
+  objeto elegido) y el WCS quedan en `astrometria.json` del proyecto. `resultado.fit` no se
+  toca: Siril guarda un FITS temporal del que se lee la cabecera, y se borra. Si el resultado
+  se vuelve a procesar, avisa de que la solución es vieja.
+
+Pruebas:
+
+- 5 pruebas unitarias × 2 de la búsqueda y del EXIF (JPEG y DNG fabricados en la prueba).
+- Final de `tools/test-astrometria-web.sh`, con el motor real: un proyecto con la foto de la
+  cámara principal como resultado y una luz con el EXIF de un S24 Ultra. La pantalla marca
+  1× (23 mm), se busca «betel» y se resuelve en 3 s. Muestra el centro exacto y deja el WCS
+  en `astrometria.json`. Al recargar, la solución sigue.
+- Capturas en los cuatro modos: sin catálogos, buscar, fallo explicado y resuelta, y la
+  resuelta en inglés.
+
+## Pendiente
 - Fotos de 4000 × 3000: la distorsión en píxeles se duplica; quizá resolver a mitad de
   tamaño y escalar el WCS.
 - El gran angular (0,6×, 120° de campo) no está probado: la proyección gnómica de la foto

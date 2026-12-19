@@ -166,6 +166,7 @@ export function iniciarVisor(almacen) {
     Object.assign($('visor-datos'), { textContent: '', title: '' });
     $('visor-editar').hidden = true;
     $('visor-exportar').hidden = true;
+    $('visor-astrometria').hidden = true;
     pintar();
   }
 
@@ -232,6 +233,7 @@ export function iniciarVisor(almacen) {
     datos.title = resumen?.largo ?? '';
     Object.assign($('visor-editar'), { href: `#/editar/${encodeURIComponent(nuevo)}`, hidden: false });
     Object.assign($('visor-exportar'), { href: `#/exportar/${encodeURIComponent(nuevo)}`, hidden: false });
+    Object.assign($('visor-astrometria'), { href: `#/astrometria/${encodeURIComponent(nuevo)}`, hidden: false });
     encuadre = new Encuadre({ ancho, alto, factor: ancho / original[0], dpr: devicePixelRatio || 1 });
     medir();
     marco.dataset.listo = 'si';

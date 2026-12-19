@@ -87,6 +87,13 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     (`planResolver`), primero un recorte central y luego la foto entera con el centro hallado
     (`pasoFinal`). `leerSolucion` entiende el registro de Siril; `leerWcs`, la cabecera FITS
     guardada (TAN con SIP), y `pixelACielo`/`cieloAPixel` pasan de una a otra para anotar.
+    `vista-astrometria.js` (G2b) es la pantalla **Astrometría** (`#/astrometria/<id>`, desde el
+    visor o el proyecto): el objeto cerca del centro se busca con `objetos.js` (sin acentos,
+    «m 42», «α Ori»; en inglés, nombres en inglés) en `objetos-cielo.js`, que genera
+    `tools/objetos-cielo.py` (no editar a mano). La cámara sale del EXIF de la primera luz con
+    `exif.js` (`FocalLengthIn35mmFilm`, JPEG y TIFF/DNG) o se elige. Resuelve con los catálogos
+    de G1 y guarda la solución y el WCS en `astrometria.json` del proyecto (resultado.fit no se
+    toca).
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:

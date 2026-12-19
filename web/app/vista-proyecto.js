@@ -77,6 +77,7 @@ export function iniciarProyecto(almacen) {
       Object.assign($('ir-visor'), { href: `#/visor/${encodeURIComponent(id)}`, hidden: !hayResultado });
       Object.assign($('ir-editar'), { href: `#/editar/${encodeURIComponent(id)}`, hidden: !hayResultado });
       Object.assign($('ir-exportar'), { href: `#/exportar/${encodeURIComponent(id)}`, hidden: !hayResultado });
+      Object.assign($('ir-astrometria'), { href: `#/astrometria/${encodeURIComponent(id)}`, hidden: !hayResultado });
       document.title = `Siril · ${p.nombre}`;
       pintarTomas(p, listas);
     } catch (e) {
@@ -92,6 +93,7 @@ export function iniciarProyecto(almacen) {
       $('ir-visor').hidden = true;
       $('ir-editar').hidden = true;
       $('ir-exportar').hidden = true;
+      $('ir-astrometria').hidden = true;
       $('nota-procesar').hidden = true;
       elegidas.clear();
       pintarSeleccion();

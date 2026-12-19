@@ -776,6 +776,11 @@ async function flujoIngles(pagina, pref, tema) {
   await revisar('editar', IMAGEN);
   await vista(`#/exportar/${ids.ple}`, 'exportar', () => pagina.waitForSelector('#exportar-cuerpo[data-listo="si"]', { state: 'attached' }));
   await revisar('exportar');
+  await vista(`#/astrometria/${ids.ple}`, 'astrometria', () => pagina.waitForSelector('#astrometria-solucion:not([hidden])'));
+  igualTexto(await pagina.$$eval('#astrometria-solucion dt', (l) => l.map((x) => x.textContent)),
+    ['Centre', 'Scale', 'Field', 'North rotation', 'Starting from'], 'inglés: astrometría resuelta');
+  comprobar((await pagina.textContent('#astrometria-solucion')).includes('M45 · Pleiades, 0.1° from the centre'), 'inglés: objeto con su nombre en inglés');
+  await revisar('astrometria');
   await vista(`#/procesar/${ids.vacio}`, 'procesar', () => pagina.waitForFunction(() =>
     document.getElementById('procesar-nombre').textContent === 'Sin tomas' &&
     document.getElementById('procesar-avisos').textContent.includes('At least 2')));
@@ -939,6 +944,81 @@ async function flujoCatalogos(pagina, pref, tema) {
   await pagina.click('#catalogos-borrar');
   await esperarEstado('Sin descargar');
   igualTexto([await enOpfs(), await pagina.isHidden('#catalogos-aviso')], [[], true], 'catálogos: borrados');
+}
+
+// ── Astrometría (G2b): la pantalla con el motor simulado. Sin catálogos, el aviso; con los
+// catálogos falsos, buscar el objeto, la cámara y un fallo de Siril explicado; resuelta, con
+// un astrometria.json ya guardado (la resolución de verdad, en tools/test-astrometria-web.sh) ──
+async function flujoAstrometria(pagina, pref, tema) {
+  const ple = await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    return (await new Proyectos(await AlmacenOpfs.abrir()).listar()).find((p) => p.nombre === 'Pléyades').id;
+  });
+  const abrir = async () => {
+    await pagina.goto(`${url}#/astrometria/${ple}`);
+    await pagina.reload();   // con la misma dirección, goto no recarga
+    await pagina.waitForSelector('.vista[data-vista="astrometria"]:not([hidden]):not([data-mirando])', { state: 'attached' });
+    await pagina.waitForSelector('#estado-motor[data-estado="listo"]');
+  };
+  // desde el visor
+  await pagina.goto(`${url}#/visor/${ple}`);
+  await pagina.waitForSelector('#visor-astrometria:not([hidden])');
+  await pagina.click('#visor-astrometria');
+  await pagina.waitForSelector('.vista[data-vista="astrometria"]:not([hidden]):not([data-mirando])', { state: 'attached' });
+  // sin catálogos (flujoCatalogos los borró): aviso y sin poder resolver
+  await pagina.waitForSelector('#astrometria-catalogos:not([hidden])');
+  igualTexto([await pagina.textContent('#astrometria-nombre'), await pagina.textContent('#astrometria-exif'), await pagina.isDisabled('#astrometria-resolver')],
+    ['Pléyades', 'La foto no dice su focal: elige la cámara con la que la sacaste.', true], 'astrometría: sin catálogos ni focal');
+  await capturar(pagina, `${pref}-astrometria-sin-catalogos`, tema);
+
+  // con los catálogos (falsos): buscar, elegir y la cámara
+  await pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const { descargarCatalogos } = await import('./catalogos.js');
+    await descargarCatalogos({ almacen: await AlmacenOpfs.abrir(), base: new URL('../catalogos/', location.href) });
+  });
+  await abrir();
+  await pagina.fill('#astrometria-buscar', 'pley');
+  igualTexto(await pagina.$$eval('#astrometria-sugerencias button span', (l) => l.map((x) => x.textContent)),
+    ['M45 · Pléyades', 'Pléyades del Sur'], 'astrometría: buscar «pley»');
+  await pagina.click('#astrometria-camaras button:nth-child(3)');
+  igualTexto(await pagina.inputValue('#astrometria-focal'), '67', 'astrometría: la cámara pone la focal');
+  await capturar(pagina, `${pref}-astrometria-buscar`, tema);
+  await pagina.click('#astrometria-sugerencias button');
+  igualTexto([await pagina.textContent('#astrometria-elegido'), await pagina.isDisabled('#astrometria-resolver')],
+    ['Centro aproximado: M45 · Pléyades03h 47m 24s · +24° 07′ 00″', false], 'astrometría: objeto elegido');
+  // Siril no encuentra la solución
+  await pagina.evaluate(() => SirilSimulado.fallarEn(/^platesolve/,
+    ['Plate solving failed: Siril near solver could not find a solution over the search radius (10.0 deg)']));
+  await pagina.click('#astrometria-resolver');
+  await pagina.waitForSelector('#astrometria-error:not([hidden])');
+  igualTexto([await pagina.textContent('#astrometria-error-titulo'), (await pagina.textContent('#astrometria-error-ayuda')).slice(0, 48),
+    await pagina.textContent('#astrometria-error-detalle')],
+  ['No se encontró qué parte del cielo es.', 'Comprueba que M45 · Pléyades esté cerca del cent',
+    'Plate solving failed: Siril near solver could not find a solution over the search radius (10.0 deg)'],
+  'astrometría: fallo explicado');
+  const lineas = await pagina.evaluate(() => SirilSimulado.lineas);
+  comprobar(lineas.some((l) => /^set core\.catalogue_tycho2=\/opfs\/catalogos\//.test(l)) &&
+    lineas.some((l) => l === `platesolve 56.8500,24.1167 -focal=67.00 -pixelsize=30.000 -nocrop -radius=10.0`) && lineas.includes("crop 113 75 974 650"), "astrometría: catálogos, recorte central y platesolve con la focal elegida");
+  await capturar(pagina, `${pref}-astrometria-error`, tema);
+
+  // resuelta: una solución guardada (la del Pléyades de tools/test-catalogos-web.sh: 20″/px)
+  await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    const r = await al.archivo(`proyectos/${id}/resultado.fit`);
+    await al.escribir(`proyectos/${id}/astrometria.json`, JSON.stringify({
+      version: 1, fecha: '2026-12-14T21:00:00.000Z', objeto: 'm:M45', focal35: 67, tamano: [1200, 800], resultadoModificado: r.lastModified, ms: 2100,
+      solucion: { ra: 56.75, dec: 24.12, segundos: 20.02, giro: 3.4, campo: [6.673, 4.449] },
+      wcs: { crpix: [600.5, 400.5], crval: [56.75, 24.12], cd: [[-0.00556, 0], [0, 0.00556]], a: null, b: null, ap: null, bp: null },
+    }));
+  }, ple);
+  await abrir();
+  await pagina.waitForSelector('#astrometria-solucion:not([hidden])');
+  igualTexto(await pagina.$$eval('#astrometria-solucion dd', (l) => l.map((x) => x.textContent)),
+    ['03h 47m 00s · +24° 07′ 12″', '20,02″ por píxel', '6,7° × 4,4°', '3,4°', 'M45 · Pléyades, a 0,1° del centro'], 'astrometría: resuelta');
+  await capturar(pagina, `${pref}-astrometria-resuelta`, tema);
 }
 
 // ── Visor (E9): gestos de verdad sobre el resultado de Pléyades ──────────────
@@ -1376,6 +1456,7 @@ try {
       await flujoExportar(pagina, pref, tema);
       await flujoAjustes(pagina, pref, tema);
       await flujoCatalogos(pagina, pref, tema);
+      await flujoAstrometria(pagina, pref, tema);
       // antes que los estados: «motor detenido» deja Pléyades sin resultado
       if (pref === 'movil-oscuro') await flujoIngles(pagina, pref, tema);
       await flujoEstados(pagina, pref, tema);
