@@ -107,6 +107,9 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     En Editar (G4b), la tarjeta «Nitidez» (No / Richardson-Lucy / Wiener, PSF de las estrellas o
     gaussiana) afina la copia de la vista previa una vez y el resultado al aplicar, con barra de
     progreso y «Cancelar».
+  - Reducción de ruido (G5): `ruido.js` da el comando `denoise` (NL-Bayes) de cada preajuste
+    (Suave, Media, Fuerte; «Más detalle» con DA3D) y lee lo que escribe Siril: el ruido antes y
+    después, o el fallo, y el ruido del fondo de `bgnoise`.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:

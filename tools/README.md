@@ -169,6 +169,11 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   el progreso llega a la página, y cancelar a mitad para enseguida sin tocar la imagen.
   Y (G4b) desde la pantalla Editar: la tarjeta «Nitidez» con Richardson-Lucy en la vista previa
   y al aplicar (`editado.fit` igual que siril-cli), y cancelar «Aplicar» y la vista previa.
+- `test-ruido-web.sh` + `test-ruido-web.mjs` (G5): la reducción de ruido con el motor wasm sobre
+  la imagen de referencia de A4, con cada preajuste (Suave, Media, Fuerte y Media con DA3D).
+  Cada uno tiene que bajar el ruido del fondo (`bgnoise`) sin ensanchar las estrellas, y dar lo
+  mismo que siril-cli con los mismos hilos: ruido al 1 % y píxeles a 2e-3 como mucho, con la luz
+  conservada. También: el progreso llega a la página, y cancelar a mitad para sin tocar la imagen.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy

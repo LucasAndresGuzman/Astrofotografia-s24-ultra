@@ -41,6 +41,7 @@ const MODULOS = [
   ['anotaciones', 'anotaciones de la astrometría (G2c)', 'anotaciones.prueba.js'],
   ['color', 'color fotométrico (G3)', 'color.prueba.js'],
   ['deconvolución', 'deconvolución (G4)', 'deconvolucion.prueba.js'],
+  ['ruido', 'ruido (G5)', 'ruido.prueba.js'],
 ];
 const enNode = [];
 for (const [, titulo, archivo] of MODULOS) {
