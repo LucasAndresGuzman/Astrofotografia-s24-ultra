@@ -199,6 +199,19 @@
           : `Multiplicative Richardson-Lucy deconvolution: alpha=0.000, iters=${iters}, No regularization`));
         reg.push(this.#registro('Deconvolution succeeded.'));
       }
+      // ruido (G5b): lo que escriben denoise y bgnoise (queda el 31 % del ruido, como Media)
+      if (orden === 'load') this.limpia = false;
+      if (orden === 'denoise') {
+        this.limpia = true;
+        const mod = args.find((a) => a.startsWith('-mod='))?.slice(5) ?? '1';
+        for (const t of ['NL-Bayes Denoising: processing...', 'Cosmetic correction: enabled, Suppress artefacts: disabled',
+          'NL-Bayes auto parametrisation: measured background noise level is 5.778e-03', 'NL-Bayes output: measured background noise level is 8.817e-04',
+          `NL-Bayes denoise (mod=${Number(mod).toFixed(3)}, CC enabled)`, 'NL-Bayes Denoising succeeded.']) reg.push(this.#registro(t));
+      }
+      if (orden === 'bgnoise') {
+        const bg = this.limpia ? '118.763 (1.812e-03)' : '378.640 (5.778e-03)';
+        for (let c = 0; c < 3; c++) reg.push(this.#registro(`Background noise value (channel: #${c}): ${bg}`));
+      }
       // color fotométrico (G3b): lo que escribe pcc de Siril, con factores fijos
       if (orden === 'pcc') {
         for (const t of ['Photometric color calibration using 412 stars.', 'After renormalization, the following coefficients are applied',

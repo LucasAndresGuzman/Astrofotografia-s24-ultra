@@ -4,6 +4,8 @@
 // y la imagen, que se sube a CARPETA para que tools/test-ruido-web.sh la compare con siril-cli.
 // Además: el progreso llega a la página mientras trabaja, y cancelar a mitad deja la imagen sin
 // tocar. NL-Bayes reparte la imagen en trozos según los hilos: setcpu 4, igual que siril-cli.
+// G5b: lo mismo desde la tarjeta Ruido de Editar (vista previa, «Aplicar» y «Cancelar»); el
+// editado.fit se sube para compararlo con siril-cli, con los mismos hilos que usó la app.
 //   node tools/test-ruido-web.mjs URL CARPETA      (lo lanza tools/test-ruido-web.sh)
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createRequire } from 'node:module';
@@ -126,6 +128,114 @@ try {
     tras && `ruido ${media(tras).toExponential(3)}, como la primera vez`);
   resultados.cancelada = { ...c, leido: cancelada };
   await pagina.evaluate(() => window.motor.cerrar());
+
+  // ── G5b: la tarjeta Ruido de Editar, con el motor de la app ──
+  console.log('== la reducción de ruido desde Editar (G5b)');
+  const idProyecto = await pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const { Proyectos } = await import('/app/proyectos.js');
+    const al = await AlmacenOpfs.abrir();
+    const p = await new Proyectos(al).crear('Referencia A4');
+    await al.escribir(`proyectos/${p.id}/resultado.fit`, new Uint8Array(await (await fetch('/datos/ref.fit')).arrayBuffer()));
+    return p.id;
+  });
+  await pagina.goto(`${url}/app/index.html#/editar/${idProyecto}`);
+  await pagina.waitForSelector('#editar-previa[data-listo="si"]', { timeout: 120_000 });
+  const tarjeta = '#editar-paso-ruido';
+  const listo = async () => {
+    await pagina.waitForSelector(`${tarjeta}[data-estado="lista"], ${tarjeta}[data-estado="fallo"], ${tarjeta}[data-estado="no"]`, { timeout: 180_000 });
+    await pagina.waitForSelector('#editar-previa[data-listo="si"]', { timeout: 120_000 });
+  };
+  const leerTarjeta = () => pagina.evaluate(() => ({
+    estado: document.getElementById('editar-paso-ruido').dataset.estado,
+    texto: document.getElementById('editar-ruido-estado').textContent,
+    comandos: document.getElementById('editar-comandos').textContent,
+    error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText,
+    progreso: !document.getElementById('editar-progreso').hidden,
+  }));
+  // ruido Media: vista previa y «Aplicar» al resultado entero (se compara con siril-cli)
+  let t1 = Date.now();
+  await pagina.click('#editar-ruido-metodo [data-valor="media"]');
+  const vioProgreso = await pagina.waitForSelector('#editar-progreso:not([hidden])', { timeout: 10_000 }).then(() => true, () => false);
+  await listo();
+  const media1 = await leerTarjeta();
+  const queda1 = Number(/Queda el (\d+) %/.exec(media1.texto)?.[1]);
+  ok(media1.estado === 'lista' && queda1 > 20 && queda1 < 60 && media1.comandos.startsWith('denoise -mod=0.8\n') && !media1.progreso,
+    'Media en la vista previa', media1.error ?? `${media1.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
+  ok(vioProgreso, 'la barra de progreso se ve mientras quita el ruido');
+  t1 = Date.now();
+  await pagina.click('#editar-aplicar');
+  await pagina.waitForSelector('#editar-resultado[data-aplicados="1"], #editar-error:not([hidden])', { timeout: 180_000 });
+  const aplicado = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const { motorActual } = await import('/app/motor-compartido.js');
+    const al = await AlmacenOpfs.abrir();
+    const ed = JSON.parse(await al.leerTexto(`proyectos/${id}/edicion.json`));
+    const f = await al.archivo(`proyectos/${id}/editado.fit`);
+    const subida = (await fetch('/subida/web-editar.fit', { method: 'PUT', body: await f.arrayBuffer() })).ok;
+    return { ed, fecha: f.lastModified, subida, texto: document.getElementById('editar-resultado').textContent,
+      hilos: (await motorActual().memoria()).hilos,
+      error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText };
+  }, idProyecto);
+  ok(!aplicado.error && aplicado.subida && aplicado.ed.aplicado?.comandos?.[0] === 'denoise -mod=0.8',
+    'aplicado al resultado con el ruido', aplicado.error ?? `${aplicado.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s, ${aplicado.hilos} hilos)`);
+  resultados.editar = { comandos: aplicado.ed.aplicado?.comandos ?? [], hilos: aplicado.hilos };
+
+  // con nitidez Wiener: el ruido va después. Wiener triplica el ruido del fondo y le da
+  // estructura (anillos), y NL-Bayes quita menos (siril-cli igual: con Media queda el 72 % en la
+  // copia de 1024 px, frente al 43 % sin nitidez)
+  t1 = Date.now();
+  await pagina.click('#editar-nitidez-metodo [data-valor="wiener"]');
+  await listo();
+  const media2 = await leerTarjeta();
+  const queda2 = Number(/Queda el (\d+) %/.exec(media2.texto)?.[1]);
+  ok(media2.estado === 'lista' && queda2 > 50 && queda2 < 90 && media2.comandos.startsWith('makepsf stars -sym\nwiener -alpha=500\ndenoise -mod=0.8\n'),
+    'con nitidez Wiener: el ruido va después y quita menos', media2.error ?? `${media2.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
+
+  // «Más detalle» (DA3D, lento): se ve el progreso y se cancela la vista previa → sin ruido
+  await pagina.check('#editar-ruido-detalle');
+  await pagina.waitForFunction(() => !document.getElementById('editar-progreso').hidden &&
+    /ruido/.test(document.getElementById('editar-progreso-texto').textContent), null, { timeout: 120_000 });
+  // NL-Bayes tarda un segundo en la copia; DA3D, más de 20: se cancela en DA3D
+  await pagina.waitForTimeout(3000);
+  const conProgreso = await pagina.textContent('#editar-progreso-texto');
+  await pagina.click('#editar-cancelar');
+  await listo();
+  const quitada = await pagina.evaluate(() => ({
+    estado: document.getElementById('editar-paso-ruido').dataset.estado,
+    aviso: document.getElementById('editar-resultado').textContent,
+    elegido: document.querySelector('#editar-ruido-metodo [aria-pressed="true"]')?.dataset.valor,
+    nitidez: document.querySelector('#editar-nitidez-metodo [aria-pressed="true"]')?.dataset.valor,
+  }));
+  ok(quitada.estado === 'no' && quitada.elegido === 'no' && quitada.nitidez === 'wiener' && quitada.aviso === 'Reducción de ruido cancelada.',
+    'cancelar la vista previa: el ruido se quita y la nitidez sigue', `${conProgreso} → ${quitada.aviso}`);
+
+  // cancelar «Aplicar» a mitad: Media con más detalle (DA3D en el resultado entero)
+  t1 = Date.now();
+  await pagina.click('#editar-ruido-metodo [data-valor="media"]');
+  await listo();
+  const media3 = await leerTarjeta();
+  ok(media3.estado === 'lista' && media3.comandos.includes('denoise -mod=0.8 -da3d'), 'Media con más detalle en la vista previa',
+    media3.error ?? `${media3.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
+  await pagina.click('#editar-aplicar');
+  // Wiener y NL-Bayes tardan unos 2,5 s en el resultado entero; DA3D, más de 20: se cancela en DA3D
+  await pagina.waitForFunction(() => !document.getElementById('editar-progreso').hidden &&
+    document.getElementById('editar-progreso-texto').textContent.startsWith('Aplicando'), null, { timeout: 60_000 });
+  await pagina.waitForTimeout(5000);
+  ok(!(await pagina.isHidden('#editar-progreso')), 'aplicando con más detalle: sigue trabajando a los 5 s', await pagina.textContent('#editar-progreso-texto'));
+  t1 = Date.now();
+  await pagina.click('#editar-cancelar');
+  await pagina.waitForFunction(() => document.getElementById('editar-resultado').textContent.startsWith('Cancelado'), null, { timeout: 30_000 });
+  const trasCancelar = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    const ed = JSON.parse(await al.leerTexto(`proyectos/${id}/edicion.json`));
+    return { fecha: (await al.archivo(`proyectos/${id}/editado.fit`)).lastModified, comandos: ed.aplicado.comandos,
+      aplicados: document.getElementById('editar-resultado').dataset.aplicados, progreso: !document.getElementById('editar-progreso').hidden,
+      aplicar: !document.getElementById('editar-aplicar').disabled };
+  }, idProyecto);
+  ok(trasCancelar.fecha === aplicado.fecha && trasCancelar.aplicados === '1' && trasCancelar.comandos.includes('denoise -mod=0.8') && !trasCancelar.progreso && trasCancelar.aplicar,
+    'cancelar «Aplicar»: para y editado.fit no cambia', `en ${((Date.now() - t1) / 1000).toFixed(1)} s`);
 
   fs.writeFileSync(path.join(carpeta, 'resultados-web.json'), JSON.stringify({ ruido0, fwhm0, casos: resultados }, null, 1));
   ok(!errores.length, 'sin errores de JavaScript', errores.join(' | '));

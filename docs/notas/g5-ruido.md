@@ -83,8 +83,71 @@ los píxeles de la referencia:
 Por eso «Más detalle» tiene que avisar de que tarda, y la vista previa (copia de 1024 px) es
 lo que hace usable la opción.
 
+## G5b: la tarjeta «Ruido» en Editar
+
+Una tarjeta nueva entre Nitidez y Estirado: la reducción de ruido va sobre la imagen lineal,
+después de afinar las estrellas.
+- **Preajustes**: No / Suave / Media / Fuerte.
+- **«Más detalle»**: una casilla que añade DA3D, con el aviso de que tarda unas 20 veces más.
+
+`edicion.js` añade el paso `ruido` a `PASOS`, marcado `base: true`. `comandosLimpieza()` da el
+`denoise`, y el resumen dice «Reducción de ruido media · más detalle».
+
+**Vista previa.** Como la nitidez, se hace una sola vez al preparar la copia reducida:
+
+`load resultado` → `pcc` → `resample -maxdim=1024` → `makepsf` + `rl`/`wiener` → `bgnoise` → `denoise` → `bgnoise` → `save edicion-base`
+
+Los dos `bgnoise` tardan milisegundos. Sirven para que la tarjeta diga cuánto ruido queda:
+«Queda el 43 % del ruido del fondo; 1,2 s en la vista previa». El ruido que escribe NL-Bayes
+no sirve para eso: lo mide con la imagen recortada a [0, 1] y antes de mezclar con `-mod`.
+
+Mientras trabaja:
+- la barra dice «Quitando el ruido de la vista previa»;
+- «Cancelar» quita la reducción de ruido («Reducción de ruido cancelada.») y deja la nitidez.
+
+En «Aplicar» van la nitidez, el ruido y la edición, con la misma barra y el mismo «Cancelar».
+
+**Ruido y nitidez.** La nitidez Wiener triplica el ruido del fondo (en la copia de 1024 px,
+3,8e-3 → 1,25e-2) y le da estructura: anillos alrededor de los detalles. NL-Bayes quita mucho
+menos de ese ruido:
+
+| En la copia de la vista previa | Media | Fuerte |
+|---|---|---|
+| Sin nitidez | queda el 43 % | — |
+| Con Richardson-Lucy (10 iteraciones; el ruido sube un 15 %) | queda el 56 % | — |
+| Con Wiener (el ruido se triplica) | queda el 72 % | queda el 65 % |
+
+Medido con siril-cli; el motor wasm da lo mismo (72 % en la prueba). La tarjeta lo enseña, así
+que se ve el efecto de combinar las dos. Con ruido, mejor Richardson-Lucy que Wiener.
+
+**NL-Bayes es muy sensible a cambios minúsculos.** En el propio siril-cli, perturbar la
+entrada ±1e-6 cambia el resultado hasta 1e-2 en algunos sitios (media 4,7e-5): cambia qué
+trozos considera parecidos. Por eso:
+- después de una deconvolución, el motor wasm y siril-cli no coinciden píxel a píxel. La FFT
+  redondea distinto en cada uno (~1e-6), y NL-Bayes lo amplifica;
+- sin nada antes, coinciden (G5a: 1e-8).
+
+La prueba compara «Aplicar» con el ruido solo, y de la combinación comprueba el orden y el
+efecto.
+
+**Prueba con el motor real** (G5b en `tools/test-ruido-web.sh`, también en CI): un proyecto con
+la imagen de referencia como resultado. Desde la pantalla:
+
+| Paso | Resultado |
+|---|---|
+| Media en la vista previa | queda el 43 %, 1,2 s; se ve la barra |
+| «Aplicar» | 3,7 s; `editado.fit` igual que siril-cli (`denoise -mod=0.8` → `autostretch`, con los mismos hilos que el motor de la app): diferencia máxima 6e-8 |
+| Con nitidez Wiener | comandos `makepsf` → `wiener` → `denoise`; queda el 72 % |
+| «Más detalle» y cancelar la vista previa | el ruido vuelve a «No»; la nitidez sigue |
+| Media con más detalle | 31 s en la vista previa de 1024 px |
+| Cancelar «Aplicar» con DA3D | para en 0,1 s; `editado.fit` no cambia |
+
+Capturas: `*-editar-ruido` en los 4 modos, con el motor simulado, que escribe lo mismo que
+`denoise` y `bgnoise`. Las demás capturas de Editar crecen por la tarjeta nueva.
+
+**G5 completo.** Hecho cuando: prueba con la imagen de referencia. Cumplido: la reducción de
+ruido del motor wasm es igual que la de siril-cli, sola (G5a) y desde Editar (G5b).
+
 ## Pendiente
-- G5b: la tarjeta «Ruido» en Editar, después de Nitidez (sobre la imagen lineal): No / Suave /
-  Media / Fuerte y «Más detalle (lento)». En la copia de la vista previa y al aplicar, con
-  progreso y «Cancelar», como la nitidez. Prueba con el motor real frente a siril-cli.
-- Ver por qué DA3D va 6 veces más lento en wasm (¿FFTW sin SIMD, planes por parche?).
+- Ver por qué DA3D va 6 veces más lento en wasm (¿FFTW sin SIMD, planes por parche?). En una
+  foto de 12 MP, «Más detalle» puede pasar de 5 minutos.

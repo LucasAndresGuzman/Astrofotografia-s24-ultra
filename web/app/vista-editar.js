@@ -22,13 +22,17 @@
 // así que se hace al preparar la copia reducida (después de reducirla, con la FWHM de la PSF
 // gaussiana a escala) y al aplicar, no en cada vista previa. Mientras trabaja se ve el progreso
 // de Siril y se puede cancelar; si se sale de la pantalla, sigue en segundo plano.
+// Ruido (G5b): la reducción de ruido (denoise, NL-Bayes) es otro paso de base, después de la
+// nitidez y con su mismo progreso y «Cancelar». En la vista previa se mide además el ruido del
+// fondo que queda (bgnoise), para enseñarlo.
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
-import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, comandosNitidez, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
+import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
 import { estadoCatalogos, comandosCatalogos } from './catalogos.js';
 import { cabeceraFits } from './clasificar.js';
 import { leerPcc } from './color.js';
 import { leerPsf, leerAplicada } from './deconvolucion.js';
+import { leerRuido, leerBgnoise } from './ruido.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
 import { pintarFallo } from './errores.js';
@@ -59,7 +63,7 @@ export function iniciarEditar(almacen) {
   let nAplicados = 0;        // veces que se aplicó al resultado (para las pruebas)
   let error = null;          // {titulo, detalle}
   let aplicado = null;       // texto del último «Aplicar» en esta visita
-  let trabajo = null;        // lo largo que está haciendo el motor: {que: 'nitidez'|'aplicar', fraccion, texto}
+  let trabajo = null;        // lo largo que está haciendo el motor: {que: 'nitidez'|'ruido'|'aplicar', fraccion, texto}
   let cancelando = false;    // se pidió cancelar: los comandos que falten no se mandan
   let aviso = null;          // texto tras cancelar
 
@@ -81,7 +85,8 @@ export function iniciarEditar(almacen) {
   const visible = () => vistaActual() === 'editar';
   const pccActivo = () => calibracion === 'pcc' && Boolean(pccPosible?.ok);
   const nitidez = () => paso('nitidez');
-  const claveBase = () => `${id}|${pccActivo() ? 'pcc' : 'no'}|${JSON.stringify(nitidez())}`;
+  const ruido = () => paso('ruido');
+  const claveBase = () => `${id}|${pccActivo() ? 'pcc' : 'no'}|${JSON.stringify(nitidez())}|${JSON.stringify(ruido())}`;
   const baseLista = () => Boolean(base && base.clave === claveBase());
   const tres = (x) => x.toFixed(3).replace('.', ',');
 
@@ -94,7 +99,7 @@ export function iniciarEditar(almacen) {
   const NOMBRES = { humano: t('Luminancia'), par: t('Luminancia par'), independiente: t('Por canal'),
     todos: 'RGB', luminancia: t('Luminancia'), saturacion: t('Saturación'), estrellas: t('De las estrellas'), gauss: t('Gaussiana') };
 
-  const VACIO = { fondo: t('El fondo se deja como está.'), nitidez: t('Las estrellas se dejan como están.') };
+  const VACIO = { fondo: t('El fondo se deja como está.'), nitidez: t('Las estrellas se dejan como están.'), ruido: t('El ruido se deja como está.') };
 
   function construirControles(paso) {
     const m = catalogo(paso);
@@ -136,7 +141,7 @@ export function iniciarEditar(almacen) {
     opciones.filter(([, o]) => o.primero).forEach(opcion);
     Object.entries(m.parametros).forEach(deslizador);
     opciones.filter(([, o]) => !o.primero).forEach(opcion);
-    if (!Object.keys(m.parametros).length && VACIO[paso]) {
+    if (metodos[paso] === 'no' && VACIO[paso]) {
       filas.push(Object.assign(document.createElement('p'), { className: 'nota', textContent: VACIO[paso] }));
     }
     $(`${pre}-controles`).replaceChildren(...filas);
@@ -211,7 +216,7 @@ export function iniciarEditar(almacen) {
   function pintar() {
     let comandos = '';
     try {
-      comandos = [...comandosCalibracion({ metodo: pccActivo() ? 'pcc' : 'no' }), ...comandosNitidez(nitidez()), ...comandosEdicion(edicion())].join('\n');
+      comandos = [...comandosCalibracion({ metodo: pccActivo() ? 'pcc' : 'no' }), ...comandosNitidez(nitidez()), ...comandosLimpieza(ruido()), ...comandosEdicion(edicion())].join('\n');
     } catch (e) { comandos = e.message; }
     $('editar-comandos').textContent = comandos;
     const motor = motorActual();
@@ -226,7 +231,8 @@ export function iniciarEditar(almacen) {
     $('editar-aplicar').disabled = !listo || aplicando || calculando || Boolean(motivo);
     $('editar-aplicar').textContent = aplicando ? t('Aplicando…') : t('Aplicar al resultado');
     $('editar-calculando').hidden = !(calculando || (pendiente && listo)) && listo;
-    $('editar-calculando').textContent = listo ? t('Calculando…') : trabajo?.que === 'nitidez' ? t('Afinando las estrellas…') : t('Preparando la vista previa…');
+    $('editar-calculando').textContent = listo ? t('Calculando…') : trabajo?.que === 'nitidez' ? t('Afinando las estrellas…')
+      : trabajo?.que === 'ruido' ? t('Quitando el ruido…') : t('Preparando la vista previa…');
     $('editar-estado').textContent = !listo ? '' : base.previa[0] < base.dim[0]
       ? t('Vista previa reducida a {a}×{b}; «Aplicar» trabaja con el resultado entero ({ancho}×{alto}).',
         { a: base.previa[0], b: base.previa[1], ancho: base.dim[0], alto: base.dim[1] })
@@ -250,6 +256,7 @@ export function iniciarEditar(almacen) {
       pintarCurva();
       pintarPcc(listo);
       pintarNitidez(listo);
+      pintarRuido(listo);
     }
     pintarProgreso();
   }
@@ -263,7 +270,7 @@ export function iniciarEditar(almacen) {
     const f = trabajo.fraccion >= 0 ? Math.min(1, trabajo.fraccion) : 0;
     $('editar-barra').style.width = trabajo.fraccion >= 0 ? `${Math.round(f * 100)}%` : '';
     $('editar-barra').parentElement.classList.toggle('indeterminada', !(trabajo.fraccion >= 0));
-    const que = trabajo.que === 'aplicar' ? t('Aplicando al resultado entero') : t('Afinando las estrellas de la vista previa');
+    const que = { aplicar: t('Aplicando al resultado entero'), ruido: t('Quitando el ruido de la vista previa') }[trabajo.que] ?? t('Afinando las estrellas de la vista previa');
     $('editar-progreso-texto').textContent = [que, trabajo.fraccion >= 0 ? `${Math.round(f * 100)} %` : ''].filter(Boolean).join(' · ');
   }
 
@@ -280,6 +287,22 @@ export function iniciarEditar(almacen) {
     $('editar-nitidez-estado').textContent = texto;
     $('editar-nitidez-estado').hidden = !texto;
     $('editar-paso-nitidez').dataset.estado = n.metodo === 'no' ? 'no' : listo ? 'lista' : baseFallida === claveBase() ? 'fallo' : 'calculando';
+  }
+
+  /** Lo que hizo la reducción de ruido en la copia de la vista previa. */
+  function pintarRuido(listo) {
+    const r = ruido();
+    let texto = '';
+    if (r.metodo !== 'no' && listo && base.ruido) {
+      const b = base.ruido;
+      const s = (b.ms / 1000).toFixed(1).replace('.', ',');
+      texto = b.queda != null
+        ? t('Queda el {p} % del ruido del fondo; {s} s en la vista previa.', { p: Math.round(b.queda * 100), s })
+        : t('{s} s en la vista previa.', { s });
+    }
+    $('editar-ruido-estado').textContent = texto;
+    $('editar-ruido-estado').hidden = !texto;
+    $('editar-paso-ruido').dataset.estado = r.metodo === 'no' ? 'no' : listo ? 'lista' : baseFallida === claveBase() ? 'fallo' : 'calculando';
   }
 
   // ── motor ─────────────────────────────────────────────────────────────────
@@ -370,12 +393,40 @@ export function iniciarEditar(almacen) {
     return { estrellas: psf.estrellas, ms: Math.round(performance.now() - t0) };
   }
 
+  /** La reducción de ruido sobre la imagen cargada. medir: además el ruido del fondo antes y
+   *  después (bgnoise, unos milisegundos; el que escribe NL-Bayes no sirve para comparar: lo mide
+   *  con la imagen recortada a [0, 1] y antes de mezclar con -mod). Devuelve {queda, ms}. */
+  async function limpiar(motor, comandos, propio, medir) {
+    if (!comandos.length) return null;
+    const t0 = performance.now();
+    if (propio.que !== 'aplicar') propio.que = 'ruido';
+    propio.fraccion = -1;
+    trabajo = propio;
+    pintar();
+    const ruidoFondo = async () => {
+      const bg = leerBgnoise((await ejecutar(motor, 'bgnoise')).registro.map((x) => x.texto));
+      return bg ? bg.reduce((a, b) => a + b, 0) / bg.length : null;
+    };
+    const antes = medir ? await ruidoFondo() : null;
+    const r = await ejecutar(motor, comandos[0]);
+    const hecha = leerRuido(r.registro.map((x) => x.texto));
+    if (hecha.error) {
+      const e = new Error(t('la reducción de ruido no terminó'));
+      e.detalle = hecha.error;
+      throw e;
+    }
+    const ms = Math.round(performance.now() - t0);
+    const despues = medir ? await ruidoFondo() : null;
+    return { queda: antes > 0 && despues != null ? despues / antes : null, ms };
+  }
+
   async function preparar(gen) {
     const clave = claveBase();
     if (base?.clave === clave || baseFallida === clave) return;
     if (aplicando) return;
     const pcc = pccActivo();
     const n = nitidez();
+    const rd = ruido();
     const propio = { que: 'nitidez', fraccion: -1, texto: '' };
     cancelando = false;
     const ok = await conMotor(async (motor) => {
@@ -390,20 +441,23 @@ export function iniciarEditar(almacen) {
       }
       // la nitidez, en la copia reducida (la PSF gaussiana, a su escala)
       const afinada = await afinar(motor, comandosNitidez(n, f), propio);
+      // y el ruido, después
+      const limpia = await limpiar(motor, comandosLimpieza(rd), propio, true);
       await ejecutar(motor, 'save edicion-base');
       await ejecutar(motor, 'close');
       if (gen === generacion) {
-        base = { clave, id, dim: dim ?? [0, 0], previa: previa ?? [0, 0], pcc: info, nitidez: afinada };
+        base = { clave, id, dim: dim ?? [0, 0], previa: previa ?? [0, 0], pcc: info, nitidez: afinada, ruido: limpia };
         if (clave === claveBase()) error = null;
       }
     }).catch((e) => {
       if (e.codigo === 'cancelado') {
-        // cancelada la nitidez de la vista previa: se quita y se prepara sin ella
+        // cancelada la nitidez o el ruido de la vista previa: se quita y se prepara sin ello
         if (gen === generacion) {
-          metodos.nitidez = 'no';
-          construirControles('nitidez');
+          const k = propio.que === 'ruido' ? 'ruido' : 'nitidez';
+          metodos[k] = 'no';
+          construirControles(k);
           guardar();
-          aviso = t('Nitidez cancelada.');
+          aviso = k === 'ruido' ? t('Reducción de ruido cancelada.') : t('Nitidez cancelada.');
         }
         return true;
       }
@@ -472,10 +526,11 @@ export function iniciarEditar(almacen) {
   }
 
   async function aplicar() {
-    let comandos, nit;
+    let comandos, nit, limp;
     try {
       comandos = comandosEdicion(edicion());
       nit = comandosNitidez(nitidez());
+      limp = comandosLimpieza(ruido());
     } catch (e) { error = { titulo: e.message, detalle: '' }; pintar(); return; }
     aplicando = true;
     cancelando = false;
@@ -492,6 +547,7 @@ export function iniciarEditar(almacen) {
         const info = pcc ? await medirPcc(motor) : null;
         e.calibracion = info ? { metodo: 'pcc', factores: info.factores, fondo: info.fondo, estrellas: info.estrellas } : { metodo: 'no' };
         await afinar(motor, nit, trabajo);
+        await limpiar(motor, limp, trabajo, false);
         for (const c of comandos) await ejecutar(motor, c);
         // a partir de aquí ya no se cancela: lo que se guarda va entero
         trabajo = null;
@@ -505,7 +561,7 @@ export function iniciarEditar(almacen) {
         aviso = t('El motor estaba ocupado: vuelve a pulsar «Aplicar» cuando termine.');
         return;
       }
-      await guardar({ aplicado: { ...e, comandos: [...comandosCalibracion(e.calibracion), ...nit, ...comandos] } });
+      await guardar({ aplicado: { ...e, comandos: [...comandosCalibracion(e.calibracion), ...nit, ...limp, ...comandos] } });
       aplicado = t('Aplicado al resultado: {pasos}. Guardado como editado.fit; el visor ya lo muestra.', { pasos: resumirEdicion(e).largo });
       nAplicados++;
     } catch (x) {

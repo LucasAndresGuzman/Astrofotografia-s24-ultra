@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { comandosEstirado, comandosEdicion, estiradoPorDefecto, ajustarGht, numero, describir, aValor, aPosicion,
   ESTIRADOS, ErrorEdicion, PASOS, pasoPorDefecto, comandosFondo, comandosColor, comandosCurvas, puntosCurva, splineCurva,
-  resumirEdicion, comandosCalibracion, comandosNitidez } from '../app/edicion.js';
+  resumirEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza } from '../app/edicion.js';
 
 function igual(a, b, que) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
@@ -183,6 +183,23 @@ const casos = {
       ['Fondo automático · suavidad 5', 'Nitidez Richardson-Lucy · 20 iteraciones', 'Asinh · fuerza 50'], 'resumen largo: nitidez antes del estirado');
     igual(resumirEdicion({ ...ed, nitidez: { metodo: 'wiener', psf: 'gauss', fwhm: 2.5 } }).largo.split('; ')[1],
       'Nitidez Wiener · detalle 500 · PSF gaussiana de 2,5 px', 'Wiener con gaussiana');
+  },
+  'ruido: reducción de ruido en la copia base (G5b)'() {
+    igual(PASOS.ruido.base, true, 'paso de base');
+    igual(Object.keys(PASOS), ['fondo', 'nitidez', 'ruido', 'estirado', 'color', 'curvas'], 'después de la nitidez, antes de estirar');
+    igual(comandosLimpieza(pasoPorDefecto('ruido')), [], 'por defecto, sin reducir el ruido');
+    igual(['suave', 'media', 'fuerte'].map((m) => comandosLimpieza(pasoPorDefecto('ruido', m))[0]),
+      ['denoise -mod=0.5', 'denoise -mod=0.8', 'denoise'], 'los tres preajustes');
+    igual(comandosLimpieza({ metodo: 'fuerte', detalle: true }), ['denoise -da3d'], 'más detalle');
+    let fallo = null;
+    try { comandosLimpieza({ metodo: 'media', mezcla: 0.3 }); } catch (e) { fallo = e.codigo; }
+    igual(fallo, 'opcion-desconocida', 'solo los preajustes');
+    const ed = { nitidez: { metodo: 'rl' }, ruido: { metodo: 'media', detalle: true }, estirado: { metodo: 'asinh' } };
+    igual(comandosEdicion(ed), ['asinh -human 50 0'], 'el ruido no entra en los comandos de cada vista previa');
+    igual(resumirEdicion(ed).corto, 'Asinh + nitidez + ruido', 'resumen corto');
+    igual(resumirEdicion(ed).largo.split('; ').map((x) => x.split(' · ')[0]),
+      ['Nitidez Richardson-Lucy', 'Reducción de ruido media', 'Asinh'], 'resumen largo: nitidez, ruido, estirado');
+    igual(resumirEdicion(ed).largo.split('; ')[1], 'Reducción de ruido media · más detalle', 'con más detalle');
   },
 };
 

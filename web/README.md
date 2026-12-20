@@ -110,6 +110,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
   - Reducción de ruido (G5): `ruido.js` da el comando `denoise` (NL-Bayes) de cada preajuste
     (Suave, Media, Fuerte; «Más detalle» con DA3D) y lee lo que escribe Siril: el ruido antes y
     después, o el fallo, y el ruido del fondo de `bgnoise`.
+    En Editar (G5b), la tarjeta «Ruido» (No / Suave / Media / Fuerte, «Más detalle») limpia la
+    copia de la vista previa una vez, dice cuánto ruido queda, y limpia el resultado al aplicar.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:

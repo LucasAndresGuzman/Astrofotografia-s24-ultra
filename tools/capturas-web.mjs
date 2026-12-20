@@ -1341,6 +1341,26 @@ async function flujoEdicion(pagina, pref, tema) {
   await pagina.waitForSelector('#editar-paso-nitidez[data-estado="no"]', { state: 'attached' });
   await previaLista(14);
 
+  // G5b: reducción de ruido, después de la nitidez; se mide el ruido que queda (bgnoise)
+  await lineas();
+  await pagina.click('#editar-ruido-metodo [data-valor="media"]');
+  await pagina.waitForSelector('#editar-paso-ruido[data-estado="lista"]', { state: 'attached' });
+  await previaLista(15);
+  igualTexto([(await lineas()).slice(0, 7), await pagina.textContent('#editar-ruido-estado'),
+    await pagina.$$eval('#editar-ruido-controles label', (l) => l.map((x) => x.textContent)),
+    (await pagina.textContent('#editar-comandos')).split('\n')[0], await pagina.isHidden('#editar-progreso')],
+  [[cd, 'load resultado', 'resample -maxdim=1024', 'bgnoise', 'denoise -mod=0.8', 'bgnoise', 'save edicion-base'],
+    'Queda el 31 % del ruido del fondo; 0,0 s en la vista previa.', ['Más detalle (DA3D: unas 20 veces más lento)'],
+    'denoise -mod=0.8', true], 'ruido: preajuste Media en la copia reducida, con el ruido que queda');
+  await capturar(pagina, `${pref}-editar-ruido`, tema);
+  await pagina.check('#editar-ruido-detalle');
+  await pagina.waitForSelector('#editar-paso-ruido[data-estado="lista"]', { state: 'attached' });
+  await previaLista(16);
+  igualTexto((await lineas()).slice(4, 5), ['denoise -mod=0.8 -da3d'], 'ruido: más detalle (DA3D)');
+  await pagina.click('#editar-ruido-metodo [data-valor="no"]');
+  await pagina.waitForSelector('#editar-paso-ruido[data-estado="no"]', { state: 'attached' });
+  await previaLista(17);
+
   // aplicar al resultado entero
   await lineas();
   await pagina.click('#editar-aplicar');
@@ -1355,7 +1375,7 @@ async function flujoEdicion(pagina, pref, tema) {
     return { json: JSON.parse(await a.leerTexto(`proyectos/${i}/edicion.json`)), editado: await a.existe(`proyectos/${i}/editado.fit`) };
   }, id);
   igualTexto([guardado.editado, guardado.json.version, guardado.json.metodos, guardado.json.aplicado.comandos, guardado.json.valores.estirado.asinh.fuerza],
-    [true, 2, { fondo: 'auto', nitidez: 'no', estirado: 'ght', color: 'si', curvas: 'si' }, e11, 126], 'aplicar: editado.fit y edicion.json en el proyecto');
+    [true, 2, { fondo: 'auto', nitidez: 'no', ruido: 'no', estirado: 'ght', color: 'si', curvas: 'si' }, e11, 126], 'aplicar: editado.fit y edicion.json en el proyecto');
   const bajada = pagina.waitForEvent('download');
   await pagina.click('#editar-bajar');
   igualTexto((await bajada).suggestedFilename(), 'Pleyades editado.fit', 'aplicar: descargar el FITS editado');

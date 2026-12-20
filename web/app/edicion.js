@@ -15,11 +15,13 @@
 // curvas. Cada paso es {metodo, ...valores}; fondo, color y curvas en su valor neutro no dan comandos.
 // La nitidez (deconvolución, G4b) es un paso «de base»: tarda, así que no entra en
 // comandosEdicion; la vista previa la hace al preparar la copia reducida (comandosNitidez).
+// La reducción de ruido (G5b) también es de base, después de la nitidez (comandosLimpieza).
 // Antes de todo puede ir la calibración del color (G3b): {metodo: 'no' | 'pcc'}. No entra en
 // comandosEdicion porque la vista previa la hace una sola vez, al preparar la copia reducida.
 
 import { t } from './idioma.js';
 import { comandosPsf, comandosDeconvolucion } from './deconvolucion.js';
+import { comandosRuido } from './ruido.js';
 
 export class ErrorEdicion extends Error {
   constructor(codigo, mensaje) {
@@ -204,11 +206,21 @@ export const NITIDECES = {
   },
 };
 
+/** Reducción de ruido (G5): preajustes de denoise (NL-Bayes), y «Más detalle» (DA3D). */
+const MAS_DETALLE = { detalle: { etiqueta: t('Más detalle (DA3D: unas 20 veces más lento)'), defecto: false } };
+export const RUIDOS = {
+  no: { nombre: t('No'), parametros: {}, opciones: {} },
+  suave: { nombre: t('Suave'), parametros: {}, opciones: MAS_DETALLE },
+  media: { nombre: t('Media'), parametros: {}, opciones: MAS_DETALLE },
+  fuerte: { nombre: t('Fuerte'), parametros: {}, opciones: MAS_DETALLE },
+};
+
 /** Los pasos de una edición, en el orden en que se aplican. base: se aplica a la copia de la
  *  vista previa al prepararla, no en cada vista previa. */
 export const PASOS = {
   fondo: { nombre: t('Fondo'), metodos: FONDOS, defecto: 'no' },
   nitidez: { nombre: t('Nitidez'), metodos: NITIDECES, defecto: 'no', base: true },
+  ruido: { nombre: t('Ruido'), metodos: RUIDOS, defecto: 'no', base: true },
   estirado: { nombre: t('Estirado'), metodos: ESTIRADOS, defecto: 'auto' },
   color: { nombre: t('Color'), metodos: COLORES, defecto: 'si' },
   curvas: { nombre: t('Curvas'), metodos: CURVAS, defecto: 'si' },
@@ -316,6 +328,12 @@ export function comandosNitidez(e, escala = 1) {
   return [...comandosPsf(d), ...comandosDeconvolucion(d)];
 }
 
+/** Comandos de la reducción de ruido: [denoise …] o []. */
+export function comandosLimpieza(e) {
+  const v = completar('ruido', e);
+  return v.metodo === 'no' ? [] : comandosRuido({ nivel: v.metodo, detalle: v.detalle });
+}
+
 /** Todos los comandos de una edición {fondo?, estirado, color?, curvas?}, en orden. */
 export function comandosEdicion(edicion) {
   if (!edicion?.estirado) throw new ErrorEdicion('sin-estirado', 'La edición necesita un estirado');
@@ -361,6 +379,11 @@ export function resumirEdicion(edicion) {
     largo.splice(largo.length - 1, 0, n.metodo === 'rl'
       ? t('Nitidez Richardson-Lucy · {n} iteraciones · {psf}', { n: n.iteraciones, psf }) + (n.suavizar ? ` · ${t('suavizado')}` : '')
       : t('Nitidez Wiener · detalle {d} · {psf}', { d: num(n.detalle), psf }));
+  }
+  if (ed.ruido && ed.ruido.metodo !== 'no') {
+    const r = completar('ruido', ed.ruido);
+    corto.push(t('ruido'));
+    largo.splice(largo.length - 1, 0, t('Reducción de ruido {nivel}', { nivel: RUIDOS[r.metodo].nombre.toLowerCase() }) + (r.detalle ? ` · ${t('más detalle')}` : ''));
   }
   if (ed.color && comandosColor(ed.color).length) {
     const c = completar('color', ed.color);

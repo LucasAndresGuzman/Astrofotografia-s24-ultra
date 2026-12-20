@@ -5,7 +5,8 @@
 # 1. tools/test-ruido-web.mjs: en Chromium, para cada preajuste (Suave, Media, Fuerte y Media
 #    con más detalle) corre denoise, mide el ruido del fondo (bgnoise) y la FWHM de las
 #    estrellas (findstar) y sube la imagen. También: el progreso llega a la página y cancelar a
-#    mitad deja la imagen sin tocar.
+#    mitad deja la imagen sin tocar. G5b: lo mismo desde la tarjeta Ruido de Editar (vista
+#    previa, aplicar y cancelar los dos).
 # 2. siril-cli corre los mismos comandos sobre la misma imagen, con los mismos hilos.
 # 3. Se comparan el ruido y los píxeles, y se mira que no se pierda luz.
 set -euo pipefail
@@ -39,8 +40,11 @@ with open(sys.argv[2], 'w') as f:
     # los mismos hilos que el motor wasm: NL-Bayes reparte la imagen en trozos según los hilos
     f.write('requires 1.4.0\nset32bits\nsetcpu 4\n')
     for nombre, caso in r['casos'].items():
-        if 'comandos' in caso:
+        if 'comandos' in caso and nombre != 'editar':
             f.write('load ref\n' + ''.join(c + '\n' for c in caso['comandos']) + f'bgnoise\nsave cli-{nombre}\n')
+    # G5b: lo que guardó Editar al aplicar, con los hilos que tenía el motor de la app
+    e = r['casos']['editar']
+    f.write(f"setcpu {e['hilos']}\nload ref\n" + ''.join(c + '\n' for c in e['comandos']) + 'save cli-editar\n')
 PY
 (cd "$O/cli" && "$CLI" -d . -s ruido.ssf > siril.log 2>&1) || { tail -20 "$O/cli/siril.log"; echo "FALLO siril-cli"; exit 1; }
 
@@ -78,7 +82,7 @@ log = open(os.path.join(cli, 'siril.log'), encoding='utf-8', errors='replace').r
 # bgnoise de siril-cli: tres canales por caso, en el orden de los casos
 ruido_cli = [float(x) for x in re.findall(r'Background noise value \(channel: #\d\): [\d.]+ \(([\d.eE+-]+)\)', log)]
 ref, _ = leer_fits(os.path.join(d, 'ref.fit'))
-casos = [(n, c) for n, c in web['casos'].items() if 'comandos' in c]
+casos = [(n, c) for n, c in web['casos'].items() if 'comandos' in c and n != 'editar']
 ok(len(ruido_cli) == 3 * len(casos), 'siril-cli midió el ruido de todos los casos', f'{len(ruido_cli) // 3} de {len(casos)}')
 for k, (nombre, caso) in enumerate(casos):
     a, bits = leer_fits(os.path.join(d, f'web-{nombre}.fit'))
@@ -93,6 +97,11 @@ for k, (nombre, caso) in enumerate(casos):
     luz = a.mean(axis=(1, 2)) / ref.mean(axis=(1, 2))
     ok(np.isfinite(a).all() and a.min() >= 0 and np.all(np.abs(luz - 1) < 0.01), f'{nombre}: la misma luz y sin valores raros',
        'luz por canal ' + ' / '.join(f'{x:.4f}' for x in luz) + f'; valores de {a.min():.3f} a {a.max():.3f}')
+a, _ = leer_fits(os.path.join(d, 'web-editar.fit'))
+b, _ = leer_fits(os.path.join(cli, 'cli-editar.fit'))
+dif = np.abs(a - b)
+ok(a.shape == b.shape and dif.max() < 2e-3 and dif.mean() < 2e-5, 'Editar con ruido: editado.fit igual que siril-cli',
+   f"{' → '.join(web['casos']['editar']['comandos'])} ({web['casos']['editar']['hilos']} hilos); diferencia máxima {dif.max():.1e}, media {dif.mean():.1e}")
 a, _ = leer_fits(os.path.join(d, 'web-cancelada.fit'))
 ok(a.shape == ref.shape and np.abs(a - ref).max() < 1e-6, 'cancelada: la imagen queda como estaba',
    f"diferencia máxima {np.abs(a - ref).max():.1e}")

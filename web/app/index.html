@@ -302,6 +302,19 @@
     <p id="editar-nitidez-estado" class="nota" role="status" hidden></p>
   </section>
 
+  <section id="editar-paso-ruido" class="tarjeta" data-paso="ruido" aria-labelledby="t-ruido">
+    <h2 id="t-ruido">Ruido</h2>
+    <p class="nota">Reducción de ruido: Siril mide el ruido del fondo y lo limpia sin emborronar las estrellas. Se calcula al elegir, como la nitidez (se puede cancelar).</p>
+    <div id="editar-ruido-metodo" class="elegir-tipo" role="group" aria-label="Reducción de ruido">
+      <button type="button" data-rol="metodo" data-valor="no" aria-pressed="false">No</button>
+      <button type="button" data-rol="metodo" data-valor="suave" aria-pressed="false" title="Suave: quita casi la mitad del ruido">Suave</button>
+      <button type="button" data-rol="metodo" data-valor="media" aria-pressed="false" title="Media: quita unas dos terceras partes">Media</button>
+      <button type="button" data-rol="metodo" data-valor="fuerte" aria-pressed="false" title="Fuerte: quita casi todo">Fuerte</button>
+    </div>
+    <div id="editar-ruido-controles" class="controles-edicion"></div>
+    <p id="editar-ruido-estado" class="nota" role="status" hidden></p>
+  </section>
+
   <section id="editar-paso-estirado" class="tarjeta" data-paso="estirado" aria-labelledby="t-estirado">
     <h2 id="t-estirado">Estirado</h2>
     <p class="nota">El resultado es lineal: el estirado aclara las partes débiles sin quemar las estrellas.</p>
