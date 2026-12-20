@@ -12,6 +12,12 @@ JPEG en color como el de un móvil) y la verdad en un JSON: centro, escala y gir
 
 También puede escribir la imagen vacía con WCS que hace falta para pedir a Siril las estrellas
 del campo:   tools/cielo-real.py --campo SALIDA.fit --centro … --escala … --tamano …
+
+Con --color R,G,B (G3) la foto sale en color (FITS de tres planos): cada estrella con el color
+de su índice B−V según el mismo modelo que usa Siril para la corrección fotométrica (cuerpo
+negro, en sRGB lineal) y toda la imagen, fondo incluido, multiplicada por esas ganancias, como
+el tinte que deja el balance de blancos del móvil. La corrección (pcc) tiene que deshacerlo:
+sus factores, normalizados, tienen que salir 1/R, 1/G y 1/B.
 """
 import argparse
 import json
@@ -56,6 +62,28 @@ def proyectar(ra, dec, ra0, dec0):
     return np.degrees(xi), np.degrees(eta), den > 0
 
 
+def color_estrella(bv):
+    """Color RGB (lineal, sRGB, el máximo a 1) de una estrella de índice B−V, con el mismo modelo
+    que la corrección fotométrica de Siril (photometric_cc.c): temperatura de cuerpo negro por la
+    fórmula de Ballesteros, su cromaticidad (x, y) por las curvas de Kim y de XYZ a sRGB lineal."""
+    bv = min(max(bv, -0.4), 2.0)
+    t = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62))
+    if t < 4000:
+        x = -0.2661239e9 / t ** 3 - 0.2343589e6 / t ** 2 + 0.8776956e3 / t + 0.179910
+    else:
+        x = -3.0258469e9 / t ** 3 + 2.1070379e6 / t ** 2 + 0.2226347e3 / t + 0.240390
+    if t < 2222:
+        y = -1.1063814 * x ** 3 - 1.34811020 * x ** 2 + 2.18555832 * x - 0.20219683
+    elif t < 4000:
+        y = -0.9549476 * x ** 3 - 1.37418593 * x ** 2 + 2.09137015 * x - 0.16748867
+    else:
+        y = 3.0817580 * x ** 3 - 5.87338670 * x ** 2 + 3.75112997 * x - 0.37001483
+    xyz = np.array([x / y, 1.0, (1 - x - y) / y])
+    m = np.array([[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]])
+    rgb = np.clip(m @ xyz, 0, None)
+    return rgb / rgb.max()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('estrellas', nargs='?')
@@ -69,6 +97,7 @@ def main():
     p.add_argument('--semilla', type=int, default=2)
     p.add_argument('--jpeg', help='además, JPEG en color como el de un móvil')
     p.add_argument('--verdad', help='JSON con la verdad (por defecto SALIDA.json)')
+    p.add_argument('--color', help='R,G,B: foto en color con ese tinte (ganancias de cada canal)')
     a = p.parse_args()
     ra0, dec0 = (float(x) for x in a.centro.split(','))
     w, h = (int(x) for x in a.tamano.split('x'))
@@ -89,24 +118,36 @@ def main():
     x, y = (w - 1) / 2 + u, (h - 1) / 2 + v
     dentro = delante & (x > 3) & (x < w - 4) & (y > 3) & (y < h - 4)
     x, y, mag = x[dentro], y[dentro], filas['mag'][dentro]
+    if a.color:
+        ganancia = np.array([float(g) for g in a.color.split(',')], np.float32)
+        bv = filas['bmag'][dentro] - mag if 'bmag' in filas.dtype.names else np.full(mag.shape, 0.65)
+        bv = np.where(np.isfinite(bv), np.clip(bv, -0.3, 2.0), 0.65)
+        colores = np.array([color_estrella(b) for b in bv], np.float32)
 
     r = np.random.default_rng(a.semilla)
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     # cielo de ciudad: fondo con gradiente
     img = (0.06 + 0.04 * (yy / h) + 0.015 * (xx / w)).astype(np.float32)
+    if a.color:
+        img = np.stack([img, img, img])
     sigma = 1.3
     # pico de una estrella de magnitud 9: unas 5 veces el ruido (lo que se ve en un apilado de
     # móvil); las brillantes se saturan
     flujo = 0.02 * 10 ** (-0.4 * (mag - 9.0))
-    for xc, yc, f in zip(x, y, flujo):
+    for i, (xc, yc, f) in enumerate(zip(x, y, flujo)):
         x0, x1 = int(max(xc - 7, 0)), int(min(xc + 8, w))
         y0, y1 = int(max(yc - 7, 0)), int(min(yc + 8, h))
         g = np.exp(-((xx[y0:y1, x0:x1] - xc) ** 2 + (yy[y0:y1, x0:x1] - yc) ** 2) / (2 * sigma ** 2))
-        img[y0:y1, x0:x1] += f * g
+        if a.color:
+            img[:, y0:y1, x0:x1] += f * colores[i][:, None, None] * g
+        else:
+            img[y0:y1, x0:x1] += f * g
+    if a.color:
+        img *= ganancia[:, None, None]
     img += r.normal(0, 0.004, img.shape).astype(np.float32)
     img = np.clip(img, 0, 1)
     escribir_fits(a.salida, img)
-    if a.jpeg:
+    if a.jpeg and not a.color:
         from PIL import Image
         # en el FITS la fila 0 es la de abajo; en un JPEG, la de arriba
         rgb = np.stack([img * 1.05, img * 0.95, img * 0.85], axis=-1)[::-1]
@@ -114,6 +155,8 @@ def main():
 
     verdad = {'centro': [ra0, dec0], 'escala': a.escala, 'giro': a.giro, 'tamano': [w, h], 'k1': a.k1,
               'estrellas': int(dentro.sum())}
+    if a.color:
+        verdad['color'] = [float(g) for g in ganancia]
     with open(a.verdad or a.salida.rsplit('.', 1)[0] + '.json', 'w') as f:
         json.dump(verdad, f, indent=1)
     print(f'{a.salida}: {w}×{h}, {verdad["estrellas"]} estrellas, centro {ra0},{dec0}, {a.escala}″/px, giro {a.giro}°')

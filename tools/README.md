@@ -150,7 +150,14 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   una lista de estrellas (CSV con ra, dec y mag, como el de `conesearch -out=`) con proyección
   gnómica, el centro, la escala y el giro pedidos, distorsión radial (`--k1`), gradiente y
   ruido; deja el FITS sin astrometría y la verdad en un JSON. Con `--campo`, la imagen vacía
-  con WCS para pedir a Siril las estrellas del campo.
+  con WCS para pedir a Siril las estrellas del campo. Con `--color R,G,B` (G3), en color: cada
+  estrella con el color que le da Siril por su B−V (el modelo de `photometric_cc.c`) y toda la
+  imagen por esas ganancias, un tinte que la corrección de color tiene que deshacer.
+- `test-color-web.sh` + `test-color-web.mjs` (G3): la corrección fotométrica de color (`pcc`)
+  con el motor wasm y los catálogos de G1, sobre una foto de Orión (tele 5×) con tinte
+  0,8 / 1 / 1,4: los factores tienen que dar 1/ganancia. Luego, los mismos comandos con
+  siril-cli si está compilado: factores, fondo y píxeles iguales. Sin siril-cli compara con
+  `referencia-pcc.json` (`ACTUALIZAR_REFERENCIA=1` la reescribe).
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy
