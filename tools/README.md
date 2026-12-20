@@ -161,6 +161,12 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   proyecto con la foto, Astrometría desde la pantalla, Editar con «Color fotométrico: PCC» y
   «Aplicar». siril-cli repite los comandos guardados sobre el `resultado.fit` resuelto por la
   app, y `editado.fit` tiene que ser idéntico.
+- `test-deconvolucion-web.sh` + `test-deconvolucion-web.mjs` (G4): la deconvolución con el
+  motor wasm sobre la imagen de referencia de A4 (`data/generated/ref/result.fit`; si falta, la
+  hace `run-reference.sh`): Richardson-Lucy (con y sin regularización), Split Bregman, Wiener y
+  con una PSF gaussiana. Cada caso tiene que afinar las estrellas (FWHM de `findstar`) y dar lo
+  mismo que siril-cli: FWHM a 0,02 px, píxeles a 2e-3 como mucho y la luz conservada. También:
+  el progreso llega a la página, y cancelar a mitad para enseguida sin tocar la imagen.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy

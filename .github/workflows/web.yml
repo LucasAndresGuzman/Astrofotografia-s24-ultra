@@ -123,7 +123,7 @@ jobs:
       - name: Capturas de la interfaz (E1)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos, astrometría, objetos del cielo, anotaciones y color; E2-G3)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos, astrometría, objetos del cielo, anotaciones, color y deconvolución; E2-G4)
         run: tools/test-proyectos.sh
 
       - name: Catálogos de estrellas; descargados al navegador y usados por Siril sin conexión (G1)
@@ -141,6 +141,9 @@ jobs:
 
       - name: Color fotométrico (pcc) del motor wasm y de Editar igual a siril-cli, con los catálogos locales (G3)
         run: tools/test-color-web.sh
+
+      - name: Deconvolución del motor wasm igual a siril-cli, en la imagen de referencia de A4 (G4)
+        run: tools/test-deconvolucion-web.sh
 
       - name: Exportar con el motor real; los cuatro formatos se abren fuera de Siril (E12)
         run: tools/test-exportar-web.sh

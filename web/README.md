@@ -101,6 +101,9 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     cuántas estrellas usó, o el fallo). Con la foto resuelta y los catálogos de G1, sin conexión.
     En Editar (G3b), la tarjeta «Color fotométrico» (No / PCC) corre `pcc` al preparar la vista
     previa y al aplicar. Astrometría deja el FITS resuelto (con el WCS) como `resultado.fit`.
+  - Deconvolución (G4): `deconvolucion.js` da los comandos de la PSF (`makepsf`) y de la
+    deconvolución (`rl -mul`, `sb`, `wiener`) y lee lo que escribe Siril: estrellas de la PSF
+    (o el fallo, que hay que comprobar antes de deconvolucionar) y la FWHM de `findstar`.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
