@@ -42,6 +42,7 @@ const MODULOS = [
   ['color', 'color fotométrico (G3)', 'color.prueba.js'],
   ['deconvolución', 'deconvolución (G4)', 'deconvolucion.prueba.js'],
   ['ruido', 'ruido (G5)', 'ruido.prueba.js'],
+  ['historial', 'historial para deshacer (G6)', 'historial.prueba.js'],
 ];
 const enNode = [];
 for (const [, titulo, archivo] of MODULOS) {

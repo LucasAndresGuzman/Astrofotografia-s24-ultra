@@ -112,6 +112,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     después, o el fallo, y el ruido del fondo de `bgnoise`.
     En Editar (G5b), la tarjeta «Ruido» (No / Suave / Media / Fuerte, «Más detalle») limpia la
     copia de la vista previa una vez, dice cuánto ruido queda, y limpia el resultado al aplicar.
+  - Historial (G6): `historial.js` da los comandos de la pila de deshacer de Siril (`history`,
+    `undo`, `redo`, del parche 0016) y lee lo que escriben: los pasos, o el error.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:

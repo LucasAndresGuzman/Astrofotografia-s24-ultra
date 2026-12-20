@@ -176,6 +176,11 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   conservada. También: el progreso llega a la página, y cancelar a mitad para sin tocar la imagen.
   Y (G5b) desde la pantalla Editar: la tarjeta «Ruido» en la vista previa y al aplicar
   (`editado.fit` igual que siril-cli), con la nitidez Wiener delante, y cancelar los dos.
+- `test-historial-web.sh` + `test-historial-web.mjs` (G6): la pila de deshacer de Siril (parche
+  0016) con el motor wasm y siril-cli, sobre la imagen de referencia de A4: cinco pasos de
+  edición; deshacer 5 tiene que dar la imagen de partida bit a bit, rehacer 5 la editada, y
+  deshacer 2 / rehacer 1 las intermedias. Y los errores: apagada por defecto, más pasos de los
+  que hay, cargar otra imagen la vacía.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy
