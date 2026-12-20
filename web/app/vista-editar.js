@@ -18,12 +18,17 @@
 // color, resuelto (Astrometría deja el WCS en resultado.fit) y los catálogos de G1. Corre al
 // preparar la copia reducida (sobre el resultado entero, antes de reducirlo: los factores son los
 // mismos que al aplicar) y otra vez al aplicar; mover los deslizadores no lo repite.
+// Nitidez (G4b): la deconvolución es un paso «de base» (PASOS.nitidez.base): tarda segundos,
+// así que se hace al preparar la copia reducida (después de reducirla, con la FWHM de la PSF
+// gaussiana a escala) y al aplicar, no en cada vista previa. Mientras trabaja se ve el progreso
+// de Siril y se puede cancelar; si se sale de la pantalla, sigue en segundo plano.
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
-import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
+import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, comandosNitidez, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
 import { estadoCatalogos, comandosCatalogos } from './catalogos.js';
 import { cabeceraFits } from './clasificar.js';
 import { leerPcc } from './color.js';
+import { leerPsf, leerAplicada } from './deconvolucion.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
 import { pintarFallo } from './errores.js';
@@ -54,6 +59,9 @@ export function iniciarEditar(almacen) {
   let nAplicados = 0;        // veces que se aplicó al resultado (para las pruebas)
   let error = null;          // {titulo, detalle}
   let aplicado = null;       // texto del último «Aplicar» en esta visita
+  let trabajo = null;        // lo largo que está haciendo el motor: {que: 'nitidez'|'aplicar', fraccion, texto}
+  let cancelando = false;    // se pidió cancelar: los comandos que falten no se mandan
+  let aviso = null;          // texto tras cancelar
 
   const carpeta = () => `/opfs/proyectos/${id}`;
   const paso = (k) => ({ metodo: metodos[k], ...valores[k][metodos[k]] });
@@ -61,10 +69,19 @@ export function iniciarEditar(almacen) {
   // ids: los del estirado son los de E10 (editar-metodo, editar-controles, editar-<param>…)
   const prefijo = (k) => (k === 'estirado' ? 'editar' : `editar-${k}`);
   const catalogo = (k) => PASOS[k].metodos[metodos[k]];
-  const dueño = { nombre: '', registro: () => {}, progreso: () => {} };
+  const dueño = {
+    nombre: '', registro: () => {},
+    progreso: (e) => {
+      if (!trabajo) return;
+      trabajo.fraccion = e.fraccion;
+      if (e.texto) trabajo.texto = e.texto.trim();
+      pintarProgreso();
+    },
+  };
   const visible = () => vistaActual() === 'editar';
   const pccActivo = () => calibracion === 'pcc' && Boolean(pccPosible?.ok);
-  const claveBase = () => `${id}|${pccActivo() ? 'pcc' : 'no'}`;
+  const nitidez = () => paso('nitidez');
+  const claveBase = () => `${id}|${pccActivo() ? 'pcc' : 'no'}|${JSON.stringify(nitidez())}`;
   const baseLista = () => Boolean(base && base.clave === claveBase());
   const tres = (x) => x.toFixed(3).replace('.', ',');
 
@@ -75,13 +92,15 @@ export function iniciarEditar(almacen) {
   }
 
   const NOMBRES = { humano: t('Luminancia'), par: t('Luminancia par'), independiente: t('Por canal'),
-    todos: 'RGB', luminancia: t('Luminancia'), saturacion: t('Saturación') };
+    todos: 'RGB', luminancia: t('Luminancia'), saturacion: t('Saturación'), estrellas: t('De las estrellas'), gauss: t('Gaussiana') };
+
+  const VACIO = { fondo: t('El fondo se deja como está.'), nitidez: t('Las estrellas se dejan como están.') };
 
   function construirControles(paso) {
     const m = catalogo(paso);
     const pre = prefijo(paso);
     const filas = [];
-    for (const [k, p] of Object.entries(m.parametros)) {
+    const deslizador = ([k, p]) => {
       const entrada = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, step: 1, id: `${pre}-${k}` });
       entrada.dataset.param = k;
       const salida = Object.assign(document.createElement('output'), { htmlFor: entrada.id });
@@ -90,13 +109,14 @@ export function iniciarEditar(almacen) {
       fila.className = 'deslizador';
       fila.append(etiqueta, salida, entrada);
       filas.push(fila);
-    }
-    for (const [k, o] of Object.entries(m.opciones)) {
+    };
+    const opcion = ([k, o]) => {
       const fila = document.createElement('div');
       fila.className = 'opcion-edicion';
       if (o.valores) {
         fila.append(Object.assign(document.createElement('span'), { className: 'nota etiqueta', textContent: o.etiqueta }));
-        const grupo = Object.assign(document.createElement('div'), { className: 'elegir-tipo tres' });
+        const n = Object.keys(o.valores).length;
+        const grupo = Object.assign(document.createElement('div'), { className: `elegir-tipo ${n === 2 ? 'dos' : 'tres'}` });
         grupo.setAttribute('role', 'group');
         grupo.setAttribute('aria-label', o.etiqueta);
         for (const v of Object.keys(o.valores)) {
@@ -111,9 +131,13 @@ export function iniciarEditar(almacen) {
         fila.append(caja, Object.assign(document.createElement('label'), { htmlFor: caja.id, textContent: o.etiqueta }));
       }
       filas.push(fila);
-    }
-    if (!m.parametros || !Object.keys(m.parametros).length) {
-      filas.push(Object.assign(document.createElement('p'), { className: 'nota', textContent: t('El fondo se deja como está.') }));
+    };
+    const opciones = Object.entries(m.opciones);
+    opciones.filter(([, o]) => o.primero).forEach(opcion);
+    Object.entries(m.parametros).forEach(deslizador);
+    opciones.filter(([, o]) => !o.primero).forEach(opcion);
+    if (!Object.keys(m.parametros).length && VACIO[paso]) {
+      filas.push(Object.assign(document.createElement('p'), { className: 'nota', textContent: VACIO[paso] }));
     }
     $(`${pre}-controles`).replaceChildren(...filas);
   }
@@ -128,6 +152,7 @@ export function iniciarEditar(almacen) {
       if (document.activeElement !== e || e.dataset.pos === undefined) e.value = String(aPosicion(p, v[k]));
       e.previousElementSibling.textContent = formato(p, v[k]);
       e.setAttribute('aria-valuetext', formato(p, v[k]));
+      if (p.soloSi) e.parentElement.hidden = !Object.entries(p.soloSi).every(([o, x]) => v[o] === x);
     }
     for (const el of $(`${pre}-controles`).querySelectorAll('[data-opcion]')) {
       if (el.type === 'checkbox') el.checked = Boolean(v[el.dataset.opcion]);
@@ -186,7 +211,7 @@ export function iniciarEditar(almacen) {
   function pintar() {
     let comandos = '';
     try {
-      comandos = [...comandosCalibracion({ metodo: pccActivo() ? 'pcc' : 'no' }), ...comandosEdicion(edicion())].join('\n');
+      comandos = [...comandosCalibracion({ metodo: pccActivo() ? 'pcc' : 'no' }), ...comandosNitidez(nitidez()), ...comandosEdicion(edicion())].join('\n');
     } catch (e) { comandos = e.message; }
     $('editar-comandos').textContent = comandos;
     const motor = motorActual();
@@ -198,10 +223,10 @@ export function iniciarEditar(almacen) {
     $('editar-ocupado').hidden = !motivo;
     $('editar-ocupado').textContent = motivo ?? '';
     const listo = baseLista();
-    $('editar-aplicar').disabled = !listo || aplicando || Boolean(motivo);
+    $('editar-aplicar').disabled = !listo || aplicando || calculando || Boolean(motivo);
     $('editar-aplicar').textContent = aplicando ? t('Aplicando…') : t('Aplicar al resultado');
     $('editar-calculando').hidden = !(calculando || (pendiente && listo)) && listo;
-    $('editar-calculando').textContent = listo ? t('Calculando…') : t('Preparando la vista previa…');
+    $('editar-calculando').textContent = listo ? t('Calculando…') : trabajo?.que === 'nitidez' ? t('Afinando las estrellas…') : t('Preparando la vista previa…');
     $('editar-estado').textContent = !listo ? '' : base.previa[0] < base.dim[0]
       ? t('Vista previa reducida a {a}×{b}; «Aplicar» trabaja con el resultado entero ({ancho}×{alto}).',
         { a: base.previa[0], b: base.previa[1], ancho: base.dim[0], alto: base.dim[1] })
@@ -210,8 +235,8 @@ export function iniciarEditar(almacen) {
     if (error) {
       pintarFallo('editar', error, { almacenamiento: motorActual()?.almacenamiento });
     }
-    $('editar-resultado').hidden = !aplicado;
-    $('editar-resultado').textContent = aplicado ?? '';
+    $('editar-resultado').hidden = !(aplicado || aviso);
+    $('editar-resultado').textContent = aviso ?? aplicado ?? '';
     $('editar-resultado').dataset.aplicados = String(nAplicados);
     $('editar-bajar').hidden = !aplicado;
     $('editar-ver').hidden = !aplicado;
@@ -224,12 +249,46 @@ export function iniciarEditar(almacen) {
       for (const k of Object.keys(PASOS)) pintarControles(k);
       pintarCurva();
       pintarPcc(listo);
+      pintarNitidez(listo);
     }
+    pintarProgreso();
+  }
+
+  /** Barra de progreso y «Cancelar» mientras el motor hace algo largo (nitidez o aplicar). */
+  function pintarProgreso() {
+    $('editar-progreso').hidden = !trabajo;
+    $('editar-cancelar').disabled = cancelando;
+    $('editar-cancelar').textContent = cancelando ? t('Cancelando…') : t('Cancelar');
+    if (!trabajo) return;
+    const f = trabajo.fraccion >= 0 ? Math.min(1, trabajo.fraccion) : 0;
+    $('editar-barra').style.width = trabajo.fraccion >= 0 ? `${Math.round(f * 100)}%` : '';
+    $('editar-barra').parentElement.classList.toggle('indeterminada', !(trabajo.fraccion >= 0));
+    const que = trabajo.que === 'aplicar' ? t('Aplicando al resultado entero') : t('Afinando las estrellas de la vista previa');
+    $('editar-progreso-texto').textContent = [que, trabajo.fraccion >= 0 ? `${Math.round(f * 100)} %` : ''].filter(Boolean).join(' · ');
+  }
+
+  /** Lo que hizo la nitidez en la copia de la vista previa. */
+  function pintarNitidez(listo) {
+    const n = nitidez();
+    let texto = '';
+    if (n.metodo !== 'no' && listo && base.nitidez) {
+      const b = base.nitidez;
+      texto = b.estrellas
+        ? t('Siril midió la forma de las estrellas en {n} de ellas y tardó {s} s en la vista previa.', { n: b.estrellas, s: (b.ms / 1000).toFixed(1).replace('.', ',') })
+        : t('Con la PSF gaussiana, {s} s en la vista previa.', { s: (b.ms / 1000).toFixed(1).replace('.', ',') });
+    }
+    $('editar-nitidez-estado').textContent = texto;
+    $('editar-nitidez-estado').hidden = !texto;
+    $('editar-paso-nitidez').dataset.estado = n.metodo === 'no' ? 'no' : listo ? 'lista' : baseFallida === claveBase() ? 'fallo' : 'calculando';
   }
 
   // ── motor ─────────────────────────────────────────────────────────────────
+  const cancelado = () => Object.assign(new Error(t('cancelado')), { codigo: 'cancelado' });
   async function ejecutar(motor, linea) {
+    if (cancelando) throw cancelado();
     const r = await motor.ejecutar(linea);
+    // aun cancelada, la deconvolución dice «succeeded»: lo que vale es que se pidió cancelar
+    if (cancelando || r.estado === 'cancelado') throw cancelado();
     if (r.estado !== 'ok') {
       const reg = r.registro ?? [];
       const rojas = reg.filter((x) => x.color === 'red' || x.color === 'rojo').map((x) => x.texto);
@@ -249,7 +308,8 @@ export function iniciarEditar(almacen) {
     const motor = motorActual();
     if (!motor || motor.almacenamiento !== 'opfs') return false;
     dueño.nombre = t('editando «{nombre}»', { nombre: ficha?.nombre ?? '' });
-    if (!ocupar(dueño)) return false;
+    // ya lo está usando esta pantalla (aplicar, o la copia de la vista previa): no se mezclan
+    if (ocupadoPor() === dueño || !ocupar(dueño)) return false;
     try {
       await fn(motor);
       return true;
@@ -284,35 +344,80 @@ export function iniciarEditar(almacen) {
     return info;
   }
 
+  /** La nitidez sobre la imagen cargada: la PSF (comprobada: sin estrellas, rl haría una
+   *  estimación a ciegas) y la deconvolución. Devuelve {estrellas, ms}. */
+  async function afinar(motor, comandos, propio) {
+    if (!comandos.length) return null;
+    const t0 = performance.now();
+    trabajo = propio;
+    pintarProgreso();
+    const r = await ejecutar(motor, comandos[0]);
+    const psf = leerPsf(r.registro.map((x) => x.texto));
+    if (psf.error) {
+      await motor.ejecutar('close').catch(() => {});
+      const e = new Error(t('no se pudo medir la forma de las estrellas'));
+      e.detalle = psf.error;
+      e.ayuda = t('Siril necesita estrellas brillantes sin saturar para medir la PSF. Prueba con «Gaussiana» y su ancho, o sin nitidez.');
+      throw e;
+    }
+    const d = await ejecutar(motor, comandos[1]);
+    const hecha = leerAplicada(d.registro.map((x) => x.texto));
+    if (hecha.error) {
+      const e = new Error(t('la deconvolución no terminó'));
+      e.detalle = hecha.error;
+      throw e;
+    }
+    return { estrellas: psf.estrellas, ms: Math.round(performance.now() - t0) };
+  }
+
   async function preparar(gen) {
     const clave = claveBase();
     if (base?.clave === clave || baseFallida === clave) return;
+    if (aplicando) return;
     const pcc = pccActivo();
+    const n = nitidez();
+    const propio = { que: 'nitidez', fraccion: -1, texto: '' };
+    cancelando = false;
     const ok = await conMotor(async (motor) => {
       await ejecutar(motor, `cd ${carpeta()}`);
       const dim = dimensiones(await ejecutar(motor, 'load resultado'));
       const info = pcc ? await medirPcc(motor) : null;
-      let previa = dim;
+      let previa = dim, f = 1;
       if (dim && Math.max(...dim) > LADO_PREVIA) {
         await ejecutar(motor, `resample -maxdim=${LADO_PREVIA}`);
-        const f = LADO_PREVIA / Math.max(...dim);
+        f = LADO_PREVIA / Math.max(...dim);
         previa = dim.map((x) => Math.max(1, Math.round(x * f)));
       }
+      // la nitidez, en la copia reducida (la PSF gaussiana, a su escala)
+      const afinada = await afinar(motor, comandosNitidez(n, f), propio);
       await ejecutar(motor, 'save edicion-base');
       await ejecutar(motor, 'close');
       if (gen === generacion) {
-        base = { clave, id, dim: dim ?? [0, 0], previa: previa ?? [0, 0], pcc: info };
+        base = { clave, id, dim: dim ?? [0, 0], previa: previa ?? [0, 0], pcc: info, nitidez: afinada };
         if (clave === claveBase()) error = null;
       }
     }).catch((e) => {
+      if (e.codigo === 'cancelado') {
+        // cancelada la nitidez de la vista previa: se quita y se prepara sin ella
+        if (gen === generacion) {
+          metodos.nitidez = 'no';
+          construirControles('nitidez');
+          guardar();
+          aviso = t('Nitidez cancelada.');
+        }
+        return true;
+      }
       if (gen === generacion) {
         baseFallida = clave;
         error = { titulo: t('No se pudo preparar la vista previa: {error}.', { error: e.message }), detalle: e.detalle ?? '', ...(e.ayuda ? { ayuda: e.ayuda } : {}) };
       }
       return true;
     });
+    // solo el progreso de esta copia (al soltar el motor puede haber empezado otra cosa)
+    if (trabajo === propio) { trabajo = null; cancelando = false; }
     if (gen !== generacion) return;
     if (ok && baseLista()) previa();
+    else if (ok && !baseLista() && ocupadoPor() === null) preparar(gen);   // cambió mientras tanto
     pintar();
   }
 
@@ -367,35 +472,64 @@ export function iniciarEditar(almacen) {
   }
 
   async function aplicar() {
-    let comandos;
-    try { comandos = comandosEdicion(edicion()); } catch (e) { error = { titulo: e.message, detalle: '' }; pintar(); return; }
+    let comandos, nit;
+    try {
+      comandos = comandosEdicion(edicion());
+      nit = comandosNitidez(nitidez());
+    } catch (e) { error = { titulo: e.message, detalle: '' }; pintar(); return; }
     aplicando = true;
+    cancelando = false;
     error = null;
+    aviso = null;
+    trabajo = { que: 'aplicar', fraccion: -1, texto: '' };
     pintar();
     const e = edicion();
     const pcc = pccActivo();
     try {
-      await conMotor(async (motor) => {
+      const hecho = await conMotor(async (motor) => {
         await ejecutar(motor, `cd ${carpeta()}`);
         const dim = dimensiones(await ejecutar(motor, 'load resultado'));
         const info = pcc ? await medirPcc(motor) : null;
         e.calibracion = info ? { metodo: 'pcc', factores: info.factores, fondo: info.fondo, estrellas: info.estrellas } : { metodo: 'no' };
+        await afinar(motor, nit, trabajo);
         for (const c of comandos) await ejecutar(motor, c);
+        // a partir de aquí ya no se cancela: lo que se guarda va entero
+        trabajo = null;
+        pintarProgreso();
         await ejecutar(motor, 'save editado');
         if (dim && Math.max(...dim) > MAX_VISTA) await ejecutar(motor, `resample -maxdim=${MAX_VISTA}`);
         await ejecutar(motor, 'savejpg vista 90');
         await ejecutar(motor, 'close');
       });
-      await guardar({ aplicado: { ...e, comandos: [...comandosCalibracion(e.calibracion), ...comandos] } });
+      if (!hecho) {
+        aviso = t('El motor estaba ocupado: vuelve a pulsar «Aplicar» cuando termine.');
+        return;
+      }
+      await guardar({ aplicado: { ...e, comandos: [...comandosCalibracion(e.calibracion), ...nit, ...comandos] } });
       aplicado = t('Aplicado al resultado: {pasos}. Guardado como editado.fit; el visor ya lo muestra.', { pasos: resumirEdicion(e).largo });
       nAplicados++;
     } catch (x) {
-      error = { titulo: t('No se pudo aplicar: {error}.', { error: x.message }), detalle: x.detalle ?? '', ...(x.ayuda ? { ayuda: x.ayuda } : {}) };
+      if (x.codigo === 'cancelado') {
+        aviso = t('Cancelado: el resultado editado no cambió.');
+        await motorActual()?.ejecutar('close').catch(() => {});
+      } else {
+        error = { titulo: t('No se pudo aplicar: {error}.', { error: x.message }), detalle: x.detalle ?? '', ...(x.ayuda ? { ayuda: x.ayuda } : {}) };
+      }
     } finally {
       aplicando = false;
+      cancelando = false;
+      trabajo = null;
       pintar();
     }
   }
+
+  function cancelar() {
+    if (!trabajo || cancelando) return;
+    cancelando = true;
+    motorActual()?.cancelar();
+    pintarProgreso();
+  }
+
 
   async function guardar(extra = {}) {
     if (!id) return;
@@ -435,10 +569,26 @@ export function iniciarEditar(almacen) {
     } else if (el.dataset.opcion && el.type === 'checkbox') {
       valores[k][m] = { ...valores[k][m], [el.dataset.opcion]: el.checked };
     } else return;
+    if (PASOS[k].base) {
+      // la nitidez tarda: se rehace la copia al soltar, no mientras se arrastra
+      if (ya) cambioBase();
+      else pintarControles(k);
+      return;
+    }
     if (ya) guardar();
     if (k === 'curvas') pintarCurva();
     pedirPrevia(ya);
   };
+  /** Cambió algo de la copia base (color fotométrico o nitidez): se prepara otra. */
+  function cambioBase() {
+    baseFallida = null;
+    error = null;
+    aviso = null;
+    guardar();
+    pendiente = true;
+    preparar(generacion);
+    pintar();
+  }
   // mientras se arrastra: vista previa cuando se deja de mover; al soltar: enseguida
   vista.addEventListener('input', (ev) => cambiar(ev, false));
   vista.addEventListener('change', (ev) => cambiar(ev, true));
@@ -457,6 +607,7 @@ export function iniciarEditar(almacen) {
       delete v.metodo;
       valores[k][metodos[k]] = v;
     } else return;
+    if (PASOS[k].base) { cambioBase(); return; }
     guardar();
     pedirPrevia(true);
   });
@@ -464,14 +615,10 @@ export function iniciarEditar(almacen) {
     const b = ev.target.closest('button[data-pcc]');
     if (!b || b.disabled || !valores || b.dataset.pcc === calibracion) return;
     calibracion = b.dataset.pcc;
-    baseFallida = null;
-    error = null;
-    guardar();
-    pendiente = true;
-    preparar(generacion);
-    pintar();
+    cambioBase();
   });
   $('editar-aplicar').addEventListener('click', aplicar);
+  $('editar-cancelar').addEventListener('click', cancelar);
   $('editar-bajar').addEventListener('click', bajar);
 
   // ── abrir ─────────────────────────────────────────────────────────────────
@@ -517,6 +664,7 @@ export function iniciarEditar(almacen) {
     if (nuevo !== id) {
       base = null;
       aplicado = null;
+      aviso = null;
       error = null;
       nPrevias = 0;
       $('editar-previa').removeAttribute('src');

@@ -3,6 +3,8 @@
 // deconvolución, la FWHM media de las estrellas antes y después (findstar) y la imagen, que
 // se sube a CARPETA para que tools/test-deconvolucion-web.sh la compare con siril-cli. Además:
 // el progreso llega a la página mientras trabaja, y cancelar a mitad deja la imagen sin tocar.
+// G4b: lo mismo desde la tarjeta Nitidez de Editar (vista previa, «Aplicar» y «Cancelar»); el
+// editado.fit se sube para compararlo con siril-cli.
 //   node tools/test-deconvolucion-web.mjs URL CARPETA      (lo lanza tools/test-deconvolucion-web.sh)
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createRequire } from 'node:module';
@@ -30,7 +32,7 @@ export const CASOS = {
 const navegador = await chromium.launch();
 const resultados = {};
 try {
-  const pagina = await (await navegador.newContext()).newPage();
+  const pagina = await (await navegador.newContext({ locale: 'es-ES' })).newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(e.message));
   await pagina.goto(`${url}/datos/`);
@@ -114,8 +116,91 @@ try {
   ok(c.otra === 'ok' && tras && Math.abs(tras.fwhm - resultados.rl.fwhm) < 1e-3, 'después de cancelar, la siguiente deconvolución trabaja',
     tras && `FWHM ${tras.fwhm.toFixed(3)} px, como la primera vez`);
   resultados.cancelada = c;
-  fs.writeFileSync(path.join(carpeta, 'resultados-web.json'), JSON.stringify({ fwhm0, casos: resultados }, null, 1));
   await pagina.evaluate(() => window.motor.cerrar());
+
+  // ── G4b: la tarjeta Nitidez de Editar, con el motor de la app ──
+  console.log('== la nitidez desde Editar (G4b)');
+  const idProyecto = await pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const { Proyectos } = await import('/app/proyectos.js');
+    const al = await AlmacenOpfs.abrir();
+    const p = await new Proyectos(al).crear('Referencia A4');
+    await al.escribir(`proyectos/${p.id}/resultado.fit`, new Uint8Array(await (await fetch('/datos/ref.fit')).arrayBuffer()));
+    return p.id;
+  });
+  await pagina.goto(`${url}/app/index.html#/editar/${idProyecto}`);
+  await pagina.waitForSelector('#editar-previa[data-listo="si"]', { timeout: 120_000 });
+  const nit = '#editar-paso-nitidez';
+  const listo = async () => {
+    await pagina.waitForSelector(`${nit}[data-estado="lista"], ${nit}[data-estado="fallo"], ${nit}[data-estado="no"]`, { timeout: 180_000 });
+    await pagina.waitForSelector('#editar-previa[data-listo="si"]', { timeout: 120_000 });
+  };
+  // Richardson-Lucy con la PSF de las estrellas: se ve el progreso y la copia se afina
+  let t1 = Date.now();
+  await pagina.click('#editar-nitidez-metodo [data-valor="rl"]');
+  const vioProgreso = await pagina.waitForSelector('#editar-progreso:not([hidden])', { timeout: 10_000 }).then(() => true, () => false);
+  await listo();
+  const tarjeta = await pagina.evaluate(() => ({
+    estado: document.getElementById('editar-paso-nitidez').dataset.estado,
+    texto: document.getElementById('editar-nitidez-estado').textContent,
+    comandos: document.getElementById('editar-comandos').textContent,
+    error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText,
+    progreso: !document.getElementById('editar-progreso').hidden,
+  }));
+  ok(tarjeta.estado === 'lista' && /en \d+ de ellas/.test(tarjeta.texto) && tarjeta.comandos.startsWith('makepsf stars -sym\nrl -mul -iters=10\n') && !tarjeta.progreso,
+    'Richardson-Lucy en la vista previa', tarjeta.error ?? `${tarjeta.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
+  ok(vioProgreso, 'la barra de progreso se ve mientras afina');
+  // aplicar al resultado entero
+  t1 = Date.now();
+  await pagina.click('#editar-aplicar');
+  await pagina.waitForSelector('#editar-resultado[data-aplicados="1"], #editar-error:not([hidden])', { timeout: 180_000 });
+  const aplicado = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    const ed = JSON.parse(await al.leerTexto(`proyectos/${id}/edicion.json`));
+    const f = await al.archivo(`proyectos/${id}/editado.fit`);
+    const subida = (await fetch('/subida/web-editar.fit', { method: 'PUT', body: await f.arrayBuffer() })).ok;
+    return { ed, fecha: f.lastModified, subida, texto: document.getElementById('editar-resultado').textContent,
+      error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText };
+  }, idProyecto);
+  ok(!aplicado.error && aplicado.subida && aplicado.ed.aplicado?.comandos?.slice(0, 2).join(' → ') === 'makepsf stars -sym → rl -mul -iters=10',
+    'aplicado al resultado con la nitidez', aplicado.error ?? `${aplicado.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
+  resultados.editar = { comandos: aplicado.ed.aplicado?.comandos ?? [] };
+
+  // cancelar «Aplicar» a mitad: 50 iteraciones
+  await pagina.fill('#editar-nitidez-iteraciones', '1000');
+  await listo();
+  ok((await pagina.textContent('#editar-comandos')).includes('rl -mul -iters=50'), '50 iteraciones (la vista previa se rehace al soltar)');
+  await pagina.click('#editar-aplicar');
+  await pagina.waitForFunction(() => !document.getElementById('editar-progreso').hidden &&
+    parseFloat(document.getElementById('editar-barra').style.width) > 5, null, { timeout: 120_000 });
+  t1 = Date.now();
+  await pagina.click('#editar-cancelar');
+  await pagina.waitForFunction(() => document.getElementById('editar-resultado').textContent.startsWith('Cancelado'), null, { timeout: 30_000 });
+  const trasCancelar = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    const ed = JSON.parse(await al.leerTexto(`proyectos/${id}/edicion.json`));
+    return { fecha: (await al.archivo(`proyectos/${id}/editado.fit`)).lastModified, comandos: ed.aplicado.comandos,
+      aplicados: document.getElementById('editar-resultado').dataset.aplicados, progreso: !document.getElementById('editar-progreso').hidden,
+      aplicar: !document.getElementById('editar-aplicar').disabled };
+  }, idProyecto);
+  ok(trasCancelar.fecha === aplicado.fecha && trasCancelar.aplicados === '1' && trasCancelar.comandos.includes('rl -mul -iters=10') && !trasCancelar.progreso && trasCancelar.aplicar,
+    'cancelar «Aplicar»: para y editado.fit no cambia', `en ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+  // cancelar la vista previa: la nitidez se quita
+  await pagina.fill('#editar-nitidez-iteraciones', '980');
+  await pagina.waitForFunction(() => !document.getElementById('editar-progreso').hidden &&
+    parseFloat(document.getElementById('editar-barra').style.width) > 5, null, { timeout: 120_000 });
+  await pagina.click('#editar-cancelar');
+  await listo();
+  const quitada = await pagina.evaluate(() => ({
+    estado: document.getElementById('editar-paso-nitidez').dataset.estado,
+    aviso: document.getElementById('editar-resultado').textContent,
+    elegido: document.querySelector('#editar-nitidez-metodo [aria-pressed="true"]')?.dataset.valor,
+  }));
+  ok(quitada.estado === 'no' && quitada.elegido === 'no' && quitada.aviso === 'Nitidez cancelada.', 'cancelar la vista previa: la nitidez se quita', quitada.aviso);
+
+  fs.writeFileSync(path.join(carpeta, 'resultados-web.json'), JSON.stringify({ fwhm0, casos: resultados }, null, 1));
   ok(!errores.length, 'sin errores de JavaScript', errores.join(' | '));
 } finally {
   await navegador.close();

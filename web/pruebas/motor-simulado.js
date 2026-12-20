@@ -187,6 +187,18 @@
         this.#archivos.set(r, fitsDePrueba(1200, 800));
         if (r.endsWith('/resultado.fit')) await escribirOpfs(r, this.#archivos.get(r));
       }
+      // nitidez (G4b): lo que escriben makepsf y la deconvolución
+      if (orden === 'makepsf') {
+        const lineas = args.includes('manual') ? ['Manual PSF generation:', 'PSF Estimation (Manual): processing...', 'PSF Estimation (Manual) succeeded.']
+          : ['PSF Estimation (Stars): processing...', 'Found 80 suitably bright, non-saturated stars.', 'PSF Estimation (Stars) succeeded.'];
+        for (const t of lineas) reg.push(this.#registro(t));
+      }
+      if (orden === 'rl' || orden === 'wiener' || orden === 'sb') {
+        const iters = args.find((a) => a.startsWith('-iters='))?.slice(7) ?? '10';
+        reg.push(this.#registro(orden === 'wiener' ? 'Wiener deconvolution: alpha=0.002'
+          : `Multiplicative Richardson-Lucy deconvolution: alpha=0.000, iters=${iters}, No regularization`));
+        reg.push(this.#registro('Deconvolution succeeded.'));
+      }
       // color fotométrico (G3b): lo que escribe pcc de Siril, con factores fijos
       if (orden === 'pcc') {
         for (const t of ['Photometric color calibration using 412 stars.', 'After renormalization, the following coefficients are applied',

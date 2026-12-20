@@ -254,6 +254,11 @@
       </div>
       <p id="editar-estado" class="nota"></p>
       <p id="editar-ocupado" class="nota aviso-suave" hidden></p>
+      <div id="editar-progreso" class="progreso" hidden>
+        <div class="barra"><div id="editar-barra"></div></div>
+        <span id="editar-progreso-texto" class="texto-progreso" role="status"></span>
+        <div class="botones"><button id="editar-cancelar" type="button">Cancelar</button></div>
+      </div>
       <div id="editar-error" class="aviso" role="alert" hidden>
         <strong id="editar-error-titulo"></strong>
         <p id="editar-error-ayuda" class="ayuda-error" hidden></p>
@@ -283,6 +288,18 @@
       <button type="button" data-rol="metodo" data-valor="poli" aria-pressed="false" title="Polinomio ajustado a muestras del fondo">Polinomio</button>
     </div>
     <div id="editar-fondo-controles" class="controles-edicion"></div>
+  </section>
+
+  <section id="editar-paso-nitidez" class="tarjeta" data-paso="nitidez" aria-labelledby="t-nitidez">
+    <h2 id="t-nitidez">Nitidez</h2>
+    <p class="nota">Deconvolución: Siril mide la forma de las estrellas y la quita de la imagen para afinarlas. Tarda: la vista previa se calcula al soltar, y en fotos grandes «Aplicar» puede llevar un minuto (se puede cancelar).</p>
+    <div id="editar-nitidez-metodo" class="elegir-tipo tres" role="group" aria-label="Deconvolución">
+      <button type="button" data-rol="metodo" data-valor="no" aria-pressed="false">No</button>
+      <button type="button" data-rol="metodo" data-valor="rl" aria-pressed="false" title="Richardson-Lucy: por pasos, el más natural">Richardson-Lucy</button>
+      <button type="button" data-rol="metodo" data-valor="wiener" aria-pressed="false" title="Wiener: de una vez, el más rápido">Wiener</button>
+    </div>
+    <div id="editar-nitidez-controles" class="controles-edicion"></div>
+    <p id="editar-nitidez-estado" class="nota" role="status" hidden></p>
   </section>
 
   <section id="editar-paso-estirado" class="tarjeta" data-paso="estirado" aria-labelledby="t-estirado">

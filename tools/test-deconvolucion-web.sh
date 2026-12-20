@@ -5,7 +5,8 @@
 # 1. tools/test-deconvolucion-web.mjs: en Chromium, para cada caso (Richardson-Lucy, con
 #    regularización, Split Bregman, Wiener y con una PSF gaussiana) hace la PSF y la
 #    deconvolución, mide la FWHM de las estrellas (findstar) y sube la imagen. También: el
-#    progreso llega a la página y cancelar a mitad deja la imagen sin tocar.
+#    progreso llega a la página y cancelar a mitad deja la imagen sin tocar. G4b: lo mismo desde
+#    la tarjeta Nitidez de Editar (vista previa, aplicar y cancelar los dos).
 # 2. siril-cli corre los mismos comandos sobre la misma imagen.
 # 3. Se comparan la FWHM y los píxeles, y se mira que no se pierda luz ni salgan valores raros.
 set -euo pipefail
@@ -21,7 +22,7 @@ rm -rf "$O"; mkdir -p "$D" "$O/cli"
 cp "$REF" "$D/ref.fit"
 
 PUERTO=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" --subidas "$D" \
+node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" --subidas "$D" /app/="$ROOT/web/app" \
   /motor/="$ROOT/web/motor:$ROOT/build/siril-web" /datos/="$D" > "$O/servidor.log" 2>&1 &
 SERVIDOR=$!
 trap 'kill $SERVIDOR 2>/dev/null' EXIT
@@ -38,8 +39,10 @@ r = json.load(open(sys.argv[1]))
 with open(sys.argv[2], 'w') as f:
     f.write('requires 1.4.0\nset32bits\n')
     for nombre, caso in r['casos'].items():
-        if 'comandos' in caso:
+        if 'comandos' in caso and nombre != 'editar':
             f.write('load ref\n' + ''.join(c + '\n' for c in caso['comandos']) + f'findstar\nsave cli-{nombre}\n')
+    # G4b: lo que guardó Editar al aplicar
+    f.write('load ref\n' + ''.join(c + '\n' for c in r['casos']['editar']['comandos']) + 'save cli-editar\n')
 PY
 (cd "$O/cli" && "$CLI" -d . -s deconvolucion.ssf > siril.log 2>&1) || { tail -20 "$O/cli/siril.log"; echo "FALLO siril-cli"; exit 1; }
 
@@ -77,7 +80,7 @@ web = json.load(open(os.path.join(d, 'resultados-web.json')))
 log = open(os.path.join(cli, 'siril.log'), encoding='utf-8', errors='replace').read()
 fwhm_cli = [float(x) for x in re.findall(r'Found \d+ Gaussian profile stars[^\n]*\(FWHM ([\d.]+)\)', log)]
 ref, _ = leer_fits(os.path.join(d, 'ref.fit'))
-casos = [(n, c) for n, c in web['casos'].items() if 'comandos' in c]
+casos = [(n, c) for n, c in web['casos'].items() if 'comandos' in c and n != 'editar']
 ok(len(fwhm_cli) == len(casos), 'siril-cli midió la FWHM de todos los casos', f'{len(fwhm_cli)} de {len(casos)}')
 for (nombre, caso), fc in zip(casos, fwhm_cli):
     a, bits = leer_fits(os.path.join(d, f'web-{nombre}.fit'))
@@ -93,6 +96,11 @@ for (nombre, caso), fc in zip(casos, fwhm_cli):
        f"FWHM wasm {caso['fwhm']:.3f} / siril-cli {fc:.3f} px; píxeles: diferencia máxima {dif.max():.1e}, media {dif.mean():.1e}")
     ok(sano and np.all(np.abs(luz - 1) < 0.01), f'{nombre}: la misma luz y sin valores raros',
        'luz por canal ' + ' / '.join(f'{x:.4f}' for x in luz) + f'; valores de {a.min():.2f} a {a.max():.2f}, negativos {negativos * 100:.2f} %')
+a, _ = leer_fits(os.path.join(d, 'web-editar.fit'))
+b, _ = leer_fits(os.path.join(cli, 'cli-editar.fit'))
+dif = np.abs(a - b)
+ok(a.shape == b.shape and dif.max() < 2e-3 and dif.mean() < 2e-5, 'Editar con nitidez: editado.fit igual que siril-cli',
+   f"{' → '.join(web['casos']['editar']['comandos'])}; diferencia máxima {dif.max():.1e}, media {dif.mean():.1e}")
 c = web['casos']['cancelada']
 a, _ = leer_fits(os.path.join(d, 'web-cancelada.fit'))
 ok(a.shape == ref.shape and np.abs(a - ref).max() < 1e-6, 'cancelada: la imagen queda como estaba',

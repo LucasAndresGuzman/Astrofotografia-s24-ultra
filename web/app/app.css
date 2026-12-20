@@ -447,6 +447,9 @@ dialog p { margin: 0 0 12px; }
 /* Exportar (E12) */
 .elegir-tipo.dos { grid-template-columns: repeat(2, 1fr); }
 .elegir-tipo button:disabled { opacity: .45; cursor: default; }
+/* Nitidez (G4b): «Richardson-Lucy» cabe en una línea en el móvil */
+#editar-nitidez-metodo { grid-template-columns: 1fr 1.9fr 1fr; }
+#editar-nitidez-metodo button { white-space: nowrap; }
 .etiqueta-paso { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--tenue); margin: 18px 0 8px; }
 #exportar-cuerpo > .etiqueta-paso:first-child { margin-top: 6px; }
 #exportar-opciones-jpg, #exportar-opciones-tif { margin: 4px 0 6px; display: grid; gap: 12px; }

@@ -1317,6 +1317,30 @@ async function flujoEdicion(pagina, pref, tema) {
   'color y curvas: comandos en orden, valores y la curva dibujada');
   await capturar(pagina, `${pref}-editar-color`, tema);
 
+  // G4b: nitidez (deconvolución): se rehace la copia de la vista previa, con la PSF comprobada
+  await lineas();
+  await pagina.click('#editar-nitidez-metodo [data-valor="rl"]');
+  await pagina.waitForSelector('#editar-paso-nitidez[data-estado="lista"]', { state: 'attached' });
+  await previaLista(12);
+  const conNitidez = await lineas();
+  igualTexto([conNitidez.slice(0, 7), await pagina.textContent('#editar-nitidez-estado'),
+    await pagina.$$eval('#editar-nitidez-controles output', (l) => l.map((x) => x.textContent)),
+    await pagina.$$eval('#editar-nitidez-controles .deslizador', (l) => l.map((x) => x.hidden)),
+    (await pagina.textContent('#editar-comandos')).split('\n').slice(0, 2), await pagina.isHidden('#editar-progreso')],
+  [[cd, 'load resultado', 'resample -maxdim=1024', 'makepsf stars -sym', 'rl -mul -iters=10', 'save edicion-base', 'close'],
+    'Siril midió la forma de las estrellas en 80 de ellas y tardó 0,0 s en la vista previa.', ['3,0 px', '10'], [true, false],
+    ['makepsf stars -sym', 'rl -mul -iters=10'], true], 'nitidez: Richardson-Lucy en la copia reducida, sin la FWHM de la gaussiana');
+  await capturar(pagina, `${pref}-editar-nitidez`, tema);
+  // gaussiana: la FWHM se ve y va a escala en la copia (1024 / 1200)
+  await pagina.click('#editar-nitidez-controles [data-valor="gauss"]');
+  await pagina.waitForSelector('#editar-paso-nitidez[data-estado="lista"]', { state: 'attached' });
+  await previaLista(13);
+  igualTexto([(await lineas()).slice(3, 5), await pagina.$$eval('#editar-nitidez-controles .deslizador', (l) => l.map((x) => x.hidden))],
+    [['makepsf manual -gaussian -fwhm=2.56', 'rl -mul -iters=10'], [false, false]], 'nitidez: PSF gaussiana a la escala de la copia');
+  await pagina.click('#editar-nitidez-metodo [data-valor="no"]');
+  await pagina.waitForSelector('#editar-paso-nitidez[data-estado="no"]', { state: 'attached' });
+  await previaLista(14);
+
   // aplicar al resultado entero
   await lineas();
   await pagina.click('#editar-aplicar');
@@ -1331,7 +1355,7 @@ async function flujoEdicion(pagina, pref, tema) {
     return { json: JSON.parse(await a.leerTexto(`proyectos/${i}/edicion.json`)), editado: await a.existe(`proyectos/${i}/editado.fit`) };
   }, id);
   igualTexto([guardado.editado, guardado.json.version, guardado.json.metodos, guardado.json.aplicado.comandos, guardado.json.valores.estirado.asinh.fuerza],
-    [true, 2, { fondo: 'auto', estirado: 'ght', color: 'si', curvas: 'si' }, e11, 126], 'aplicar: editado.fit y edicion.json en el proyecto');
+    [true, 2, { fondo: 'auto', nitidez: 'no', estirado: 'ght', color: 'si', curvas: 'si' }, e11, 126], 'aplicar: editado.fit y edicion.json en el proyecto');
   const bajada = pagina.waitForEvent('download');
   await pagina.click('#editar-bajar');
   igualTexto((await bajada).suggestedFilename(), 'Pleyades editado.fit', 'aplicar: descargar el FITS editado');

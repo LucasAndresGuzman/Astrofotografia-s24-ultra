@@ -13,10 +13,13 @@
 //   curves [-channel=l|s] x,y x,y …         puntos en [0, 1] con x creciente (parche 0012)
 // Una edición son cuatro pasos, en este orden: fondo (sobre la imagen lineal), estirado, color y
 // curvas. Cada paso es {metodo, ...valores}; fondo, color y curvas en su valor neutro no dan comandos.
+// La nitidez (deconvolución, G4b) es un paso «de base»: tarda, así que no entra en
+// comandosEdicion; la vista previa la hace al preparar la copia reducida (comandosNitidez).
 // Antes de todo puede ir la calibración del color (G3b): {metodo: 'no' | 'pcc'}. No entra en
 // comandosEdicion porque la vista previa la hace una sola vez, al preparar la copia reducida.
 
 import { t } from './idioma.js';
+import { comandosPsf, comandosDeconvolucion } from './deconvolucion.js';
 
 export class ErrorEdicion extends Error {
   constructor(codigo, mensaje) {
@@ -183,9 +186,29 @@ export const CURVAS = {
   },
 };
 
-/** Los cuatro pasos de una edición, en el orden en que se aplican. */
+/** Nitidez: deconvolución (G4) con la PSF de las estrellas o una gaussiana. soloSi: el
+ *  deslizador solo se ve con esa opción; primero: la opción va antes de los deslizadores. */
+const PSF = { etiqueta: t('Forma de las estrellas (PSF)'), valores: { estrellas: 'estrellas', gauss: 'gauss' }, defecto: 'estrellas', primero: true };
+const FWHM = { etiqueta: t('Ancho de la gaussiana (FWHM)'), min: 1, max: 10, paso: 0.1, defecto: 3, unidad: 'px', soloSi: { psf: 'gauss' } };
+export const NITIDECES = {
+  no: { nombre: t('No'), parametros: {}, opciones: {} },
+  rl: {
+    nombre: 'Richardson-Lucy',
+    parametros: { fwhm: FWHM, iteraciones: { etiqueta: t('Iteraciones'), min: 1, max: 50, paso: 1, defecto: 10 } },
+    opciones: { psf: PSF, suavizar: { etiqueta: t('Suavizar el ruido (regularización)'), defecto: false } },
+  },
+  wiener: {
+    nombre: 'Wiener',
+    parametros: { fwhm: FWHM, detalle: { etiqueta: t('Detalle'), min: 50, max: 5000, paso: 10, defecto: 500, log: true } },
+    opciones: { psf: PSF },
+  },
+};
+
+/** Los pasos de una edición, en el orden en que se aplican. base: se aplica a la copia de la
+ *  vista previa al prepararla, no en cada vista previa. */
 export const PASOS = {
   fondo: { nombre: t('Fondo'), metodos: FONDOS, defecto: 'no' },
+  nitidez: { nombre: t('Nitidez'), metodos: NITIDECES, defecto: 'no', base: true },
   estirado: { nombre: t('Estirado'), metodos: ESTIRADOS, defecto: 'auto' },
   color: { nombre: t('Color'), metodos: COLORES, defecto: 'si' },
   curvas: { nombre: t('Curvas'), metodos: CURVAS, defecto: 'si' },
@@ -280,6 +303,19 @@ export function splineCurva(puntos) {
   };
 }
 
+/** Comandos de la nitidez: [PSF, deconvolución] o []. escala: la de la copia reducida de la
+ *  vista previa (la FWHM de la gaussiana está en píxeles del resultado entero). */
+export function comandosNitidez(e, escala = 1) {
+  const v = completar('nitidez', e);
+  if (v.metodo === 'no') return [];
+  comprobar(Number.isFinite(escala) && escala > 0 && escala <= 1, 'escala', 'entre 0 y 1');
+  comprobar(v.fwhm >= FWHM.min && v.fwhm <= FWHM.max, 'fwhm', `entre ${FWHM.min} y ${FWHM.max} px`);
+  const d = { metodo: v.metodo, psf: v.psf, ...(v.psf === 'gauss' ? { fwhm: Number((v.fwhm * escala).toPrecision(4)) } : {}) };
+  if (v.metodo === 'rl') Object.assign(d, { iteraciones: v.iteraciones, regularizar: v.suavizar });
+  else d.alpha = v.detalle;
+  return [...comandosPsf(d), ...comandosDeconvolucion(d)];
+}
+
 /** Todos los comandos de una edición {fondo?, estirado, color?, curvas?}, en orden. */
 export function comandosEdicion(edicion) {
   if (!edicion?.estirado) throw new ErrorEdicion('sin-estirado', 'La edición necesita un estirado');
@@ -317,6 +353,14 @@ export function resumirEdicion(edicion) {
     largo.unshift(f.metodo === 'auto' ? t('Fondo automático · suavidad {escala}', { escala: num(f.escala) })
       : t('Fondo polinomio · grado {grado} · {muestras} muestras · tolerancia {tolerancia}',
         { grado: f.grado, muestras: f.muestras, tolerancia: num(f.tolerancia) }));
+  }
+  if (ed.nitidez && ed.nitidez.metodo !== 'no') {
+    const n = completar('nitidez', ed.nitidez);
+    corto.push(t('nitidez'));
+    const psf = n.psf === 'gauss' ? t('PSF gaussiana de {f} px', { f: num(n.fwhm) }) : t('PSF de las estrellas');
+    largo.splice(largo.length - 1, 0, n.metodo === 'rl'
+      ? t('Nitidez Richardson-Lucy · {n} iteraciones · {psf}', { n: n.iteraciones, psf }) + (n.suavizar ? ` · ${t('suavizado')}` : '')
+      : t('Nitidez Wiener · detalle {d} · {psf}', { d: num(n.detalle), psf }));
   }
   if (ed.color && comandosColor(ed.color).length) {
     const c = completar('color', ed.color);

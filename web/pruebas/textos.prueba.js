@@ -11,7 +11,7 @@ const ARCHIVOS = ['ajustes', 'app', 'clasificar', 'edicion', 'ejemplo', 'errores
   'script-siril', 'vista-ajustes', 'vista-astrometria', 'vista-catalogos', 'vista-editar', 'vista-exportar', 'vista-procesar', 'vista-proyecto',
   'vista-proyectos', 'vista-visor', 'vistas'];
 // textos del HTML que se quedan igual en los dos idiomas
-const IGUALES = new Set(['Siril', 'GPL-3.0-or-later', 'RGB', 'JPG', 'PNG', 'TIFF', 'FITS', 'GHT', 'Asinh',
+const IGUALES = new Set(['Siril', 'GPL-3.0-or-later', 'RGB', 'JPG', 'PNG', 'TIFF', 'FITS', 'GHT', 'Asinh', 'Richardson-Lucy', 'Wiener',
   'MTF', 'OPFS', 'σ', 'Bias', '· GPL-3.0-or-later', 'JPEG/TIFF', 'Mono', 'Zoom', 'Original']);
 // cifras con su unidad: «16 bits», «4096 px», «1 GB»
 const CIFRA = /^[\d\s.,×%–-]+(bits|px|[kMG]B)?$/;

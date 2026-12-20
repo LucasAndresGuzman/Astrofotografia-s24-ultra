@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { comandosEstirado, comandosEdicion, estiradoPorDefecto, ajustarGht, numero, describir, aValor, aPosicion,
   ESTIRADOS, ErrorEdicion, PASOS, pasoPorDefecto, comandosFondo, comandosColor, comandosCurvas, puntosCurva, splineCurva,
-  resumirEdicion, comandosCalibracion } from '../app/edicion.js';
+  resumirEdicion, comandosCalibracion, comandosNitidez } from '../app/edicion.js';
 
 function igual(a, b, que) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
@@ -163,6 +163,26 @@ const casos = {
       ['Color fotométrico (PCC) · R 1,000', 'Fondo automático · suavidad 5', 'Asinh · fuerza 50'], 'resumen largo: PCC primero, con los factores');
     igual(resumirEdicion({ ...ed, calibracion: { metodo: 'pcc' } }).largo.split('; ')[0], 'Color fotométrico (PCC)', 'sin factores');
     igual(resumirEdicion({ ...ed, calibracion: { metodo: 'no' } }).corto, 'Asinh + fondo', 'sin PCC');
+  },
+
+  'nitidez: deconvolución en la copia base (G4b)'() {
+    igual(PASOS.nitidez.base, true, 'paso de base');
+    igual(comandosNitidez(pasoPorDefecto('nitidez')), [], 'por defecto, sin nitidez');
+    igual(comandosNitidez(pasoPorDefecto('nitidez', 'rl')), ['makepsf stars -sym', 'rl -mul -iters=10'], 'Richardson-Lucy por defecto');
+    igual(comandosNitidez({ metodo: 'rl', iteraciones: 25, suavizar: true }), ['makepsf stars -sym', 'rl -mul -iters=25 -tv -alpha=3000'], 'suavizando el ruido');
+    igual(comandosNitidez({ metodo: 'wiener', detalle: 800, psf: 'gauss', fwhm: 4 }), ['makepsf manual -gaussian -fwhm=4', 'wiener -alpha=800'], 'Wiener con gaussiana');
+    igual(comandosNitidez({ metodo: 'wiener', psf: 'gauss', fwhm: 4 }, 0.5), ['makepsf manual -gaussian -fwhm=2', 'wiener -alpha=500'], 'en la copia reducida, la FWHM a escala');
+    igual(comandosNitidez({ metodo: 'rl' }, 0.5), ['makepsf stars -sym', 'rl -mul -iters=10'], 'la PSF de las estrellas no depende de la escala');
+    let fallo = null;
+    try { comandosNitidez({ metodo: 'rl', psf: 'gauss', fwhm: 30 }); } catch (e) { fallo = e.codigo; }
+    igual(fallo, 'valor-no-valido', 'FWHM fuera de rango');
+    const ed = { fondo: { metodo: 'auto' }, nitidez: { metodo: 'rl', iteraciones: 20 }, estirado: { metodo: 'asinh' } };
+    igual(comandosEdicion(ed), ['subsky -auto -scale=5', 'asinh -human 50 0'], 'la nitidez no entra en los comandos de cada vista previa');
+    igual(resumirEdicion(ed).corto, 'Asinh + fondo + nitidez', 'resumen corto');
+    igual(resumirEdicion(ed).largo.split('; ').map((x) => x.split(' · ').slice(0, 2).join(' · ')),
+      ['Fondo automático · suavidad 5', 'Nitidez Richardson-Lucy · 20 iteraciones', 'Asinh · fuerza 50'], 'resumen largo: nitidez antes del estirado');
+    igual(resumirEdicion({ ...ed, nitidez: { metodo: 'wiener', psf: 'gauss', fwhm: 2.5 } }).largo.split('; ')[1],
+      'Nitidez Wiener · detalle 500 · PSF gaussiana de 2,5 px', 'Wiener con gaussiana');
   },
 };
 

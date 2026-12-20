@@ -75,8 +75,64 @@ RL y 10 iteraciones serían unos 50 s en este ordenador; con Wiener, unos 11 s. 
 interfaz (G4b) tiene que dejar seguir con otra cosa mientras trabaja, enseñar el progreso y
 dejar cancelar.
 
-## Pendiente
-- G4b: la deconvolución en Editar. Una tarjeta «Nitidez» entre Fondo y Estirado (sobre la
-  imagen lineal). Métodos No / Richardson-Lucy / Wiener, con PSF de las estrellas o una
-  gaussiana. Vista previa sobre la copia reducida y «Aplicar» al resultado entero, con
-  progreso y «Cancelar». Prueba con el motor real frente a siril-cli.
+## G4b: la tarjeta «Nitidez» en Editar
+
+Una tarjeta nueva entre Fondo y Estirado, porque la deconvolución va sobre la imagen lineal:
+- **Método**: No / Richardson-Lucy / Wiener. Split Bregman no se ofrece: con estas fotos da
+  casi lo mismo que Wiener y tarda más.
+- **Forma de las estrellas (PSF)**: «De las estrellas» (`makepsf stars -sym`) o «Gaussiana»,
+  con su FWHM en píxeles (1–10). La FWHM solo se ve con la gaussiana.
+- Richardson-Lucy: **iteraciones** (1–50, 10 por defecto) y «Suavizar el ruido»
+  (regularización TV, `-tv -alpha=3000`).
+- Wiener: **detalle** (50–5000, escala logarítmica, 500 por defecto). Es el `-alpha=` de Siril.
+
+`edicion.js` añade el paso `nitidez` a `PASOS`, marcado `base: true`. `comandosNitidez()` da
+los comandos y el resumen dice método, iteraciones y PSF.
+
+**Vista previa.** Como el color fotométrico (G3b), la nitidez se hace una sola vez al preparar
+la copia reducida:
+
+`load resultado` → `pcc` → `resample -maxdim=1024` → `makepsf` → `rl`/`wiener` → `save edicion-base`
+
+Los deslizadores de estirado, color y curvas siguen siendo instantáneos. Cambiar la nitidez
+rehace la copia; los deslizadores de la nitidez la rehacen al soltar. En la copia, la FWHM de
+la gaussiana va a escala: 3 px en la foto entera son 2,56 px en la copia de una de 1200 px.
+
+**En segundo plano**:
+- mientras Siril afina, la tarjeta dice «Afinando las estrellas…»;
+- una barra enseña el progreso que manda Siril, con «Cancelar»;
+- el resto de la pantalla sigue respondiendo.
+
+Al cancelar:
+- **la vista previa**: la nitidez vuelve a «No» y se avisa «Nitidez cancelada.»;
+- **«Aplicar»**: el resultado editado no cambia y se avisa.
+
+Siril dice «succeeded» aunque se cancele, así que la app recuerda que canceló. Comprueba entre
+comando y comando y no sigue.
+
+Si `makepsf` no encuentra estrellas, la tarjeta lo dice («no se pudo medir la forma de las
+estrellas») y sugiere la gaussiana. No deja que `rl` adivine la PSF.
+
+**Arreglado de paso:**
+- «Aplicar» decía «Aplicado» aunque el motor estuviera ocupado con la vista previa. Ahora
+  avisa que se vuelva a pulsar cuando termine.
+- La barra de progreso podía quedarse encendida: la vista previa siguiente empezaba antes de
+  que terminara la anterior. Ahora cada trabajo solo borra su propio progreso.
+
+**Prueba con el motor real** (G4b en `tools/test-deconvolucion-web.sh`, también en CI): un
+proyecto con la imagen de referencia como resultado. Desde la pantalla:
+
+| Paso | Resultado |
+|---|---|
+| Richardson-Lucy en la vista previa | PSF de 83 estrellas, 2,6 s en la copia |
+| Barra de progreso | se ve mientras afina y se esconde al terminar |
+| «Aplicar» (resultado entero) | 6,8 s. `editado.fit` igual que siril-cli con `makepsf stars -sym` → `rl -mul -iters=10` → `autostretch`: diferencia máxima 2,5e-6 |
+| 50 iteraciones y cancelar «Aplicar» | para en 1 s; `editado.fit` no cambia |
+| Cancelar la vista previa | la nitidez vuelve a «No» |
+
+Capturas: `*-editar-nitidez` en los 4 modos (con el motor simulado, que escribe lo mismo que
+`makepsf` y `rl`). Las demás capturas de Editar crecen por la tarjeta nueva. En el móvil
+«Richardson-Lucy» cabe en una línea, porque el botón del medio es más ancho.
+
+**G4 completo.** Hecho cuando: prueba con la imagen de referencia. Cumplido: la deconvolución
+del motor wasm es igual que la de siril-cli, sola (G4a) y desde Editar (G4b).

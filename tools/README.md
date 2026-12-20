@@ -167,6 +167,8 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   con una PSF gaussiana. Cada caso tiene que afinar las estrellas (FWHM de `findstar`) y dar lo
   mismo que siril-cli: FWHM a 0,02 px, píxeles a 2e-3 como mucho y la luz conservada. También:
   el progreso llega a la página, y cancelar a mitad para enseguida sin tocar la imagen.
+  Y (G4b) desde la pantalla Editar: la tarjeta «Nitidez» con Richardson-Lucy en la vista previa
+  y al aplicar (`editado.fit` igual que siril-cli), y cancelar «Aplicar» y la vista previa.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy

@@ -104,6 +104,9 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
   - Deconvolución (G4): `deconvolucion.js` da los comandos de la PSF (`makepsf`) y de la
     deconvolución (`rl -mul`, `sb`, `wiener`) y lee lo que escribe Siril: estrellas de la PSF
     (o el fallo, que hay que comprobar antes de deconvolucionar) y la FWHM de `findstar`.
+    En Editar (G4b), la tarjeta «Nitidez» (No / Richardson-Lucy / Wiener, PSF de las estrellas o
+    gaussiana) afina la copia de la vista previa una vez y el resultado al aplicar, con barra de
+    progreso y «Cancelar».
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:
