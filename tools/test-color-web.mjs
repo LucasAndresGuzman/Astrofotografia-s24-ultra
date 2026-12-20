@@ -163,7 +163,7 @@ try {
     comandos: document.getElementById('editar-comandos').textContent,
   }));
   ok(tarjeta.estado === 'aplicado', 'PCC al preparar la vista previa', tarjeta.error ?? `${((Date.now() - t1) / 1000).toFixed(1)} s`);
-  const enPantalla = /R ([\d,]+) · G ([\d,]+) · B ([\d,]+)/.exec(tarjeta.texto)?.slice(1).map((x) => Number(x.replace(',', '.')));
+  const enPantalla = /R\s([\d,]+) · G\s([\d,]+) · B\s([\d,]+)/.exec(tarjeta.texto)?.slice(1).map((x) => Number(x.replace(',', '.')));
   ok(enPantalla && enPantalla.every((k, i) => Math.abs(k / esperado[i] - 1) < 0.03) && tarjeta.comandos.startsWith('pcc\n'),
     'factores en la tarjeta (deshacen el tinte) y «pcc» en los comandos', tarjeta.texto);
   await pagina.click('#editar-aplicar');
@@ -180,7 +180,7 @@ try {
   const cal = aplicado.ed.aplicado?.calibracion;
   ok(!aplicado.error && cal?.metodo === 'pcc' && aplicado.ed.calibracion === 'pcc' && aplicado.subidas,
     'aplicado al resultado con PCC (edicion.json y editado.fit)', aplicado.error ?? aplicado.resultado);
-  if (cal?.factores) {
+  if (cal?.factores && enPantalla) {
     ok(cal.factores.every((k, i) => Math.abs(k - enPantalla[i]) < 0.0015), 'los mismos factores al aplicar que en la vista previa',
       cal.factores.join(' / '));
     fs.writeFileSync(path.join(carpeta, 'editar-web.json'), JSON.stringify({ ...cal, comandos: aplicado.ed.aplicado.comandos }, null, 1));
