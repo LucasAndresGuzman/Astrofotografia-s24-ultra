@@ -9,7 +9,8 @@
 //     cámara elegida (CAMARAS de astrometria.js).
 // Los pasos salen de planResolver (uno, o dos con campos de más de 25°). La solución (y el WCS
 // leído del FITS que guarda Siril) queda en astrometria.json del proyecto, para las anotaciones
-// de G2c; resultado.fit no se toca.
+// de G2c. El FITS resuelto (los mismos píxeles más el WCS en la cabecera) reemplaza a
+// resultado.fit, como hace Siril en el escritorio: así Editar puede correr pcc (G3b).
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { CAMARAS, planResolver, pasoFinal, leerSolucion, leerWcs, textoCoordenadas } from './astrometria.js';
@@ -189,8 +190,13 @@ export function iniciarAstrometria(almacen) {
       const ruta = `proyectos/${id}/${TEMPORAL}.fit`;
       const bytes = await almacen.leer(ruta);
       const wcs = leerWcs(new TextDecoder('latin1').decode(bytes.slice(0, 2880 * 12)));
-      await almacen.borrar(ruta).catch(() => {});
-      if (!wcs) throw new Error(t('Siril resolvió la foto pero no guardó la astrometría.'));
+      if (!wcs) {
+        await almacen.borrar(ruta).catch(() => {});
+        throw new Error(t('Siril resolvió la foto pero no guardó la astrometría.'));
+      }
+      // El resuelto pasa a ser el resultado (mismos píxeles, con el WCS para pcc).
+      await almacen.borrar(`proyectos/${id}/resultado.fit`);
+      await almacen.mover(ruta, `proyectos/${id}/resultado.fit`);
       const resultado = await almacen.archivo(`proyectos/${id}/resultado.fit`).catch(() => null);
       const datos = {
         version: 1, fecha: new Date().toISOString(), objeto: elegido.clave, focal35: focal, tamano,

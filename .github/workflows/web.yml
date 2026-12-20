@@ -139,7 +139,7 @@ jobs:
       - name: Edición con el motor real igual a siril-cli (E10 y E11)
         run: tools/test-edicion-web.sh
 
-      - name: Color fotométrico (pcc) del motor wasm igual a siril-cli, con los catálogos locales (G3)
+      - name: Color fotométrico (pcc) del motor wasm y de Editar igual a siril-cli, con los catálogos locales (G3)
         run: tools/test-color-web.sh
 
       - name: Exportar con el motor real; los cuatro formatos se abren fuera de Siril (E12)

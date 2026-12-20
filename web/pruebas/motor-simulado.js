@@ -187,6 +187,11 @@
         this.#archivos.set(r, fitsDePrueba(1200, 800));
         if (r.endsWith('/resultado.fit')) await escribirOpfs(r, this.#archivos.get(r));
       }
+      // color fotométrico (G3b): lo que escribe pcc de Siril, con factores fijos
+      if (orden === 'pcc') {
+        for (const t of ['Photometric color calibration using 412 stars.', 'After renormalization, the following coefficients are applied',
+          'K0: 1.000', 'K1: 0.812', 'K2: 0.655', 'B0: -1.23400e-03', 'B1: +4.10000e-04', 'B2: +8.20000e-04']) reg.push(this.#registro(t));
+      }
       if (orden === 'load') this.#brillo = 1;
       if (orden === 'autostretch') this.#brillo = Number(args.filter((a) => !a.startsWith('-') || /^-\d/.test(a))[1] ?? 0.25) / 0.25;
       if (orden === 'asinh') this.#brillo = 0.6 + 0.2 * Math.log10(Number(args.find((a) => !a.startsWith('-'))));

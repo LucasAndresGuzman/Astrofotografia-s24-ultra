@@ -615,4 +615,25 @@ export const EN = {
   'Estrellas': 'Stars',
   'El resultado cambió después de la astrometría: vuelve a resolverla para anotarlo.':
     'The result changed after the astrometry: solve it again to annotate it.',
+  // ── color fotométrico en Editar (G3b) ───────────────────────────────────────
+  'Color fotométrico': 'Photometric colour',
+  'Siril mide el color de cientos de estrellas de la foto y lo compara con el que tienen según el catálogo: corrige el balance de blancos y deja el fondo neutro. Funciona sin conexión.':
+    'Siril measures the colour of hundreds of stars in the photo and compares it with the colour the catalogue gives them: it corrects the white balance and leaves the background neutral. Works offline.',
+  'No': 'No',
+  'PCC': 'PCC',
+  'Calibración fotométrica del color de Siril': 'Siril photometric colour calibration',
+  'La foto es en blanco y negro: el color fotométrico es solo para fotos en color.': 'The photo is black and white: photometric colour is only for colour photos.',
+  'Primero hay que resolver la astrometría (qué parte del cielo es la foto).': 'First the astrometry has to be solved (which part of the sky the photo shows).',
+  'Resolver la astrometría': 'Solve the astrometry',
+  'Faltan los catálogos de estrellas (39 MB, una vez).': 'The star catalogues are missing (39 MB, once).',
+  'Descargarlos en Ajustes': 'Download them in Settings',
+  'No se pudo leer la cabecera del resultado.': 'The header of the result could not be read.',
+  'Siril midió {n} estrellas y aplica estos factores: R {r} · G {g} · B {b}.': 'Siril measured {n} stars and applies these factors: R {r} · G {g} · B {b}.',
+  'Son pocas estrellas: el color puede no ser fiable.': 'That is few stars: the colour may not be reliable.',
+  'Midiendo el color de las estrellas…': 'Measuring the colour of the stars…',
+  'el color fotométrico (PCC) falló': 'photometric colour (PCC) failed',
+  'PCC necesita estrellas que se puedan medir y que estén en el catálogo. Con pocas estrellas (nubes, foto muy corta) puede fallar: edita sin color fotométrico.':
+    'PCC needs stars that can be measured and are in the catalogue. With few stars (clouds, a very short photo) it can fail: edit without photometric colour.',
+  'Color fotométrico (PCC) · R {r} · G {g} · B {b}': 'Photometric colour (PCC) · R {r} · G {g} · B {b}',
+  'Color fotométrico (PCC)': 'Photometric colour (PCC)',
 };

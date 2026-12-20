@@ -1028,6 +1028,47 @@ async function flujoAstrometria(pagina, pref, tema) {
     [...document.querySelectorAll('#visor-capas [aria-pressed="true"]')].map((b) => b.textContent)]),
   [false, ['Constelaciones', 'Objetos', 'Estrellas']], 'visor: anotaciones con las tres capas');
   await capturar(pagina, `${pref}-visor-anotado`, tema, IMAGEN);
+
+  // color fotométrico en Editar (G3b): con el resultado en color y resuelto (cabecera con el
+  // WCS, como la deja Astrometría) y los catálogos, PCC corre al preparar la vista previa
+  const original = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    const antes = await al.leer(`proyectos/${id}/resultado.fit`);
+    const t = [['SIMPLE', 'T'], ['BITPIX', '-32'], ['NAXIS', '3'], ['NAXIS1', '1200'], ['NAXIS2', '800'], ['NAXIS3', '3'],
+      ['CTYPE1', "'RA---TAN'"], ['CTYPE2', "'DEC--TAN'"]]
+      .map(([k, v]) => `${k.padEnd(8)}= ${v.padStart(20)}`.padEnd(80)).join('') + 'END'.padEnd(80);
+    await al.escribir(`proyectos/${id}/resultado.fit`, new TextEncoder().encode(t.padEnd(2880)));
+    return Array.from(antes);
+  }, ple);
+  await pagina.goto(`${url}#/editar/${ple}`);
+  await pagina.reload();
+  await pagina.waitForSelector('#editar-pcc[data-estado="no"]', { state: 'attached' });
+  await pagina.waitForSelector('#editar-previa[data-listo="si"]', { state: 'attached' });
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
+  await pagina.click('#editar-pcc-metodo [data-pcc="pcc"]');
+  await pagina.waitForSelector('#editar-pcc[data-estado="aplicado"]', { state: 'attached' });
+  await pagina.waitForFunction(() => document.getElementById('editar-previa').dataset.listo === 'si' && document.getElementById('editar-calculando').hidden);
+  const lineasPcc = await pagina.evaluate(() => SirilSimulado.lineas.splice(0));
+  const iPcc = lineasPcc.indexOf('pcc');
+  comprobar(iPcc > 1 && lineasPcc[iPcc - 1].startsWith('set core.catalogue_') && lineasPcc.slice(0, iPcc).includes('load resultado') &&
+    lineasPcc[iPcc + 1] === 'resample -maxdim=1024', 'editar: PCC sobre el resultado entero, con los catálogos, antes de reducirlo');
+  igualTexto([await pagina.textContent('#editar-pcc-estado'), (await pagina.textContent('#editar-comandos')).split('\n')[0]],
+    ['Siril midió 412 estrellas y aplica estos factores: R\u00a01,000 · G\u00a00,812 · B\u00a00,655.', 'pcc'], 'editar: factores de PCC en la tarjeta');
+  await capturar(pagina, `${pref}-editar-pcc`, tema);
+  // y se deja como estaba
+  await pagina.click('#editar-pcc-metodo [data-pcc="no"]');
+  await pagina.waitForSelector('#editar-pcc[data-estado="no"]', { state: 'attached' });
+  await pagina.waitForFunction(() => document.getElementById('editar-previa').dataset.listo === 'si');
+  await pagina.evaluate(async ([id, bytes]) => {
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    await al.escribir(`proyectos/${id}/resultado.fit`, new Uint8Array(bytes));
+    // la astrometría guardada sigue valiendo (los mismos píxeles): para que el visor siga anotando
+    const a = JSON.parse(await al.leerTexto(`proyectos/${id}/astrometria.json`));
+    a.resultadoModificado = (await al.archivo(`proyectos/${id}/resultado.fit`)).lastModified;
+    await al.escribir(`proyectos/${id}/astrometria.json`, JSON.stringify(a));
+  }, [ple, original]);
 }
 
 // ── Visor (E9): gestos de verdad sobre el resultado de Pléyades ──────────────

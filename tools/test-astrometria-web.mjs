@@ -238,12 +238,17 @@ open(sys.argv[1], 'wb').write(jpg[:2] + b'\\xff\\xe1' + struct.pack('>H', len(ap
     const { AlmacenOpfs } = await import('/app/almacen.js');
     const al = await AlmacenOpfs.abrir();
     const j = JSON.parse(await al.leerTexto(`proyectos/${id}/astrometria.json`));
-    return { j, temporal: await al.existe(`proyectos/${id}/astrometria-resuelta.fit`) };
+    const r = await al.archivo(`proyectos/${id}/resultado.fit`);
+    const cab = new TextDecoder('latin1').decode(await r.slice(0, 2880 * 12).arrayBuffer());
+    return { j, temporal: await al.existe(`proyectos/${id}/astrometria-resuelta.fit`),
+      fecha: r.lastModified, wcsEnResultado: /CTYPE1 *= *'RA---TAN/.test(cab) };
   }, idProyecto);
   const w = json.j.wcs;
   const [ra, dec] = A.centroWcs(w, ANCHO, ALTO);
   ok(json.j.objeto === 'e:Betelgeuse' && json.j.focal35 === 23 && w.a && separacion(ra, dec, 84, 2) * 3600 < 5 && !json.temporal,
     'astrometria.json con el WCS (y sin el FITS temporal)', `centro del WCS a ${(separacion(ra, dec, 84, 2) * 3600).toFixed(1)}″`);
+  ok(json.wcsEnResultado && json.j.resultadoModificado === json.fecha,
+    'resultado.fit es ahora el FITS resuelto (con el WCS, G3b) y astrometria.json lo da por vigente');
   // al volver a la pantalla, la solución sigue ahí
   await pagina.reload();
   await pagina.waitForSelector(`${v}:not([hidden]):not([data-mirando])`, { state: 'attached', timeout: 60_000 });

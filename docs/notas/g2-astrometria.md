@@ -109,8 +109,9 @@ Sin el parche 0015, solo se resolvía el tele 5×.
 - **Resolver**: con los catálogos de G1 (si faltan, lo dice y lleva a Ajustes), los pasos de
   `planResolver` y el progreso («Paso 1 de 2…»). Si Siril no encuentra la solución, lo explica
   y dice qué revisar. La solución (centro, escala, campo, giro y a cuántos grados estaba el
-  objeto elegido) y el WCS quedan en `astrometria.json` del proyecto. `resultado.fit` no se
-  toca: Siril guarda un FITS temporal del que se lee la cabecera, y se borra. Si el resultado
+  objeto elegido) y el WCS quedan en `astrometria.json` del proyecto. Siril guarda un FITS
+  temporal del que se lee la cabecera. (Desde G3b, ese FITS resuelto reemplaza a
+  `resultado.fit`: los mismos píxeles con el WCS, para el color fotométrico.) Si el resultado
   se vuelve a procesar, avisa de que la solución es vieja.
 
 Pruebas:

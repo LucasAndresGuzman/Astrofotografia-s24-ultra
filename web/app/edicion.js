@@ -13,6 +13,8 @@
 //   curves [-channel=l|s] x,y x,y …         puntos en [0, 1] con x creciente (parche 0012)
 // Una edición son cuatro pasos, en este orden: fondo (sobre la imagen lineal), estirado, color y
 // curvas. Cada paso es {metodo, ...valores}; fondo, color y curvas en su valor neutro no dan comandos.
+// Antes de todo puede ir la calibración del color (G3b): {metodo: 'no' | 'pcc'}. No entra en
+// comandosEdicion porque la vista previa la hace una sola vez, al preparar la copia reducida.
 
 import { t } from './idioma.js';
 
@@ -289,6 +291,19 @@ export function comandosEdicion(edicion) {
   ];
 }
 
+/** Calibración del color antes de editar (G3b): pcc necesita la foto resuelta (G2) y los
+ *  catálogos (las líneas «set» de comandosCatalogos van delante). */
+export const CALIBRACIONES = {
+  no: { nombre: t('No') },
+  pcc: { nombre: 'PCC' },
+};
+
+export function comandosCalibracion(c) {
+  const metodo = c?.metodo ?? 'no';
+  if (!CALIBRACIONES[metodo]) throw new ErrorEdicion('metodo-desconocido', `Color fotométrico: método desconocido ${metodo}`);
+  return metodo === 'pcc' ? ['pcc'] : [];
+}
+
 /** Resumen de una edición: {corto: «GHT + fondo + curvas», largo: con los valores}. Acepta
  *  también lo que guardaba E10 (solo el estirado, con su método arriba). */
 export function resumirEdicion(edicion) {
@@ -313,6 +328,13 @@ export function resumirEdicion(edicion) {
     const canal = { todos: 'RGB', luminancia: t('luminancia'), saturacion: t('saturación') }[c.canal];
     corto.push(t('curvas'));
     largo.push(`${t('Curvas')} (${canal}) · ${Object.keys(X_CURVA).map((k) => num(c[k])).join(' · ')}`);
+  }
+  if (ed.calibracion?.metodo === 'pcc') {
+    corto.unshift('PCC');
+    const k = ed.calibracion.factores;
+    largo.unshift(Array.isArray(k) && k.length === 3
+      ? t('Color fotométrico (PCC) · R {r} · G {g} · B {b}', { r: k[0].toFixed(3).replace('.', ','), g: k[1].toFixed(3).replace('.', ','), b: k[2].toFixed(3).replace('.', ',') })
+      : t('Color fotométrico (PCC)'));
   }
   return { corto: corto.join(' + '), largo: largo.join('; ') };
 }

@@ -65,10 +65,54 @@ PCC tiene sentido sobre datos lineales. Las tomas en DNG lo son. Los JPEG del m�
 con balance de blancos y curva gamma: PCC corrige el tinte, pero sobre una respuesta no lineal.
 Siril avisa si el perfil de color de la imagen no es lineal.
 
+## G3b: PCC en la interfaz
+
+**Astrometría deja el WCS en `resultado.fit`.** Al resolver, el FITS que guarda Siril (los
+mismos píxeles más el WCS en la cabecera) reemplaza a `resultado.fit`, como hace Siril en el
+escritorio. Antes (G2b) se leía la cabecera y se borraba. `astrometria.json` guarda la fecha
+del archivo nuevo, así que la solución sigue vigente. Alternativas que descarté:
+- guardar los factores y aplicarlos después: Siril los escribe con 3 decimales, así que el
+  resultado no sería idéntico; y `ccm` no tiene desplazamientos para el fondo;
+- volver a resolver antes de cada `pcc`: un paso más en cada vista previa, y puede fallar.
+
+**Tarjeta «Color fotométrico» en Editar**, antes de «Fondo», con dos botones: No y PCC.
+- PCC solo se puede elegir si el resultado es en color (3 planos), tiene WCS y los catálogos
+  están instalados. Si falta algo, lo dice: «La foto es en blanco y negro…», «Primero hay que
+  resolver la astrometría» (con enlace a Astrometría) o «Faltan los catálogos» (con enlace a
+  Ajustes).
+- `pcc` corre al preparar la copia de la vista previa, sobre el resultado entero y antes de
+  reducirlo: los factores son los mismos que al aplicar. Mover los deslizadores no lo
+  repite. Al cambiar entre No y PCC se prepara otra copia.
+- La tarjeta enseña lo que midió Siril: «Siril midió 1628 estrellas y aplica estos factores:
+  R 1,000 · G 0,790 · B 0,558». Con menos de 20 estrellas avisa de que puede no ser fiable.
+- Si `pcc` falla (pocas estrellas, nubes), se explica con la línea de Siril y una ayuda. No se
+  reintenta solo: hay que elegir otra vez.
+- «Aplicar» repite `pcc` sobre el resultado entero y luego la edición. En `edicion.json`
+  quedan la elección (`calibracion`) y, en `aplicado`, los factores, el fondo, las estrellas y
+  los comandos (`pcc` primero). El resumen del visor y de Exportar empieza por «PCC».
+- `edicion.js`: `CALIBRACIONES` y `comandosCalibracion()`. No entra en `comandosEdicion()`,
+  porque la vista previa la hace una sola vez. 1 prueba unitaria más × 2.
+
+**Prueba con el motor real** (`tools/test-color-web.sh`, también en CI), con la misma foto de G3a:
+1. Crea un proyecto con la foto como resultado. Editar sin astrometría: PCC desactivado y el
+   enlace a Astrometría.
+2. Resuelve desde la pantalla Astrometría (M42, focal 111 mm).
+3. Editar → PCC: los factores de la tarjeta deshacen el tinte. «Aplicar».
+4. siril-cli carga el `resultado.fit` que dejó la app, corre los comandos guardados en
+   `edicion.json` (`pcc` y `autostretch -linked -2.8 0.25`) y guarda.
+
+| Comprobación | Resultado |
+|---|---|
+| PCC al preparar la vista previa | 6,2 s (2000 × 1500) |
+| Factores en la tarjeta | 1,000 / 0,790 / 0,558 (esperados 1 / 0,8 / 0,571) |
+| Factores al aplicar | los mismos que en la vista previa |
+| Factores, Editar frente a siril-cli | diferencia 0 |
+| `editado.fit`, Editar frente a siril-cli | **diferencia máxima 0** en todos los píxeles |
+
+Capturas: `*-editar-pcc` (PCC aplicado, motor simulado). En las demás capturas de Editar se ve
+la tarjeta con el aviso «blanco y negro», porque el resultado del motor simulado es monocromo.
+
 ## Pendiente
-- G3b: PCC en la interfaz. Necesita la foto con WCS: o se guarda la resuelta de G2, o se
-  vuelve a resolver con el centro ya conocido (menos de 1 s en la prueba). Luego se carga
-  desde Editar.
 - SPCC: hace falta poder bajar el catálogo de Gaia de Zenodo (ver cuánto pesa y si se puede
   publicar con el sitio un subconjunto) y la base de sensores de GitLab. Entonces, la misma
   comparación con siril-cli con el sensor «Samsung ISOCELL».

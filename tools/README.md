@@ -157,7 +157,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   con el motor wasm y los catálogos de G1, sobre una foto de Orión (tele 5×) con tinte
   0,8 / 1 / 1,4: los factores tienen que dar 1/ganancia. Luego, los mismos comandos con
   siril-cli si está compilado: factores, fondo y píxeles iguales. Sin siril-cli compara con
-  `referencia-pcc.json` (`ACTUALIZAR_REFERENCIA=1` la reescribe).
+  `referencia-pcc.json` (`ACTUALIZAR_REFERENCIA=1` la reescribe). G3b: lo mismo desde la app:
+  proyecto con la foto, Astrometría desde la pantalla, Editar con «Color fotométrico: PCC» y
+  «Aplicar». siril-cli repite los comandos guardados sobre el `resultado.fit` resuelto por la
+  app, y `editado.fit` tiene que ser idéntico.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy

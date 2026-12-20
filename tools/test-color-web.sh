@@ -7,6 +7,8 @@
 #     foto y compara los factores, el fondo y los píxeles de la imagen corregida;
 #   - si no (en CI, el trabajo web), compara con tools/referencia-pcc.json, lo que dio siril-cli
 #     (ACTUALIZAR_REFERENCIA=1 lo reescribe).
+# G3b: lo mismo desde la app (Astrometría y Editar con «Color fotométrico: PCC»): siril-cli repite
+# los comandos de Editar sobre el resultado que resolvió la app y tiene que dar el mismo editado.fit.
 #   tools/test-color-web.sh      (necesita tools/build-siril-web.sh)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -44,6 +46,11 @@ pcc
 save color-pcc-nativo
 EOF
   "$CLI" -d "$D" -s "$D/nativo.ssf" > "$D/pcc-nativo.log" 2>&1 || { tail -20 "$D/pcc-nativo.log"; exit 1; }
+  # G3b: lo que hizo Editar (pcc y la edición) sobre el resultado que resolvió la app
+  { head -4 "$D/nativo.ssf"; echo "load resultado-web"
+    python3 -I -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["comandos"]))' "$D/editar-web.json"
+    echo "save editado-nativo"; } > "$D/editar-nativo.ssf"
+  "$CLI" -d "$D" -s "$D/editar-nativo.ssf" > "$D/editar-nativo.log" 2>&1 || { tail -20 "$D/editar-nativo.log"; exit 1; }
 fi
 python3 -I - "$D" "$REF" "${ACTUALIZAR_REFERENCIA:-0}" <<'EOF'
 import json, os, re, sys
@@ -87,6 +94,13 @@ if os.path.exists(nativo_log):
     dif = np.abs(a.astype(np.float64) - b)
     ok(a.shape == b.shape and dif.max() < 1e-3 and dif.mean() < 1e-5, 'misma imagen corregida que siril-cli',
        f'{a.shape[2]}×{a.shape[1]}×{a.shape[0]}, diferencia máxima {dif.max():.1e}, media {dif.mean():.1e}')
+    # G3b: Editar con PCC = siril-cli con los mismos comandos sobre el mismo resultado
+    ed, ne = json.load(open(os.path.join(d, 'editar-web.json'))), leer_log(os.path.join(d, 'editar-nativo.log'))
+    dk = max(abs(a - b) for a, b in zip(ed['factores'], ne['factores']))
+    a, b = leer_fits(os.path.join(d, 'editado-web.fit')), leer_fits(os.path.join(d, 'editado-nativo.fit'))
+    dif = np.abs(a.astype(np.float64) - b)
+    ok(dk <= 0.001 and a.shape == b.shape and dif.max() < 1e-3 and dif.mean() < 1e-5, 'Editar con PCC: lo mismo que siril-cli',
+       f"{' → '.join(ed['comandos'])}; factores ±{dk:.0e}; píxeles: diferencia máxima {dif.max():.1e}, media {dif.mean():.1e}")
     if actualizar:
         json.dump({'nota': 'pcc de siril-cli sobre la foto de tools/test-color-web.sh (G3)', **n}, open(ref, 'w'), indent=1)
         open(ref, 'a').write('\n')
@@ -97,6 +111,9 @@ else:
     df = max(abs(a - b) for a, b in zip(web['fondo'], n['fondo']))
     ok(dk <= 0.002 and df <= 1e-4, 'mismos factores y fondo que siril-cli (referencia guardada)',
        f"siril-cli {' / '.join(f'{k:.3f}' for k in n['factores'])}, wasm {' / '.join(f'{k:.3f}' for k in web['factores'])}")
+    ed = json.load(open(os.path.join(d, 'editar-web.json')))
+    dk = max(abs(a - b) for a, b in zip(ed['factores'], n['factores']))
+    ok(dk <= 0.002, 'Editar con PCC: mismos factores que siril-cli (referencia guardada)', ' / '.join(f'{k:.3f}' for k in ed['factores']))
 sys.exit(1 if fallos else 0)
 EOF
-echo "G3 OK (pcc del motor wasm igual que siril-cli)"
+echo "G3 OK (pcc del motor wasm y Editar con PCC, igual que siril-cli)"

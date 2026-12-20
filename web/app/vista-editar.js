@@ -14,9 +14,16 @@
 //   - La edición se guarda en edicion.json del proyecto (versión 2: {metodos, valores} por paso,
 //     también los valores de los otros métodos), y se recupera al volver. Lee la versión 1 de E10.
 // Los comandos salen de edicion.js; Siril los ejecuta igual que siril-cli (tools/test-edicion-web.sh).
+// Color fotométrico (G3b): antes de los cuatro pasos puede ir pcc, que necesita el resultado en
+// color, resuelto (Astrometría deja el WCS en resultado.fit) y los catálogos de G1. Corre al
+// preparar la copia reducida (sobre el resultado entero, antes de reducirlo: los factores son los
+// mismos que al aplicar) y otra vez al aplicar; mover los deslizadores no lo repite.
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
-import { PASOS, pasoPorDefecto, comandosEdicion, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
+import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
+import { estadoCatalogos, comandosCatalogos } from './catalogos.js';
+import { cabeceraFits } from './clasificar.js';
+import { leerPcc } from './color.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
 import { pintarFallo } from './errores.js';
@@ -34,7 +41,10 @@ export function iniciarEditar(almacen) {
   let generacion = 0;
   let valores = null;        // {fondo: {no, auto, poli}, estirado: {auto, asinh, ght}, color: {si}, curvas: {si}}
   let metodos = null;        // {fondo: 'no', estirado: 'auto', color: 'si', curvas: 'si'}
-  let base = null;           // {id, dim: [w, h], previa: [w, h]} de la copia reducida lista
+  let base = null;           // {clave, id, dim: [w, h], previa: [w, h], pcc} de la copia reducida lista
+  let baseFallida = null;    // clave de la última copia que no se pudo preparar (no se reintenta sola)
+  let calibracion = 'no';    // color fotométrico elegido: 'no' | 'pcc'
+  let pccPosible = null;     // {ok, marca} o {motivo: 'mono' | 'sin-astrometria' | 'sin-catalogos' | 'ilegible'}
   let calculando = false;
   let pendiente = false;     // hay un cambio que la vista previa en pantalla aún no refleja
   let temporizador = null;
@@ -53,6 +63,10 @@ export function iniciarEditar(almacen) {
   const catalogo = (k) => PASOS[k].metodos[metodos[k]];
   const dueño = { nombre: '', registro: () => {}, progreso: () => {} };
   const visible = () => vistaActual() === 'editar';
+  const pccActivo = () => calibracion === 'pcc' && Boolean(pccPosible?.ok);
+  const claveBase = () => `${id}|${pccActivo() ? 'pcc' : 'no'}`;
+  const baseLista = () => Boolean(base && base.clave === claveBase());
+  const tres = (x) => x.toFixed(3).replace('.', ',');
 
   // ── pintar ────────────────────────────────────────────────────────────────
   function formato(p, v) {
@@ -137,9 +151,43 @@ export function iniciarEditar(almacen) {
     });
   }
 
+  /** La tarjeta del color fotométrico: qué falta, o los factores que aplicó Siril. */
+  function pintarPcc(listo) {
+    const posible = Boolean(pccPosible?.ok);
+    const elegido = pccActivo() ? 'pcc' : 'no';
+    for (const b of $('editar-pcc-metodo').querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(b.dataset.pcc === elegido));
+      b.disabled = aplicando || (b.dataset.pcc === 'pcc' && !posible);
+    }
+    const falta = pccPosible && !posible ? {
+      mono: [t('La foto es en blanco y negro: el color fotométrico es solo para fotos en color.')],
+      'sin-astrometria': [t('Primero hay que resolver la astrometría (qué parte del cielo es la foto).'), t('Resolver la astrometría'), `#/astrometria/${encodeURIComponent(id ?? '')}`],
+      'sin-catalogos': [t('Faltan los catálogos de estrellas (39 MB, una vez).'), t('Descargarlos en Ajustes'), '#/ajustes'],
+      ilegible: [t('No se pudo leer la cabecera del resultado.')],
+    }[pccPosible.motivo] : null;
+    $('editar-pcc-falta').hidden = !falta;
+    $('editar-pcc-falta-texto').textContent = falta?.[0] ?? '';
+    $('editar-pcc-ir').hidden = !falta?.[1];
+    $('editar-pcc-ir').textContent = falta?.[1] ?? '';
+    if (falta?.[2]) $('editar-pcc-ir').href = falta[2];
+    let estado = '';
+    if (pccActivo() && listo && base.pcc) {
+      const k = base.pcc.factores;
+      estado = t('Siril midió {n} estrellas y aplica estos factores: R {r} · G {g} · B {b}.',
+        { n: base.pcc.estrellas ?? '?', r: tres(k[0]), g: tres(k[1]), b: tres(k[2]) }).replace(/([RGB]) (\d)/g, '$1\u00a0$2');
+      if (base.pcc.aviso === 'pocas') estado += ` ${t('Son pocas estrellas: el color puede no ser fiable.')}`;
+    } else if (pccActivo() && baseFallida !== claveBase()) estado = t('Midiendo el color de las estrellas…');
+    $('editar-pcc-estado').textContent = estado;
+    $('editar-pcc-estado').hidden = !estado;
+    $('editar-pcc').dataset.estado = !pccPosible ? 'comprobando' : !posible ? pccPosible.motivo
+      : !pccActivo() ? 'no' : listo ? 'aplicado' : baseFallida === claveBase() ? 'fallo' : 'midiendo';
+  }
+
   function pintar() {
     let comandos = '';
-    try { comandos = comandosEdicion(edicion()).join('\n'); } catch (e) { comandos = e.message; }
+    try {
+      comandos = [...comandosCalibracion({ metodo: pccActivo() ? 'pcc' : 'no' }), ...comandosEdicion(edicion())].join('\n');
+    } catch (e) { comandos = e.message; }
     $('editar-comandos').textContent = comandos;
     const motor = motorActual();
     const otro = ocupadoPor();
@@ -149,7 +197,7 @@ export function iniciarEditar(almacen) {
     else if (otro && otro !== dueño) motivo = t('El motor está ocupado: {quien}. Espera a que termine.', { quien: otro.nombre });
     $('editar-ocupado').hidden = !motivo;
     $('editar-ocupado').textContent = motivo ?? '';
-    const listo = Boolean(base && base.id === id);
+    const listo = baseLista();
     $('editar-aplicar').disabled = !listo || aplicando || Boolean(motivo);
     $('editar-aplicar').textContent = aplicando ? t('Aplicando…') : t('Aplicar al resultado');
     $('editar-calculando').hidden = !(calculando || (pendiente && listo)) && listo;
@@ -175,6 +223,7 @@ export function iniciarEditar(almacen) {
     if (valores) {
       for (const k of Object.keys(PASOS)) pintarControles(k);
       pintarCurva();
+      pintarPcc(listo);
     }
   }
 
@@ -209,11 +258,40 @@ export function iniciarEditar(almacen) {
     }
   }
 
+  /** ¿Se puede hacer pcc? Resultado en color (3 planos), con WCS y catálogos instalados. */
+  async function comprobarPcc() {
+    const cab = await cabeceraFits(await almacen.archivo(`proyectos/${id}/resultado.fit`)).catch(() => null);
+    if (!cab) return { motivo: 'ilegible' };
+    if (Number(cab.NAXIS) < 3 || Number(cab.NAXIS3) !== 3) return { motivo: 'mono' };
+    if (!/^RA---TAN/.test(cab.CTYPE1 ?? '')) return { motivo: 'sin-astrometria' };
+    const cat = await estadoCatalogos(almacen).catch(() => ({ instalados: false }));
+    if (!cat.instalados) return { motivo: 'sin-catalogos' };
+    return { ok: true, marca: cat.marca };
+  }
+
+  /** pcc sobre la imagen cargada: devuelve lo que leyó leerPcc o lanza un error explicado. */
+  async function medirPcc(motor) {
+    for (const c of comandosCatalogos(pccPosible.marca)) await ejecutar(motor, c);
+    const r = await motor.ejecutar('pcc');
+    const info = leerPcc((r.registro ?? []).map((x) => x.texto));
+    if (r.estado !== 'ok' || info.error) {
+      await motor.ejecutar('close').catch(() => {});
+      const e = new Error(t('el color fotométrico (PCC) falló'));
+      e.detalle = info.error ?? (r.registro ?? []).slice(-6).map((x) => x.texto).join('\n');
+      e.ayuda = t('PCC necesita estrellas que se puedan medir y que estén en el catálogo. Con pocas estrellas (nubes, foto muy corta) puede fallar: edita sin color fotométrico.');
+      throw e;
+    }
+    return info;
+  }
+
   async function preparar(gen) {
-    if (base?.id === id) return;
+    const clave = claveBase();
+    if (base?.clave === clave || baseFallida === clave) return;
+    const pcc = pccActivo();
     const ok = await conMotor(async (motor) => {
       await ejecutar(motor, `cd ${carpeta()}`);
       const dim = dimensiones(await ejecutar(motor, 'load resultado'));
+      const info = pcc ? await medirPcc(motor) : null;
       let previa = dim;
       if (dim && Math.max(...dim) > LADO_PREVIA) {
         await ejecutar(motor, `resample -maxdim=${LADO_PREVIA}`);
@@ -222,10 +300,19 @@ export function iniciarEditar(almacen) {
       }
       await ejecutar(motor, 'save edicion-base');
       await ejecutar(motor, 'close');
-      if (gen === generacion) base = { id, dim: dim ?? [0, 0], previa: previa ?? [0, 0] };
-    }).catch((e) => { error = { titulo: t('No se pudo preparar la vista previa: {error}.', { error: e.message }), detalle: e.detalle ?? '' }; return true; });
+      if (gen === generacion) {
+        base = { clave, id, dim: dim ?? [0, 0], previa: previa ?? [0, 0], pcc: info };
+        if (clave === claveBase()) error = null;
+      }
+    }).catch((e) => {
+      if (gen === generacion) {
+        baseFallida = clave;
+        error = { titulo: t('No se pudo preparar la vista previa: {error}.', { error: e.message }), detalle: e.detalle ?? '', ...(e.ayuda ? { ayuda: e.ayuda } : {}) };
+      }
+      return true;
+    });
     if (gen !== generacion) return;
-    if (ok && base?.id === id) previa();
+    if (ok && baseLista()) previa();
     pintar();
   }
 
@@ -239,7 +326,7 @@ export function iniciarEditar(almacen) {
 
   async function previa() {
     clearTimeout(temporizador);
-    if (calculando || base?.id !== id) return;
+    if (calculando || !baseLista()) return;
     let comandos;
     try {
       comandos = comandosEdicion(edicion());
@@ -286,21 +373,24 @@ export function iniciarEditar(almacen) {
     error = null;
     pintar();
     const e = edicion();
+    const pcc = pccActivo();
     try {
       await conMotor(async (motor) => {
         await ejecutar(motor, `cd ${carpeta()}`);
         const dim = dimensiones(await ejecutar(motor, 'load resultado'));
+        const info = pcc ? await medirPcc(motor) : null;
+        e.calibracion = info ? { metodo: 'pcc', factores: info.factores, fondo: info.fondo, estrellas: info.estrellas } : { metodo: 'no' };
         for (const c of comandos) await ejecutar(motor, c);
         await ejecutar(motor, 'save editado');
         if (dim && Math.max(...dim) > MAX_VISTA) await ejecutar(motor, `resample -maxdim=${MAX_VISTA}`);
         await ejecutar(motor, 'savejpg vista 90');
         await ejecutar(motor, 'close');
       });
-      await guardar({ aplicado: { ...e, comandos } });
+      await guardar({ aplicado: { ...e, comandos: [...comandosCalibracion(e.calibracion), ...comandos] } });
       aplicado = t('Aplicado al resultado: {pasos}. Guardado como editado.fit; el visor ya lo muestra.', { pasos: resumirEdicion(e).largo });
       nAplicados++;
     } catch (x) {
-      error = { titulo: t('No se pudo aplicar: {error}.', { error: x.message }), detalle: x.detalle ?? '' };
+      error = { titulo: t('No se pudo aplicar: {error}.', { error: x.message }), detalle: x.detalle ?? '', ...(x.ayuda ? { ayuda: x.ayuda } : {}) };
     } finally {
       aplicando = false;
       pintar();
@@ -312,7 +402,7 @@ export function iniciarEditar(almacen) {
     let previo = {};
     try { previo = JSON.parse(await almacen.leerTexto(`proyectos/${id}/edicion.json`)); } catch { /* nuevo */ }
     delete previo.metodo;   // versión 1 (E10)
-    const datos = { ...previo, version: 2, metodos, valores, ...extra };
+    const datos = { ...previo, version: 2, metodos, valores, calibracion, ...extra };
     await almacen.escribir(`proyectos/${id}/edicion.json`, JSON.stringify(datos, null, 1)).catch(() => {});
   }
 
@@ -370,6 +460,17 @@ export function iniciarEditar(almacen) {
     guardar();
     pedirPrevia(true);
   });
+  $('editar-pcc-metodo').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-pcc]');
+    if (!b || b.disabled || !valores || b.dataset.pcc === calibracion) return;
+    calibracion = b.dataset.pcc;
+    baseFallida = null;
+    error = null;
+    guardar();
+    pendiente = true;
+    preparar(generacion);
+    pintar();
+  });
   $('editar-aplicar').addEventListener('click', aplicar);
   $('editar-bajar').addEventListener('click', bajar);
 
@@ -392,6 +493,7 @@ export function iniciarEditar(almacen) {
       for (const m of Object.keys(p.metodos)) Object.assign(valores[k][m], previos[k]?.[m] ?? {});
       if (p.metodos[elegidos[k]]) metodos[k] = elegidos[k];
     }
+    calibracion = guardado?.calibracion === 'pcc' ? 'pcc' : 'no';
   }
 
   function sinResultado(texto, conEnlace) {
@@ -410,6 +512,8 @@ export function iniciarEditar(almacen) {
     $('editar-ir-procesar').href = `#/procesar/${encodeURIComponent(nuevo)}`;
     $('editar-cuerpo').dataset.listo = 'no';
     delete $('editar-cuerpo').closest('.vista').dataset.sinResultado;
+    pccPosible = null;
+    baseFallida = null;
     if (nuevo !== id) {
       base = null;
       aplicado = null;
@@ -439,6 +543,9 @@ export function iniciarEditar(almacen) {
       $('editar-cuerpo').dataset.listo = 'si';
       return;
     }
+    const posible = await comprobarPcc().catch(() => ({ motivo: 'ilegible' }));
+    if (gen !== generacion) return;
+    pccPosible = posible;
     $('editar-vacio').hidden = true;
     $('editar-cuerpo').hidden = false;
     recuperar(guardado);
@@ -453,7 +560,7 @@ export function iniciarEditar(almacen) {
     pintar();
     // el motor quedó libre (o acaba de arrancar): lo que estaba esperando
     if (!ocupadoPor() && id && $('editar-cuerpo').hidden === false) {
-      if (base?.id !== id) preparar(generacion);
+      if (!baseLista()) preparar(generacion);
       else if (pendiente && !calculando) previa();
     }
   });

@@ -5,6 +5,9 @@
 // tinte), se resuelve la placa (G2) y pcc tiene que devolver 1/ganancia en cada canal.
 // Deja en CARPETA la foto, la corregida por el motor wasm (color-pcc-web.fit), el plan y el
 // registro, para que tools/test-color-web.sh lo compare con siril-cli.
+// G3b: luego hace lo mismo desde la app (Astrometría resuelve y deja el WCS en resultado.fit,
+// Editar con «Color fotométrico: PCC» y «Aplicar») y deja resultado-web.fit, editado-web.fit y
+// editar-web.json (factores y comandos) para repetirlo con siril-cli.
 //   node tools/test-color-web.mjs URL CARPETA      (lo lanza tools/test-color-web.sh)
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createRequire } from 'node:module';
@@ -113,6 +116,75 @@ try {
     fs.writeFileSync(path.join(carpeta, 'pcc-web.json'), JSON.stringify({ ...p, esperado, ms: r.ms }, null, 1));
   }
   await pagina.evaluate(() => window.motor.cerrar());
+
+  // ── G3b: lo mismo desde la app: Astrometría deja el WCS en resultado.fit y Editar corre pcc ──
+  console.log('== color fotométrico desde Editar (G3b)');
+  const idProyecto = await pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const { Proyectos } = await import('/app/proyectos.js');
+    const al = await AlmacenOpfs.abrir();
+    const p = await new Proyectos(al).crear('Orión en color');
+    await al.escribir(`proyectos/${p.id}/resultado.fit`, new Uint8Array(await (await fetch('/datos/color.fit')).arrayBuffer()));
+    return p.id;
+  });
+  const pcc = '#editar-pcc';
+  // sin astrometría: PCC no se puede elegir y la tarjeta lleva a resolverla
+  await pagina.goto(`${url}/app/index.html#/editar/${idProyecto}`);
+  await pagina.waitForSelector(`${pcc}[data-estado="sin-astrometria"]`, { timeout: 60_000 });
+  const antes = await pagina.evaluate(() => ({
+    desactivado: document.querySelector('#editar-pcc-metodo [data-pcc="pcc"]').disabled,
+    enlace: document.getElementById('editar-pcc-ir').getAttribute('href'),
+  }));
+  ok(antes.desactivado && antes.enlace === `#/astrometria/${idProyecto}`, 'sin astrometría: PCC desactivado, con el enlace para resolverla');
+  // resolver desde la pantalla, con el objeto y la focal de la pista
+  await pagina.goto(`${url}/app/index.html#/astrometria/${idProyecto}`);
+  await pagina.waitForSelector('.vista[data-vista="astrometria"]:not([hidden]):not([data-mirando])', { state: 'attached', timeout: 60_000 });
+  await pagina.fill('#astrometria-buscar', 'M42');
+  await pagina.click('#astrometria-sugerencias button');
+  await pagina.fill('#astrometria-focal', String(pista.focal35));
+  await pagina.waitForSelector('#astrometria-resolver:not([disabled])', { timeout: 120_000 });
+  await pagina.click('#astrometria-resolver');
+  await pagina.waitForSelector('#astrometria-solucion:not([hidden]), #astrometria-error:not([hidden])', { timeout: 120_000 });
+  const fallo = await pagina.evaluate(() => (document.getElementById('astrometria-error').hidden ? null : document.getElementById('astrometria-error').innerText));
+  if (fallo) throw new Error(`Astrometría: ${fallo}`);
+  ok(true, 'resuelta desde la pantalla Astrometría (desde M42)');
+  // Editar: elegir PCC, ver los factores y aplicar
+  await pagina.goto(`${url}/app/index.html#/editar/${idProyecto}`);
+  await pagina.waitForSelector(`${pcc}[data-estado="no"]`, { timeout: 60_000 });
+  await pagina.waitForSelector('#editar-previa[data-listo="si"]', { timeout: 120_000 });
+  const t1 = Date.now();
+  await pagina.click('#editar-pcc-metodo [data-pcc="pcc"]');
+  await pagina.waitForSelector(`${pcc}[data-estado="aplicado"], ${pcc}[data-estado="fallo"]`, { timeout: 180_000 });
+  await pagina.waitForSelector('#editar-previa[data-listo="si"]', { timeout: 120_000 });
+  const tarjeta = await pagina.evaluate(() => ({
+    estado: document.getElementById('editar-pcc').dataset.estado,
+    texto: document.getElementById('editar-pcc-estado').textContent,
+    error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText,
+    comandos: document.getElementById('editar-comandos').textContent,
+  }));
+  ok(tarjeta.estado === 'aplicado', 'PCC al preparar la vista previa', tarjeta.error ?? `${((Date.now() - t1) / 1000).toFixed(1)} s`);
+  const enPantalla = /R ([\d,]+) · G ([\d,]+) · B ([\d,]+)/.exec(tarjeta.texto)?.slice(1).map((x) => Number(x.replace(',', '.')));
+  ok(enPantalla && enPantalla.every((k, i) => Math.abs(k / esperado[i] - 1) < 0.03) && tarjeta.comandos.startsWith('pcc\n'),
+    'factores en la tarjeta (deshacen el tinte) y «pcc» en los comandos', tarjeta.texto);
+  await pagina.click('#editar-aplicar');
+  await pagina.waitForSelector('#editar-resultado[data-aplicados="1"], #editar-error:not([hidden])', { timeout: 180_000 });
+  const aplicado = await pagina.evaluate(async (id) => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const al = await AlmacenOpfs.abrir();
+    const ed = JSON.parse(await al.leerTexto(`proyectos/${id}/edicion.json`));
+    const subir = async (de, a) => (await fetch(`/subida/${a}`, { method: 'PUT', body: await al.leer(`proyectos/${id}/${de}`) })).ok;
+    return { ed, resultado: document.getElementById('editar-resultado').textContent,
+      error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText,
+      subidas: await subir('resultado.fit', 'resultado-web.fit') && await subir('editado.fit', 'editado-web.fit') };
+  }, idProyecto);
+  const cal = aplicado.ed.aplicado?.calibracion;
+  ok(!aplicado.error && cal?.metodo === 'pcc' && aplicado.ed.calibracion === 'pcc' && aplicado.subidas,
+    'aplicado al resultado con PCC (edicion.json y editado.fit)', aplicado.error ?? aplicado.resultado);
+  if (cal?.factores) {
+    ok(cal.factores.every((k, i) => Math.abs(k - enPantalla[i]) < 0.0015), 'los mismos factores al aplicar que en la vista previa',
+      cal.factores.join(' / '));
+    fs.writeFileSync(path.join(carpeta, 'editar-web.json'), JSON.stringify({ ...cal, comandos: aplicado.ed.aplicado.comandos }, null, 1));
+  }
   ok(!errores.length, 'sin errores de JavaScript', errores.join(' | '));
 } finally {
   await navegador.close();

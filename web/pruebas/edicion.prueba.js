@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { comandosEstirado, comandosEdicion, estiradoPorDefecto, ajustarGht, numero, describir, aValor, aPosicion,
   ESTIRADOS, ErrorEdicion, PASOS, pasoPorDefecto, comandosFondo, comandosColor, comandosCurvas, puntosCurva, splineCurva,
-  resumirEdicion } from '../app/edicion.js';
+  resumirEdicion, comandosCalibracion } from '../app/edicion.js';
 
 function igual(a, b, que) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
@@ -148,6 +148,21 @@ const casos = {
         }
       }
     }
+  },
+
+  'color fotométrico antes de editar (G3b)'() {
+    igual(comandosCalibracion(undefined), [], 'sin calibración');
+    igual(comandosCalibracion({ metodo: 'no' }), [], 'no');
+    igual(comandosCalibracion({ metodo: 'pcc' }), ['pcc'], 'pcc');
+    let fallo = null;
+    try { comandosCalibracion({ metodo: 'spcc' }); } catch (e) { fallo = e.codigo; }
+    igual(fallo, 'metodo-desconocido', 'método desconocido');
+    const ed = { calibracion: { metodo: 'pcc', factores: [1, 0.7901, 0.5579] }, fondo: { metodo: 'auto' }, estirado: { metodo: 'asinh' } };
+    igual(resumirEdicion(ed).corto, 'PCC + Asinh + fondo', 'resumen corto');
+    igual(resumirEdicion(ed).largo.split('; ').map((x) => x.split(' · ').slice(0, 2).join(' · ')),
+      ['Color fotométrico (PCC) · R 1,000', 'Fondo automático · suavidad 5', 'Asinh · fuerza 50'], 'resumen largo: PCC primero, con los factores');
+    igual(resumirEdicion({ ...ed, calibracion: { metodo: 'pcc' } }).largo.split('; ')[0], 'Color fotométrico (PCC)', 'sin factores');
+    igual(resumirEdicion({ ...ed, calibracion: { metodo: 'no' } }).corto, 'Asinh + fondo', 'sin PCC');
   },
 };
 

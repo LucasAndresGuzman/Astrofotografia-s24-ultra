@@ -262,6 +262,18 @@
     </div>
   </section>
 
+  <section id="editar-pcc" class="tarjeta" aria-labelledby="t-pcc">
+    <h2 id="t-pcc">Color fotométrico</h2>
+    <p class="nota">Siril mide el color de cientos de estrellas de la foto y lo compara con el que tienen según el catálogo: corrige el balance de blancos y deja el fondo neutro. Funciona sin conexión.</p>
+    <div id="editar-pcc-metodo" class="elegir-tipo dos" role="group" aria-label="Color fotométrico">
+      <button type="button" data-pcc="no" aria-pressed="false">No</button>
+      <button type="button" data-pcc="pcc" aria-pressed="false" title="Calibración fotométrica del color de Siril">PCC</button>
+    </div>
+    <p id="editar-pcc-estado" class="nota" role="status"></p>
+    <p id="editar-pcc-falta" class="nota aviso-suave" hidden><span id="editar-pcc-falta-texto"></span>
+      <a id="editar-pcc-ir" class="motivo" href="#/astrometria" hidden></a></p>
+  </section>
+
   <section id="editar-paso-fondo" class="tarjeta" data-paso="fondo" aria-labelledby="t-fondo">
     <h2 id="t-fondo">Fondo</h2>
     <p class="nota">Quita el gradiente del cielo (contaminación lumínica, Luna, viñeteo) antes de estirar. «Automático» no necesita muestras.</p>
