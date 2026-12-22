@@ -181,6 +181,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   edición; deshacer 5 tiene que dar la imagen de partida bit a bit, rehacer 5 la editada, y
   deshacer 2 / rehacer 1 las intermedias. Y los errores: apagada por defecto, más pasos de los
   que hay, cargar otra imagen la vacía.
+  Y (G6b) en Editar: cinco cambios y cinco «Deshacer» dan la misma vista previa (JPEG) y el
+  mismo `editado.fit`, bit a bit, sin rehacer las copias con nitidez y ruido; cinco «Rehacer»,
+  los de los cambios.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy

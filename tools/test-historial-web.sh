@@ -9,6 +9,8 @@
 # 2. siril-cli corre el mismo guion (sin los errores esperados).
 # 3. Deshacer N pasos tiene que dar la imagen de antes bit a bit, en los dos; y los pasos, lo
 #    mismo en el motor wasm que en siril-cli.
+# 4. G6b: en Editar, cinco cambios y cinco «Deshacer» dan la misma vista previa y el mismo
+#    editado.fit, bit a bit (y cinco «Rehacer», los de los cambios).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 O="$ROOT/build/prueba-historial"
@@ -92,9 +94,16 @@ ok(igual(w('h0'), c('h0')), 'la imagen de partida es la misma en los dos')
 log = open(os.path.join(cli, 'siril.log'), encoding='utf-8', errors='replace').read()
 hist_cli = re.findall(r'^log: Undo \d+: (.*)$', log, re.M)[:5]
 ok([x.strip() for x in hist_cli] == web['historia'], 'el historial dice lo mismo en el motor wasm y en siril-cli', ' · '.join(web['historia']))
+# G6b: Editar, cinco cambios y cinco «Deshacer»: el mismo editado.fit (los píxeles bit a bit;
+# la cabecera lleva la fecha de guardado)
+e0, e5, d5, r5 = w('editar-0'), w('editar-5'), w('editar-deshecho'), w('editar-rehecho')
+ok(not igual(e0, e5), 'Editar: los cinco cambios cambian editado.fit')
+ok(igual(d5, e0), 'Editar: cinco «Deshacer» dan el mismo editado.fit, bit a bit')
+ok(igual(r5, e5), 'Editar: cinco «Rehacer» dan el editado.fit con los cambios, bit a bit',
+   '' if igual(r5, e5) else f'diferencia máxima {np.abs(r5.astype(np.float64) - e5).max():.1e}')
 # contraprueba: la comparación ve un paso
 ok(not igual(w('h1'), w('h0')), 'contraprueba: con un paso de diferencia las imágenes se distinguen')
 print('  ·    tiempos (wasm): ' + ', '.join(f'{k} {v} ms' for k, v in web['ms'].items()))
 sys.exit(1 if fallos else 0)
 PY
-echo "G6 OK (deshacer 5 pasos restaura la imagen exacta, en el motor wasm y en siril-cli)"
+echo "G6 OK (deshacer 5 pasos restaura la imagen exacta, en el motor wasm y en siril-cli; y en Editar)"

@@ -114,6 +114,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     copia de la vista previa una vez, dice cuánto ruido queda, y limpia el resultado al aplicar.
   - Historial (G6): `historial.js` da los comandos de la pila de deshacer de Siril (`history`,
     `undo`, `redo`, del parche 0016) y lee lo que escriben: los pasos, o el error.
+    En Editar (G6b), `PilaAjustes` apila los ajustes para «Deshacer» y «Rehacer» (Ctrl+Z), y
+    las 4 últimas copias reducidas ya preparadas se guardan para no recalcular nitidez ni ruido.
 - `motor/` — API JavaScript del motor (`siril.js`) y su Web Worker (W9). El motor compilado
   (`siril-motor.js` y `.wasm`) lo genera `tools/build-siril-web.sh` en `build/siril-web/`.
 - `pruebas/` — pruebas automáticas:

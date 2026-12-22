@@ -25,6 +25,10 @@
 // Ruido (G5b): la reducción de ruido (denoise, NL-Bayes) es otro paso de base, después de la
 // nitidez y con su mismo progreso y «Cancelar». En la vista previa se mide además el ruido del
 // fondo que queda (bgnoise), para enseñarlo.
+// Deshacer (G6b): «Deshacer» y «Rehacer» (y Ctrl+Z, Ctrl+Mayús+Z o Ctrl+Y) vuelven a los ajustes
+// anteriores (PilaAjustes de historial.js): cada cambio terminado es un paso. Para que deshacer un
+// cambio lento (nitidez, ruido, PCC) no lo recalcule, las copias reducidas ya preparadas se
+// guardan (las MAX_COPIAS últimas, edicion-base.fit, edicion-base-2.fit…) con su clave.
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
@@ -33,6 +37,7 @@ import { cabeceraFits } from './clasificar.js';
 import { leerPcc } from './color.js';
 import { leerPsf, leerAplicada } from './deconvolucion.js';
 import { leerRuido, leerBgnoise } from './ruido.js';
+import { PilaAjustes, cambiosEntre } from './historial.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
 import { pintarFallo } from './errores.js';
@@ -41,6 +46,7 @@ import { t } from './idioma.js';
 const LADO_PREVIA = 1024;   // lado mayor de la copia para la vista previa
 const MAX_VISTA = 4096;     // lado mayor de vista.jpg (como el procesado, E8/E9)
 const RETARDO = 250;        // ms sin mover el deslizador antes de calcular la vista previa
+const MAX_COPIAS = 4;       // copias reducidas ya preparadas que se guardan (G6b; unos 8 MB cada una a 1024 px)
 
 export function iniciarEditar(almacen) {
   const $ = (x) => document.getElementById(x);
@@ -50,7 +56,12 @@ export function iniciarEditar(almacen) {
   let generacion = 0;
   let valores = null;        // {fondo: {no, auto, poli}, estirado: {auto, asinh, ght}, color: {si}, curvas: {si}}
   let metodos = null;        // {fondo: 'no', estirado: 'auto', color: 'si', curvas: 'si'}
-  let base = null;           // {clave, id, dim: [w, h], previa: [w, h], pcc} de la copia reducida lista
+  let base = null;           // {clave, id, archivo, dim: [w, h], previa: [w, h], pcc, nitidez, ruido} de la copia reducida lista
+  let copias = new Map();    // clave → base: las copias reducidas ya preparadas (G6b)
+  let usos = 0;              // reloj para saber qué copia se usó hace más tiempo
+  let nBases = 0;            // copias preparadas con el motor (para las pruebas: deshacer no las rehace)
+  let pila = null;           // PilaAjustes: los ajustes, para deshacer (G6b)
+  let marcaResultado = null; // fecha de resultado.fit: si cambia (se volvió a procesar), fuera las copias
   let baseFallida = null;    // clave de la última copia que no se pudo preparar (no se reintenta sola)
   let calibracion = 'no';    // color fotométrico elegido: 'no' | 'pcc'
   let pccPosible = null;     // {ok, marca} o {motivo: 'mono' | 'sin-astrometria' | 'sin-catalogos' | 'ilegible'}
@@ -250,6 +261,8 @@ export function iniciarEditar(almacen) {
     $('editar-exportar').hidden = !aplicado;
     $('editar-exportar').href = `#/exportar/${encodeURIComponent(id ?? '')}`;
     $('editar-previa').dataset.previas = String(nPrevias);
+    $('editar-previa').dataset.bases = String(nBases);
+    pintarDeshacer();
     $('editar-previa').dataset.listo = listo && !calculando && !pendiente ? 'si' : 'no';
     if (valores) {
       for (const k of Object.keys(PASOS)) pintarControles(k);
@@ -259,6 +272,20 @@ export function iniciarEditar(almacen) {
       pintarRuido(listo);
     }
     pintarProgreso();
+  }
+
+  /** «Deshacer» y «Rehacer»: activos si hay adónde volver; el título dice qué tarjetas cambian. */
+  function pintarDeshacer() {
+    const n = pila?.cuantos ?? { deshacer: 0, rehacer: 0 };
+    const nombres = (que) => que.map((k) => (k === 'pcc' ? t('Color fotométrico') : PASOS[k]?.nombre ?? k)).join(', ');
+    for (const [b, cuantos, otro, texto] of [['editar-deshacer', n.deshacer, -1, t('Deshacer')], ['editar-rehacer', n.rehacer, 1, t('Rehacer')]]) {
+      const boton = $(b);
+      boton.disabled = !cuantos || aplicando || !valores;
+      const destino = cuantos ? pila.pasos[pila.i + otro] : null;
+      const que = destino ? cambiosEntre(pila.pasos[pila.i], destino) : [];
+      boton.title = que.length ? `${texto}: ${nombres(que)}` : texto;
+      boton.dataset.pasos = String(cuantos);
+    }
   }
 
   /** Barra de progreso y «Cancelar» mientras el motor hace algo largo (nitidez o aplicar). */
@@ -420,10 +447,29 @@ export function iniciarEditar(almacen) {
     return { queda: antes > 0 && despues != null ? despues / antes : null, ms };
   }
 
+  /** Dónde guardar una copia nueva: un hueco libre o el de la que se usó hace más tiempo. */
+  function hueco() {
+    const ocupados = new Set([...copias.values()].map((c) => c.hueco));
+    for (let i = 0; i < MAX_COPIAS; i++) if (!ocupados.has(i)) return i;
+    const vieja = [...copias.values()].filter((c) => c !== base).sort((a, b) => a.uso - b.uso)[0];
+    copias.delete(vieja.clave);
+    return vieja.hueco;
+  }
+
   async function preparar(gen) {
     const clave = claveBase();
     if (base?.clave === clave || baseFallida === clave) return;
     if (aplicando) return;
+    const guardada = copias.get(clave);
+    if (guardada) {
+      // ya preparada (deshacer, o volver a un ajuste de antes): no se recalcula
+      guardada.uso = ++usos;
+      base = guardada;
+      error = null;
+      previa();
+      pintar();
+      return;
+    }
     const pcc = pccActivo();
     const n = nitidez();
     const rd = ruido();
@@ -443,10 +489,14 @@ export function iniciarEditar(almacen) {
       const afinada = await afinar(motor, comandosNitidez(n, f), propio);
       // y el ruido, después
       const limpia = await limpiar(motor, comandosLimpieza(rd), propio, true);
-      await ejecutar(motor, 'save edicion-base');
+      const h = hueco();
+      const archivo = h ? `edicion-base-${h + 1}` : 'edicion-base';
+      await ejecutar(motor, `save ${archivo}`);
       await ejecutar(motor, 'close');
       if (gen === generacion) {
-        base = { clave, id, dim: dim ?? [0, 0], previa: previa ?? [0, 0], pcc: info, nitidez: afinada, ruido: limpia };
+        base = { clave, id, archivo, hueco: h, uso: ++usos, dim: dim ?? [0, 0], previa: previa ?? [0, 0], pcc: info, nitidez: afinada, ruido: limpia };
+        copias.set(clave, base);
+        nBases++;
         if (clave === claveBase()) error = null;
       }
     }).catch((e) => {
@@ -456,6 +506,8 @@ export function iniciarEditar(almacen) {
           const k = propio.que === 'ruido' ? 'ruido' : 'nitidez';
           metodos[k] = 'no';
           construirControles(k);
+          // el cambio cancelado no queda como paso para deshacer
+          pila?.sustituir(instantanea());
           guardar();
           aviso = k === 'ruido' ? t('Reducción de ruido cancelada.') : t('Nitidez cancelada.');
         }
@@ -502,7 +554,7 @@ export function iniciarEditar(almacen) {
     try {
       const hecho = await conMotor(async (motor) => {
         await ejecutar(motor, `cd ${carpeta()}`);
-        await ejecutar(motor, 'load edicion-base');
+        await ejecutar(motor, `load ${base.archivo}`);
         for (const c of comandos) await ejecutar(motor, c);
         await ejecutar(motor, 'savejpg edicion-previa 90');
         await ejecutar(motor, 'close');
@@ -587,8 +639,12 @@ export function iniciarEditar(almacen) {
   }
 
 
+  const instantanea = () => ({ metodos, valores, calibracion });
+
   async function guardar(extra = {}) {
     if (!id) return;
+    // cada cambio terminado es un paso para deshacer (si no cambió nada, no se anota)
+    if (pila && valores) pila.anotar(instantanea());
     let previo = {};
     try { previo = JSON.parse(await almacen.leerTexto(`proyectos/${id}/edicion.json`)); } catch { /* nuevo */ }
     delete previo.metodo;   // versión 1 (E10)
@@ -673,6 +729,30 @@ export function iniciarEditar(almacen) {
     calibracion = b.dataset.pcc;
     cambioBase();
   });
+  /** Vuelve a unos ajustes de la pila: los controles, y la copia o la vista previa que hagan falta. */
+  function volverA(estado) {
+    if (!estado || aplicando) return;
+    const antes = claveBase();
+    ({ metodos, valores, calibracion } = estado);
+    for (const k of Object.keys(PASOS)) construirControles(k);
+    aviso = null;
+    if (claveBase() !== antes) { cambioBase(); return; }
+    guardar();
+    pedirPrevia(true);
+  }
+  const deshacer = () => { if (pila && !aplicando) volverA(pila.deshacer()); };
+  const rehacer = () => { if (pila && !aplicando) volverA(pila.rehacer()); };
+  $('editar-deshacer').addEventListener('click', deshacer);
+  $('editar-rehacer').addEventListener('click', rehacer);
+  document.addEventListener('keydown', (ev) => {
+    if (!visible() || !valores || !(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    if (ev.target.closest?.('input:not([type="range"]):not([type="checkbox"]), textarea, [contenteditable]')) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'z' && !ev.shiftKey) deshacer();
+    else if ((k === 'z' && ev.shiftKey) || k === 'y') rehacer();
+    else return;
+    ev.preventDefault();
+  });
   $('editar-aplicar').addEventListener('click', aplicar);
   $('editar-cancelar').addEventListener('click', cancelar);
   $('editar-bajar').addEventListener('click', bajar);
@@ -719,6 +799,8 @@ export function iniciarEditar(almacen) {
     baseFallida = null;
     if (nuevo !== id) {
       base = null;
+      copias = new Map();
+      pila = null;
       aplicado = null;
       aviso = null;
       error = null;
@@ -748,11 +830,20 @@ export function iniciarEditar(almacen) {
       return;
     }
     const posible = await comprobarPcc().catch(() => ({ motivo: 'ilegible' }));
+    const marca = await almacen.archivo(`proyectos/${id}/resultado.fit`).then((f) => f.lastModified, () => null);
     if (gen !== generacion) return;
     pccPosible = posible;
+    if (marca !== marcaResultado) {
+      // se volvió a procesar: las copias reducidas son de otro resultado
+      base = null;
+      copias = new Map();
+      marcaResultado = marca;
+    }
     $('editar-vacio').hidden = true;
     $('editar-cuerpo').hidden = false;
     recuperar(guardado);
+    // la pila sigue si se vuelve al mismo proyecto con los mismos ajustes
+    if (!pila || JSON.stringify(pila.actual) !== JSON.stringify(instantanea())) pila = new PilaAjustes(instantanea());
     for (const k of Object.keys(PASOS)) construirControles(k);
     pintar();
     $('editar-cuerpo').dataset.listo = 'si';

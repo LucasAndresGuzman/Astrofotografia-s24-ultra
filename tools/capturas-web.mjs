@@ -1327,7 +1327,7 @@ async function flujoEdicion(pagina, pref, tema) {
     await pagina.$$eval('#editar-nitidez-controles output', (l) => l.map((x) => x.textContent)),
     await pagina.$$eval('#editar-nitidez-controles .deslizador', (l) => l.map((x) => x.hidden)),
     (await pagina.textContent('#editar-comandos')).split('\n').slice(0, 2), await pagina.isHidden('#editar-progreso')],
-  [[cd, 'load resultado', 'resample -maxdim=1024', 'makepsf stars -sym', 'rl -mul -iters=10', 'save edicion-base', 'close'],
+  [[cd, 'load resultado', 'resample -maxdim=1024', 'makepsf stars -sym', 'rl -mul -iters=10', 'save edicion-base-2', 'close'],
     'Siril midió la forma de las estrellas en 80 de ellas y tardó 0,0 s en la vista previa.', ['3,0 px', '10'], [true, false],
     ['makepsf stars -sym', 'rl -mul -iters=10'], true], 'nitidez: Richardson-Lucy en la copia reducida, sin la FWHM de la gaussiana');
   await capturar(pagina, `${pref}-editar-nitidez`, tema);
@@ -1349,7 +1349,7 @@ async function flujoEdicion(pagina, pref, tema) {
   igualTexto([(await lineas()).slice(0, 7), await pagina.textContent('#editar-ruido-estado'),
     await pagina.$$eval('#editar-ruido-controles label', (l) => l.map((x) => x.textContent)),
     (await pagina.textContent('#editar-comandos')).split('\n')[0], await pagina.isHidden('#editar-progreso')],
-  [[cd, 'load resultado', 'resample -maxdim=1024', 'bgnoise', 'denoise -mod=0.8', 'bgnoise', 'save edicion-base'],
+  [[cd, 'load resultado', 'resample -maxdim=1024', 'bgnoise', 'denoise -mod=0.8', 'bgnoise', 'save edicion-base-4'],
     'Queda el 31 % del ruido del fondo; 0,0 s en la vista previa.', ['Más detalle (DA3D: unas 20 veces más lento)'],
     'denoise -mod=0.8', true], 'ruido: preajuste Media en la copia reducida, con el ruido que queda');
   await capturar(pagina, `${pref}-editar-ruido`, tema);
@@ -1360,6 +1360,27 @@ async function flujoEdicion(pagina, pref, tema) {
   await pagina.click('#editar-ruido-metodo [data-valor="no"]');
   await pagina.waitForSelector('#editar-paso-ruido[data-estado="no"]', { state: 'attached' });
   await previaLista(17);
+
+  // G6b: «Deshacer» vuelve a los ajustes de antes; la copia con el ruido ya estaba preparada y no
+  // se rehace (solo la vista previa). «Rehacer» con el teclado.
+  const botones = () => pagina.evaluate(() => ['deshacer', 'rehacer'].map((b) => {
+    const x = document.getElementById(`editar-${b}`);
+    return [x.dataset.pasos, x.disabled, x.title];
+  }).concat([document.getElementById('editar-previa').dataset.bases]));
+  igualTexto(await botones(), [['17', false, 'Deshacer: Ruido'], ['0', true, 'Rehacer'], '5'], 'deshacer: 17 cambios, ninguno para rehacer');
+  await lineas();
+  await pagina.click('#editar-deshacer');
+  await pagina.waitForSelector('#editar-paso-ruido[data-estado="lista"]', { state: 'attached' });
+  await previaLista(18);
+  igualTexto([await lineas(), await pagina.isChecked('#editar-ruido-detalle'), await botones()],
+    [[cd, 'load edicion-base-2', ...e11, 'savejpg edicion-previa 90', 'close'], true,
+      [['16', false, 'Deshacer: Ruido'], ['1', false, 'Rehacer: Ruido'], '5']], 'deshacer: Media con más detalle otra vez, sin rehacer la copia');
+  await capturar(pagina, `${pref}-editar-deshacer`, tema);
+  await pagina.keyboard.press('Control+Shift+Z');
+  await pagina.waitForSelector('#editar-paso-ruido[data-estado="no"]', { state: 'attached' });
+  await previaLista(19);
+  igualTexto([await lineas(), await botones()], [[cd, 'load edicion-base', ...e11, 'savejpg edicion-previa 90', 'close'],
+    [['17', false, 'Deshacer: Ruido'], ['0', true, 'Rehacer'], '5']], 'rehacer (Ctrl+Mayús+Z): sin ruido otra vez');
 
   // aplicar al resultado entero
   await lineas();

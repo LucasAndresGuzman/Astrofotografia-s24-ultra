@@ -148,7 +148,7 @@ jobs:
       - name: Reducción de ruido del motor wasm igual a siril-cli, en la imagen de referencia de A4 (G5)
         run: tools/test-ruido-web.sh
 
-      - name: Deshacer 5 pasos restaura la imagen exacta, en el motor wasm y en siril-cli (G6)
+      - name: Deshacer 5 pasos restaura la imagen exacta, en el motor wasm, en siril-cli y en Editar (G6)
         run: tools/test-historial-web.sh
 
       - name: Exportar con el motor real; los cuatro formatos se abren fuera de Siril (E12)

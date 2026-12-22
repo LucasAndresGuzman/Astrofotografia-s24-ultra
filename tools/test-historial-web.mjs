@@ -4,6 +4,9 @@
 // deshecha tiene que ser la de antes, bit a bit. Las imágenes se suben a CARPETA para que
 // tools/test-historial-web.sh las compare, y siril-cli corre el mismo guion (sin los errores
 // esperados, que en siril-cli cortan el script).
+// G6b: «Deshacer» y «Rehacer» en Editar: cinco cambios (fondo, nitidez, ruido, estirado y
+// saturación) y cinco «Deshacer» dan la misma vista previa (el JPEG, bit a bit) y el mismo
+// editado.fit (se sube para compararlo), sin rehacer las copias con nitidez y ruido.
 //   node tools/test-historial-web.mjs URL CARPETA      (lo lanza tools/test-historial-web.sh)
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createRequire } from 'node:module';
@@ -95,8 +98,110 @@ try {
   ok(h3?.activo && h3.deshacer.length === 0 && h3.rehacer.length === 0, 'cargar otra imagen vacía el historial');
 
   const guion = GUION.filter((g) => !g.soloWeb).map((g) => g.linea);
+
+  // ── G6b: «Deshacer» y «Rehacer» en Editar, con el motor de la app ──
+  console.log('== deshacer en Editar (G6b)');
+  const idProyecto = await pagina.evaluate(async () => {
+    const { AlmacenOpfs } = await import('/app/almacen.js');
+    const { Proyectos } = await import('/app/proyectos.js');
+    const al = await AlmacenOpfs.abrir();
+    const p = await new Proyectos(al).crear('Referencia A4');
+    await al.escribir(`proyectos/${p.id}/resultado.fit`, new Uint8Array(await (await fetch('/datos/ref.fit')).arrayBuffer()));
+    return p.id;
+  });
+  await pagina.goto(`${url}/app/index.html#/editar/${idProyecto}`);
+  const listo = async () => {
+    await pagina.waitForFunction(() => ['nitidez', 'ruido'].every((k) => ['lista', 'no', 'fallo'].includes(document.getElementById(`editar-paso-${k}`).dataset.estado)) &&
+      document.getElementById('editar-previa').dataset.listo === 'si' && document.getElementById('editar-progreso').hidden, null, { timeout: 180_000 });
+  };
+  // la vista previa en pantalla (su huella) y lo que dicen los botones y los comandos
+  const estado = () => pagina.evaluate(async () => {
+    const img = document.getElementById('editar-previa');
+    const jpg = await (await fetch(img.src)).arrayBuffer();
+    const huella = [...new Uint8Array(await crypto.subtle.digest('SHA-256', jpg))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return { huella, bases: Number(img.dataset.bases), previas: Number(img.dataset.previas),
+      deshacer: Number(document.getElementById('editar-deshacer').dataset.pasos), rehacer: Number(document.getElementById('editar-rehacer').dataset.pasos),
+      comandos: document.getElementById('editar-comandos').textContent,
+      error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText };
+  });
+  // «Aplicar» y subir editado.fit como web-<nombre>.fit
+  let aplicados = 0;
+  const aplicar = async (nombre) => {
+    const t0 = Date.now();
+    await pagina.click('#editar-aplicar');
+    aplicados++;
+    await pagina.waitForSelector(`#editar-resultado[data-aplicados="${aplicados}"], #editar-error:not([hidden])`, { timeout: 180_000 });
+    await listo();
+    return pagina.evaluate(async ([id, nombre, t0]) => {
+      const { AlmacenOpfs } = await import('/app/almacen.js');
+      const al = await AlmacenOpfs.abrir();
+      const f = await al.archivo(`proyectos/${id}/editado.fit`);
+      const subida = (await fetch(`/subida/web-${nombre}.fit`, { method: 'PUT', body: await f.arrayBuffer() })).ok;
+      return { subida, s: (Date.now() - t0) / 1000, error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText };
+    }, [idProyecto, nombre, t0]);
+  };
+  await listo();
+  const e0 = await estado();
+  const a0 = await aplicar('editar-0');
+  ok(!e0.error && a0.subida && !a0.error && e0.deshacer === 0, 'Editar abierto y aplicado sin cambios', a0.error ?? `${a0.s.toFixed(1)} s`);
+
+  // cinco cambios: fondo, nitidez (Wiener), ruido (Suave), estirado (asinh) y saturación
+  const CAMBIOS = [
+    ['fondo automático', () => pagina.click('#editar-fondo-metodo [data-valor="auto"]')],
+    ['nitidez Wiener', () => pagina.click('#editar-nitidez-metodo [data-valor="wiener"]')],
+    ['ruido Suave', () => pagina.click('#editar-ruido-metodo [data-valor="suave"]')],
+    ['estirado asinh', () => pagina.click('#editar-metodo [data-valor="asinh"]')],
+    ['saturación +0,3', () => pagina.fill('#editar-color-saturacion', '650')],
+  ];
+  const vistos = [e0];
+  for (const [que, hacer] of CAMBIOS) {
+    await hacer();
+    await listo();
+    const e = await estado();
+    vistos.push(e);
+    ok(!e.error && e.deshacer === vistos.length - 1 && e.huella !== vistos.at(-2).huella, `cambio ${vistos.length - 1}: ${que}`, e.error ?? `${e.deshacer} para deshacer`);
+  }
+  const e5 = vistos[5];
+  const a5 = await aplicar('editar-5');
+  ok(!a5.error && a5.subida && /wiener/.test(e5.comandos) && /denoise -mod=0.5/.test(e5.comandos), 'aplicado con los cinco cambios', a5.error ?? `${a5.s.toFixed(1)} s; ${e5.comandos.replace(/\n/g, ' · ')}`);
+
+  // cinco «Deshacer» seguidos, sin esperar: vuelve la vista previa de antes, sin rehacer las copias
+  for (let i = 0; i < 5; i++) await pagina.click('#editar-deshacer');
+  await listo();
+  const d5 = await estado();
+  ok(d5.huella === e0.huella && d5.comandos === e0.comandos && d5.deshacer === 0 && d5.rehacer === 5,
+    'cinco «Deshacer»: la misma vista previa, bit a bit', d5.error ?? `JPEG ${d5.huella.slice(0, 12)}…; ${d5.rehacer} para rehacer`);
+  ok(d5.bases === e5.bases, 'deshacer no rehace las copias con nitidez y ruido', `${d5.bases} copias preparadas en total`);
+  const ad5 = await aplicar('editar-deshecho');
+  ok(!ad5.error && ad5.subida, 'aplicado después de deshacer', ad5.error ?? `${ad5.s.toFixed(1)} s`);
+
+  // cinco «Rehacer»: la vista previa con los cinco cambios otra vez
+  for (let i = 0; i < 5; i++) await pagina.click('#editar-rehacer');
+  await listo();
+  const r5 = await estado();
+  ok(r5.huella === e5.huella && r5.comandos === e5.comandos && r5.deshacer === 5 && r5.rehacer === 0 && r5.bases === e5.bases,
+    'cinco «Rehacer»: la vista previa editada, bit a bit, sin rehacer copias', r5.error ?? `JPEG ${r5.huella.slice(0, 12)}…`);
+  const ar5 = await aplicar('editar-rehecho');
+  ok(!ar5.error && ar5.subida, 'aplicado después de rehacer', ar5.error ?? `${ar5.s.toFixed(1)} s`);
+
+  // deshacer 3 (vuelve a «sin ruido»: la copia con Wiener) y un cambio nuevo: ya no hay qué rehacer
+  for (let i = 0; i < 3; i++) await pagina.click('#editar-deshacer');
+  await listo();
+  const d3 = await estado();
+  ok(d3.huella === vistos[2].huella && d3.bases === e5.bases, 'deshacer 3: la vista previa del cambio 2', `JPEG ${d3.huella.slice(0, 12)}…`);
+  await pagina.click('#editar-metodo [data-valor="ght"]');
+  await listo();
+  const nuevo = await estado();
+  ok(nuevo.deshacer === 3 && nuevo.rehacer === 0 && await pagina.isDisabled('#editar-rehacer'), 'un cambio nuevo borra lo que había para rehacer');
+  // al volver a entrar en el proyecto, la pila sigue
+  await pagina.goto(`${url}/app/index.html#/proyecto/${idProyecto}`);
+  await pagina.goto(`${url}/app/index.html#/editar/${idProyecto}`);
+  await listo();
+  ok((await estado()).deshacer === 3, 'al volver a Editar se puede seguir deshaciendo');
+
   fs.writeFileSync(path.join(carpeta, 'resultados-web.json'), JSON.stringify({ guion, pasos: PASOS, historia: h?.deshacer ?? [],
-    ms: Object.fromEntries(salidas.filter((s) => /^(undo|redo)/.test(s.linea)).map((s) => [s.linea, s.ms])) }, null, 1));
+    ms: Object.fromEntries(salidas.filter((s) => /^(undo|redo)/.test(s.linea)).map((s) => [s.linea, s.ms])),
+    editar: { previas: e5.previas, bases: e5.bases } }, null, 1));
   ok(!errores.length, 'sin errores de JavaScript', errores.join(' | '));
 } finally {
   await navegador.close();

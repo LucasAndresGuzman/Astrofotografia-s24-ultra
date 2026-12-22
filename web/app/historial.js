@@ -53,3 +53,63 @@ export function leerDeshecho(lineas) {
     rehechos: [...texto.matchAll(/^Redo: (.*)$/gm)].map((x) => x[1].trim()),
   };
 }
+
+// ── Deshacer en Editar (G6b) ──────────────────────────────────────────────────
+// Editar no cambia la imagen paso a paso: cada vista previa y cada «Aplicar» se calculan desde
+// cero con los ajustes del momento. Deshacer, ahí, es volver a los ajustes anteriores: esta pila
+// guarda copias de los ajustes ({metodos, valores, calibracion}), una por cambio terminado (al
+// soltar el deslizador o pulsar un botón; mientras se arrastra no se anota).
+//   new PilaAjustes(inicial, max)  max: cambios que se recuerdan (50)
+//   anotar(estado)     un cambio nuevo (si es igual al actual, nada); borra lo que había para rehacer
+//   sustituir(estado)  el actual era otro (p. ej. se canceló la nitidez): se cambia sin añadir
+//                      paso; si queda igual al anterior, se funden
+//   deshacer(), rehacer()  → el estado al que se vuelve (una copia) o null
+//   cuantos → {deshacer, rehacer}
+const copia = (x) => JSON.parse(JSON.stringify(x));
+const mismo = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export class PilaAjustes {
+  constructor(inicial, max = 50) {
+    this.max = max;
+    this.pasos = [copia(inicial)];
+    this.i = 0;
+  }
+
+  get actual() { return copia(this.pasos[this.i]); }
+  get cuantos() { return { deshacer: this.i, rehacer: this.pasos.length - 1 - this.i }; }
+
+  anotar(estado) {
+    if (mismo(estado, this.pasos[this.i])) return false;
+    this.pasos.splice(this.i + 1);
+    this.pasos.push(copia(estado));
+    if (this.pasos.length > this.max + 1) this.pasos.shift();
+    this.i = this.pasos.length - 1;
+    return true;
+  }
+
+  sustituir(estado) {
+    this.pasos.splice(this.i + 1);
+    this.pasos[this.i] = copia(estado);
+    if (this.i > 0 && mismo(this.pasos[this.i], this.pasos[this.i - 1])) this.pasos.splice(this.i--, 1);
+  }
+
+  deshacer() {
+    if (this.i === 0) return null;
+    this.i--;
+    return this.actual;
+  }
+
+  rehacer() {
+    if (this.i >= this.pasos.length - 1) return null;
+    this.i++;
+    return this.actual;
+  }
+}
+
+/** Qué tarjetas cambian entre dos estados de Editar (para decir qué deshace el botón). */
+export function cambiosEntre(a, b) {
+  if (!a || !b) return [];
+  const pasos = Object.keys({ ...a.metodos, ...b.metodos }).filter((k) =>
+    a.metodos?.[k] !== b.metodos?.[k] || !mismo(a.valores?.[k]?.[a.metodos?.[k]], b.valores?.[k]?.[b.metodos?.[k]]));
+  return [...(a.calibracion !== b.calibracion ? ['pcc'] : []), ...pasos];
+}

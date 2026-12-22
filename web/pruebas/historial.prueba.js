@@ -1,7 +1,7 @@
 // historial.prueba.js — pruebas de la pila de deshacer (G6): comandos y lectura del registro.
 // tools/test-proyectos.mjs las corre en Node y en Chromium.
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { comandosDeshacer, comandosRehacer, comandosActivar, leerHistorial, leerDeshecho } from '../app/historial.js';
+import { comandosDeshacer, comandosRehacer, comandosActivar, leerHistorial, leerDeshecho, PilaAjustes, cambiosEntre } from '../app/historial.js';
 
 function igual(a, b, que) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
@@ -47,6 +47,45 @@ export const casos = {
     igual(leerDeshecho(['Cannot undo 3 step(s): only 1 in the history.', "Error in line 5 ('undo'): generic error."]),
       { error: 'Cannot undo 3 step(s): only 1 in the history.' }, 'no hay tantos');
     igual(leerDeshecho(['Wrong number of steps: x']), { error: 'Wrong number of steps: x' }, 'número raro');
+  },
+  'deshacer en Editar: la pila de ajustes (G6b)': () => {
+    const e = (estirado, fuerza, nitidez = 'no', calibracion = 'no') => ({
+      metodos: { fondo: 'no', nitidez, estirado },
+      valores: { fondo: { no: {} }, nitidez: { no: {}, rl: { iters: 10 } }, estirado: { auto: {}, asinh: { fuerza } } },
+      calibracion,
+    });
+    const p = new PilaAjustes(e('auto', 50));
+    igual([p.cuantos, p.deshacer(), p.rehacer()], [{ deshacer: 0, rehacer: 0 }, null, null], 'vacía');
+    igual(p.anotar(e('auto', 50)), false, 'lo mismo no es un cambio');
+    const estados = [e('asinh', 50), e('asinh', 126), e('asinh', 126, 'rl'), e('asinh', 126, 'rl', 'pcc'), e('auto', 126, 'rl', 'pcc')];
+    for (const x of estados) p.anotar(x);
+    igual(p.cuantos, { deshacer: 5, rehacer: 0 }, 'cinco cambios');
+    const deshechos = [1, 2, 3, 4, 5].map(() => p.deshacer());
+    igual(deshechos, [estados[3], estados[2], estados[1], estados[0], e('auto', 50)], 'cinco deshacer, del último al primero');
+    igual([p.deshacer(), p.cuantos], [null, { deshacer: 0, rehacer: 5 }], 'no hay más que deshacer');
+    igual([p.rehacer(), p.rehacer()], [estados[0], estados[1]], 'rehacer');
+    // la copia que devuelve no es la de la pila
+    const x = p.actual;
+    x.valores.estirado.asinh.fuerza = 1;
+    igual(p.actual, estados[1], 'copias, no referencias');
+    // un cambio nuevo borra lo que había para rehacer
+    p.anotar(e('ght', 126));
+    igual(p.cuantos, { deshacer: 3, rehacer: 0 }, 'cambio nuevo tras deshacer');
+    // cancelar la nitidez: el paso se sustituye; si vuelve a ser el anterior, se funde
+    p.anotar(e('ght', 126, 'rl'));
+    p.sustituir(e('ght', 126, 'no'));
+    igual([p.cuantos, p.actual], [{ deshacer: 3, rehacer: 0 }, e('ght', 126)], 'cancelar funde con el anterior');
+    p.anotar(e('ght', 126, 'rl'));
+    p.sustituir(e('ght', 300, 'no'));
+    igual(p.cuantos, { deshacer: 4, rehacer: 0 }, 'cancelar con otro estado lo deja como paso');
+    // tope de pasos
+    const q = new PilaAjustes(e('auto', 0), 3);
+    for (let i = 1; i <= 6; i++) q.anotar(e('asinh', i));
+    igual([q.cuantos, [1, 2, 3].map(() => q.deshacer().valores.estirado.asinh.fuerza)], [{ deshacer: 3, rehacer: 0 }, [5, 4, 3]], 'recuerda los últimos max');
+    // qué tarjetas cambian
+    igual(cambiosEntre(e('asinh', 50), e('asinh', 126)), ['estirado'], 'un deslizador');
+    igual(cambiosEntre(e('auto', 50), e('auto', 126)), [], 'valores de otro método: no se ve');
+    igual(cambiosEntre(e('auto', 50), e('asinh', 50, 'rl', 'pcc')), ['pcc', 'nitidez', 'estirado'], 'varios');
   },
 };
 

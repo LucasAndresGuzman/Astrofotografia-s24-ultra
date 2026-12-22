@@ -693,4 +693,10 @@ export const EN = {
   '{s} s en la vista previa.': '{s} s on the preview.',
   'la reducción de ruido no terminó': 'the noise reduction did not finish',
   'Reducción de ruido cancelada.': 'Noise reduction cancelled.',
+  // G6b: deshacer en Editar
+  '↶ Deshacer': '↶ Undo',
+  '↷ Rehacer': '↷ Redo',
+  'Historial de ajustes': 'Settings history',
+  'Deshacer': 'Undo',
+  'Rehacer': 'Redo',
 };

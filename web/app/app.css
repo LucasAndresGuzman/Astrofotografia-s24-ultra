@@ -495,3 +495,7 @@ div.aviso pre { white-space: pre-wrap; }
 #astrometria-catalogos a { color: var(--acento); }
 .solucion { margin-top: 14px; }
 #astrometria-error pre { margin: 6px 0 0; font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tenue); }
+
+/* Editar: deshacer y rehacer ajustes (G6b) */
+.deshacer-edicion { margin: 4px 0 6px; }
+.deshacer-edicion button { flex: 1 1 0; max-width: 220px; white-space: nowrap; }
