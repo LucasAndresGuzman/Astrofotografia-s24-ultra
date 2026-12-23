@@ -10,6 +10,8 @@
 #   comparar A.fit B.fit [--tolerancia T] [--texto]
 #       → JSON {ancho, alto, canales, max_dif, media_dif, iguales} y sale con 1 si el tamaño
 #       es distinto o alguna diferencia supera T (por defecto 0: idénticos).
+#   zona SIN.fit CON.fit MASCARA.fit [--invertida]
+#       sale con 1 si cambió algo fuera de la zona pintada (H3b), o si dentro no cambió nada.
 import argparse, importlib.util, json, os, sys
 import numpy as np
 
@@ -63,6 +65,19 @@ def lineal(ruta, mono, ancho, alto, semilla):
     escribir_fits32(ruta, np.clip(cubo, 0, 1).astype(np.float32))
 
 
+def zona(sin, con, mascara, invertida):
+    """H3b: donde la máscara vale 0, las dos imágenes son iguales; donde vale 255, no."""
+    x, _ = leer_fits(sin)
+    y, _ = leer_fits(con)
+    m, _ = leer_fits(mascara)
+    if invertida:
+        m = 255 - m
+    dif = np.abs(x - y).max(axis=0)
+    fuera, dentro = dif[m == 0], dif[m == 255]
+    print(f"  ·    {fuera.size} px fuera (cambio máximo {fuera.max():.1e}), {dentro.size} px dentro (cambio medio {dentro.mean():.3f})")
+    return 0 if fuera.size > 1000 and dentro.size > 1000 and fuera.max() < 1e-6 and dentro.mean() > 0.01 else 1
+
+
 def comparar(a, b, tolerancia, texto=False):
     x, _ = leer_fits(a)
     y, _ = leer_fits(b)
@@ -96,7 +111,14 @@ def main():
     c.add_argument('b')
     c.add_argument('--tolerancia', type=float, default=0.0)
     c.add_argument('--texto', action='store_true', help='resumen en una línea en vez de JSON')
+    z = sub.add_parser('zona')
+    z.add_argument('sin')
+    z.add_argument('con')
+    z.add_argument('mascara')
+    z.add_argument('--invertida', action='store_true')
     a = p.parse_args()
+    if a.orden == 'zona':
+        sys.exit(zona(a.sin, a.con, a.mascara, a.invertida))
     if a.orden == 'lineal':
         lineal(a.salida, a.mono, a.ancho, a.alto, a.semilla)
         return 0

@@ -29,7 +29,7 @@ echo "== página (motor wasm)"
 node "$ROOT/tools/test-edicion-web.mjs" "http://127.0.0.1:$PUERTO/" "$O"
 
 echo "== siril-cli con los mismos comandos"
-cp "$O/entrada.fit" "$O/cli/"
+cp "$O/entrada.fit" "$O"/mascara-*.fit "$O/cli/"
 python3 -I - "$O/casos.json" "$O/cli/editar.ssf" <<'PY'
 import json, sys
 casos = json.load(open(sys.argv[1]))
@@ -63,5 +63,12 @@ if python3 -I "$ROOT/tools/edicion-siril.py" comparar "$O/web-fondo-auto.fit" "$
 else
   echo "  OK   contraprueba: con y sin quitar el fondo se distinguen"
 fi
+# la zona pintada (H3b): fuera de la máscara no cambia ni un píxel, y dentro sí
+if python3 -I "$ROOT/tools/edicion-siril.py" zona "$O/cli/cli-auto-defecto.fit" "$O/web-zona-dentro.fit" "$O/mascara-zona-dentro.fit" &&
+   python3 -I "$ROOT/tools/edicion-siril.py" zona "$O/cli/cli-auto-defecto.fit" "$O/web-zona-fuera.fit" "$O/mascara-zona-fuera.fit" --invertida; then
+  echo "  OK   zona pintada: solo cambia la zona"
+else
+  echo "  FALLO zona pintada: cambia lo que no debe"; fallos=$((fallos + 1))
+fi
 [[ $fallos -eq 0 ]] || { echo "$fallos fallo(s)"; exit 1; }
-echo "E10 y E11 OK (la edición de la página da lo mismo que siril-cli)"
+echo "E10, E11 y H3 OK (la edición de la página da lo mismo que siril-cli)"

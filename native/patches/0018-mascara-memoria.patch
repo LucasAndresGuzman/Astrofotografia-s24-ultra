@@ -1,0 +1,54 @@
+Asunto: masks: reservar la memoria de la máscara en bytes, no en bits
+
+Las funciones que crean máscaras reservaban ancho × alto × bitpix bytes, con bitpix en bits
+(8, 16 o 32): ocho veces lo que se usa. Con una foto de 50 MP y una máscara de 8 bits eran
+400 MB en vez de 50, demasiado para un teléfono y para el montón de wasm. El resto del código
+(copias, historial, estimación de memoria) ya usa bitpix >> 3.
+
+--- a/src/core/masks.c
++++ b/src/core/masks.c
+@@ -140,7 +140,7 @@
+ 		return 1;
+ 	}
+ 	fit->mask->bitpix = bitpix;
+-	fit->mask->data = malloc(fit->rx * fit->ry * bitpix);
++	fit->mask->data = malloc((size_t) fit->rx * fit->ry * (bitpix >> 3));
+ 	if (!fit->mask->data) {
+ 		PRINT_ALLOC_ERR;
+ 		return 1;
+@@ -200,7 +200,7 @@
+ 		return 1;
+ 	}
+ 	fit->mask->bitpix = bitpix;
+-	fit->mask->data = malloc(fit->rx * fit->ry * bitpix);
++	fit->mask->data = malloc((size_t) fit->rx * fit->ry * (bitpix >> 3));
+ 	if (!fit->mask->data) {
+ 		PRINT_ALLOC_ERR;
+ 		return 1;
+@@ -253,7 +253,7 @@
+ 		return 1;
+ 	}
+ 	fit->mask->bitpix = bitpix;
+-	fit->mask->data = calloc(fit->rx * fit->ry, bitpix);
++	fit->mask->data = calloc((size_t) fit->rx * fit->ry, bitpix >> 3);
+ 	if (!fit->mask->data) {
+ 		PRINT_ALLOC_ERR;
+ 		return 1;
+@@ -282,7 +282,7 @@
+ 		return 1;
+ 	}
+ 	fit->mask->bitpix = bitpix;
+-	fit->mask->data = malloc(fit->rx * fit->ry * bitpix);
++	fit->mask->data = malloc((size_t) fit->rx * fit->ry * (bitpix >> 3));
+ 	if (!fit->mask->data) {
+ 		PRINT_ALLOC_ERR;
+ 		return 1;
+@@ -877,7 +877,7 @@
+ 
+ 	fit->mask->bitpix = bitpix;
+ 	size_t npixels = fit->rx * fit->ry;
+-	fit->mask->data = calloc(npixels, bitpix);
++	fit->mask->data = calloc(npixels, bitpix >> 3);
+ 	if (!fit->mask->data) {
+ 		PRINT_ALLOC_ERR;
+ 		free(fit->mask);

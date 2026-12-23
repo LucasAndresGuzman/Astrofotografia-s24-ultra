@@ -76,6 +76,23 @@ const CASOS = {
   },
 };
 
+// H3b: la zona pintada con el lápiz. Van al final: parten de «todo» y lo dejan en lo mínimo
+Object.assign(CASOS, {
+  'zona-dentro': {
+    pasos: [['fondo', 'no'], ['metodo', 'auto'], ['boton', '#editar-color-restablecer'], ['boton', '#editar-curvas-restablecer'],
+      ['boton', '#editar-zona-metodo [data-valor="si"]'], ['pincel', [[0.3, 0.3], [0.5, 0.35], [0.6, 0.5]]],
+      ['deslizador', 'zona-brillo', 700], ['deslizador', 'zona-contraste', 400], ['deslizador', 'zona-saturacion', 750]],
+    comando: 'autostretch -linked -2.8 0.25\nmask_from_channel -channel=0 -bitdepth=8 -filename=edicion-mascara.fit\n' +
+      'curves 0,0 0.25,0.34 0.5,0.59 0.75,0.795 1,1 -mask\nsatu 0.5 0 -mask\nclear_mask',
+  },
+  'zona-fuera': {
+    pasos: [['boton', '#editar-zona-controles [data-valor="fuera"]'], ['deslizador', 'zona-borde', 0], ['deslizador', 'zona-contraste', 500],
+      ['deslizador', 'zona-saturacion', 500], ['deslizador', 'zona-brillo', 200]],
+    comando: 'autostretch -linked -2.8 0.25\nmask_from_channel -channel=0 -bitdepth=8 -filename=edicion-mascara.fit -invert\n' +
+      'curves 0,0 0.25,0.14875 0.5,0.365 0.75,0.64875 1,1 -mask\nclear_mask',
+  },
+});
+
 const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'perfil-edicion-'));
 const ejecutable = process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {};
 const ctx = await chromium.launchPersistentContext(perfil, {
@@ -151,6 +168,22 @@ try {
             await cdp.send('Input.dispatchMouseEvent', { type, x, y, buttons, button: type === 'mouseMoved' ? 'none' : 'left', pointerType: 'pen', clickCount: 1 });
         }
         await cdp.detach();
+      } else if (tipo === 'pincel') {
+        // un trazo con el lápiz, en trozos
+        await pagina.evaluate(() => scrollTo(0, 0));
+        const cdp = await ctx.newCDPSession(pagina);
+        const q = await pagina.evaluate(async (l) => {
+          const c = document.getElementById('editar-pincel'), r = c.getBoundingClientRect();
+          const z = (await import('./puntos-fondo.js')).rectImagen(c.clientWidth, c.clientHeight, 320, 200);
+          return l.map(([p, s]) => [r.left + z.x + p * z.w, r.top + z.y + s * z.h]);
+        }, a);
+        const evento = (type, [x, y], buttons, button = 'left') => cdp.send('Input.dispatchMouseEvent', { type, x, y, buttons, button, pointerType: 'pen', force: buttons ? 0.6 : 0, clickCount: 1 });
+        await evento('mouseMoved', q[0], 0, 'none');
+        await evento('mousePressed', q[0], 1);
+        for (let i = 1; i < q.length; i++) for (const k of [0.25, 0.5, 0.75, 1])
+          await evento('mouseMoved', q[i].map((v, j) => q[i - 1][j] + (v - q[i - 1][j]) * k), 1);
+        await evento('mouseReleased', q.at(-1), 0);
+        await cdp.detach();
       } else if (tipo === 'restablecer') await pagina.click('#editar-restablecer');
       else if (tipo === 'deslizador') await pagina.fill(`#editar-${a}`, String(b));
       else if (tipo === 'casilla') await pagina.setChecked(`#editar-${a}`, b);
@@ -165,12 +198,39 @@ try {
     const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#editar-bajar')]);
     await descarga.saveAs(path.join(salida, `web-${nombre}.fit`));
     casos[nombre] = comando.split('\n');
+    if (comando.includes('edicion-mascara.fit')) {
+      // la máscara que escribió la página, para que siril-cli use la misma
+      const m = await pagina.evaluate(async (i) => {
+        const a = await (await import('./almacen.js')).AlmacenOpfs.abrir();
+        return Array.from(await a.leer(`proyectos/${i}/edicion-mascara.fit`));
+      }, id);
+      fs.writeFileSync(path.join(salida, `mascara-${nombre}.fit`), Uint8Array.from(m));
+      // que sea la de ahora: el archivo se reemplaza entero, y coincide con los trazos guardados
+      const igual = await pagina.evaluate(async ([i, m]) => {
+        const a = await (await import('./almacen.js')).AlmacenOpfs.abrir();
+        const z = JSON.parse(await a.leerTexto(`proyectos/${i}/edicion.json`)).valores.zona.si;
+        const { rasterizar, suavizar, fitsMascara } = await import('./mascara.js');
+        const f = fitsMascara(suavizar(rasterizar(z.trazos, 320, 200), 320, 200, z.borde), 320, 200, 320, 200);
+        return { bytes: m.length, esperados: f.length, distintos: f.reduce((n, v, k) => n + (v !== m[k]), 0) };
+      }, [id, m]);
+      comprobar(igual.bytes === igual.esperados && igual.distintos === 0, `${nombre}: la máscara es la de los trazos y el borde de ahora (${JSON.stringify(igual)})`);
+      casos[nombre] = casos[nombre].map((c) => c.replace('edicion-mascara.fit', `mascara-${nombre}.fit`));
+    }
     console.log(`  ·    ${nombre}: aplicado y descargado (${descarga.suggestedFilename()})`);
   }
   fs.writeFileSync(path.join(salida, 'casos.json'), JSON.stringify(casos, null, 1));
   // arriba del todo: la vista previa es fija (sticky) y taparía los controles en fullPage
   await pagina.evaluate(() => scrollTo(0, 0));
   await pagina.screenshot({ path: path.join(salida, 'editar.png'), fullPage: true });
+  // el motor no deja archivos del proyecto tomados: se puede borrar
+  await pagina.evaluate(() => { location.hash = '#/proyectos'; });
+  const queda = await pagina.evaluate(async (i) => {
+    const { Proyectos } = await import('./proyectos.js');
+    const a = await (await import('./almacen.js')).AlmacenOpfs.abrir();
+    await new Proyectos(a).borrar(i);
+    return (await a.listar(`proyectos/${i}`)).map((e) => e.nombre);
+  }, id).catch((e) => [e.message]);
+  comprobar(queda.length === 0, `el proyecto editado se puede borrar${queda.length ? `: queda ${queda}` : ''}`);
   comprobar(errores.length === 0, `sin errores en la consola${errores.length ? `: ${errores.join(' | ')}` : ''}`);
 } catch (e) {
   console.error(e.message);

@@ -1427,7 +1427,7 @@ async function flujoEdicion(pagina, pref, tema) {
     return { json: JSON.parse(await a.leerTexto(`proyectos/${i}/edicion.json`)), editado: await a.existe(`proyectos/${i}/editado.fit`) };
   }, id);
   igualTexto([guardado.editado, guardado.json.version, guardado.json.metodos, guardado.json.aplicado.comandos, guardado.json.valores.estirado.asinh.fuerza],
-    [true, 2, { fondo: 'auto', nitidez: 'no', ruido: 'no', estirado: 'ght', color: 'si', curvas: 'si' }, e11, 126], 'aplicar: editado.fit y edicion.json en el proyecto');
+    [true, 2, { fondo: 'auto', nitidez: 'no', ruido: 'no', estirado: 'ght', color: 'si', curvas: 'si', zona: 'no' }, e11, 126], 'aplicar: editado.fit y edicion.json en el proyecto');
   const bajada = pagina.waitForEvent('download');
   await pagina.click('#editar-bajar');
   igualTexto((await bajada).suggestedFilename(), 'Pleyades editado.fit', 'aplicar: descargar el FITS editado');
@@ -1669,6 +1669,137 @@ async function flujoPuntos(pagina, pref, tema) {
   await pagina.evaluate(async ([r, t]) => { const a = await (await import('./almacen.js')).AlmacenOpfs.abrir(); await (t === null ? a.borrar(r) : a.escribir(r, t)); }, [archivo, guardada]);
 }
 
+/** La zona pintada (H3b), también con el lápiz simulado. */
+async function flujoZona(pagina, pref, tema) {
+  const id = await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    return (await new Proyectos(await AlmacenOpfs.abrir()).listar()).find((p) => p.nombre === 'Pléyades').id;
+  });
+  const archivo = `proyectos/${id}/edicion.json`;
+  const guardada = await pagina.evaluate(async (r) => (await (await import('./almacen.js')).AlmacenOpfs.abrir()).leerTexto(r).catch(() => null), archivo);
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.evaluate(() => { document.getElementById('editar-cuerpo').dataset.listo = 'no'; });
+  await pagina.goto(`${url}#/editar/${id}`);
+  const lista = () => pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-cuerpo[data-listo="si"] #editar-previa[data-listo="si"]');
+  await lista();
+  const cdp = await pagina.context().newCDPSession(pagina);
+  const lapiz = (type, [x, y], buttons = 0, button = 'none', force = 0.5) => cdp.send('Input.dispatchMouseEvent',
+    { type, x, y, buttons, button, pointerType: 'pen', clickCount: type === 'mouseMoved' ? 0 : 1, force: buttons ? force : 0 });
+  const sitio = (f) => pagina.evaluate(async ([a, b]) => {
+    const c = document.getElementById('editar-pincel'), q = c.getBoundingClientRect();
+    const r = (await import('./puntos-fondo.js')).rectImagen(c.clientWidth, c.clientHeight, 1024, 683);
+    return [q.left + r.x + a * r.w, q.top + r.y + b * r.h];
+  }, f);
+  const trazo = async (puntos, { boton = 1, fuerza = 0.5, soltar = true } = {}) => {
+    const q = [];
+    for (const p of puntos) q.push(await sitio(p));
+    const nombre = boton === 1 ? 'left' : 'right';
+    await lapiz('mouseMoved', q[0]);
+    await lapiz('mousePressed', q[0], boton, nombre, fuerza);
+    for (let i = 1; i < q.length; i++) for (let k = 1; k <= 8; k++)
+      await lapiz('mouseMoved', q[i].map((v, j) => q[i - 1][j] + (v - q[i - 1][j]) * k / 8), boton, nombre, fuerza);
+    if (soltar) await lapiz('mouseReleased', q.at(-1), 0, nombre);
+  };
+  const cuadro = () => pagina.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+  // opacidad del tinte en un punto de la foto (0 si el tinte no se ve)
+  const tinte = async (fx, fy) => { await cuadro(); return pagina.evaluate(([a, b]) => {
+    const c = document.getElementById('editar-zona-tinte');
+    if (c.hidden || c.closest('[hidden]')) return 0;
+    return c.getContext('2d').getImageData(Math.round(a * c.width), Math.round(b * c.height), 1, 1).data[3];
+  }, [fx, fy]); };
+  const comandos = () => pagina.textContent('#editar-comandos');
+  const cuenta = () => pagina.textContent('#editar-zona-cuenta');
+  const pincel = (v) => pagina.click(`#editar-zona-controles [data-herramienta="${v}"]`);
+
+  comprobar(await pagina.isHidden('#editar-pincel') && (await pagina.textContent('#editar-zona-controles')) === 'Todo se edita por igual.', 'zona: sin pintar, nada encima de la foto');
+  await pagina.click('#editar-zona-metodo [data-valor="si"]');
+  await pagina.evaluate(() => scrollTo(0, 0));
+  await lista();
+  comprobar(await pagina.isVisible('#editar-pincel') && (await cuenta()).startsWith('Todavía no hay nada pintado.') &&
+    await pagina.getAttribute('[data-herramienta="pintar"]', 'aria-pressed') === 'true' && await pagina.isDisabled('[data-rol="zona-borrar"]'), 'zona: «Pintar» deja el pincel listo');
+
+  // el lápiz en el aire enseña el tamaño del pincel, sin pintar
+  await lapiz('mouseMoved', await sitio([0.5, 0.5]));
+  const anillo = await pagina.$eval('#editar-anillo', (e) => [!e.hidden, e.getBoundingClientRect().width / document.getElementById('editar-pincel').clientWidth]);
+  comprobar(anillo[0] && Math.abs(anillo[1] - 0.08) < 0.03 && (await cuenta()).startsWith('Todavía no'), `zona: el anillo del pincel antes de tocar (${anillo[1].toFixed(3)})`);
+
+  await trazo([[0.35, 0.4], [0.5, 0.3], [0.65, 0.45]], { soltar: false });
+  comprobar(await tinte(0.5, 0.31) > 90 && await tinte(0.1, 0.9) === 0, 'zona: el tinte sigue al lápiz mientras pinta');
+  await lapiz('mouseReleased', await sitio([0.65, 0.45]), 0, 'left');
+  await lista();
+  comprobar(await tinte(0.5, 0.31) > 90 && /^Pintado: el \d+ % de la foto\. Mueve el brillo/.test(await cuenta()) && !(await comandos()).includes('mask'),
+    `zona: pintada, y sin ajustes no cambia nada (${await cuenta()})`);
+
+  // apretar más engorda el trazo; la goma y el botón del lápiz borran
+  await trazo([[0.2, 0.75], [0.8, 0.75]], { fuerza: 1 });
+  await trazo([[0.2, 0.93], [0.8, 0.93]], { fuerza: 0.1 });
+  await lista();
+  comprobar(await tinte(0.5, 0.75 + 0.07) > 30 && await tinte(0.5, 0.93 + 0.055) < 40, 'zona: la presión del lápiz cambia el ancho');
+  await trazo([[0.5, 0.65], [0.5, 1]], { boton: 2 });
+  comprobar(await tinte(0.5, 0.75) < 20 && await tinte(0.3, 0.75) > 90, 'zona: el botón del lápiz borra');
+  await pincel('borrar');
+  await trazo([[0.15, 0.75], [0.85, 0.75]], { fuerza: 1 });
+  await trazo([[0.15, 0.93], [0.85, 0.93]], { fuerza: 1 });
+  comprobar(await tinte(0.3, 0.75) < 20 && await tinte(0.5, 0.31) > 90, 'zona: la goma borra solo por donde pasa');
+  await pagina.click('#editar-deshacer');
+  await lista();
+  comprobar(await tinte(0.3, 0.93) > 30, 'zona: «Deshacer» devuelve lo borrado');
+  await pagina.click('#editar-rehacer');
+  await lista();
+  await pincel('pintar');
+  await pagina.evaluate(() => scrollTo(0, 0));
+  await capturar(pagina, `${pref}-editar-zona-pincel`, tema, IMAGEN);
+
+  if (await pagina.evaluate(() => navigator.maxTouchPoints > 0)) {
+    const antes = await cuenta();
+    await lapiz('mouseMoved', await sitio([0.1, 0.1]));
+    await pagina.touchscreen.tap(...await sitio([0.1, 0.1]));
+    comprobar(await tinte(0.1, 0.1) === 0 && await cuenta() === antes, 'zona: con el lápiz cerca, la palma no pinta');
+  }
+
+  // los ajustes: el tinte se quita para ver el resultado y la máscara se escribe antes
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
+  await pagina.fill('#editar-zona-brillo', '700');
+  await lista();
+  const esperado = ['mask_from_channel -channel=0 -bitdepth=8 -filename=edicion-mascara.fit', 'curves 0,0 0.25,0.3175 0.5,0.59 0.75,0.8175 1,1 -mask', 'clear_mask'];
+  comprobar((await comandos()).endsWith(esperado.join('\n')) && !(await cuenta()).includes('Mueve'), 'zona: el brillo, con máscara');
+  igualTexto(await pagina.evaluate(() => SirilSimulado.lineas.slice(-5, -2)), esperado, 'zona: Siril recibe la máscara, el cambio y quitarla');
+  comprobar(await tinte(0.5, 0.31) === 0, 'zona: al mover un ajuste se quita el tinte');
+  await lapiz('mouseMoved', await sitio([0.5, 0.3]));
+  comprobar(await tinte(0.5, 0.31) > 90, 'zona: al acercar el lápiz vuelve');
+  await pagina.click('#editar-zona-controles [data-valor="fuera"]');
+  await lista();
+  comprobar((await comandos()).includes('edicion-mascara.fit -invert'), 'zona: «En el resto» invierte la máscara');
+  await pincel('ver');
+  comprobar(await pagina.isHidden('#editar-pincel'), 'zona: «Ver la foto» quita la capa');
+  await pagina.evaluate(() => scrollTo(0, 0));
+  await capturar(pagina, `${pref}-editar-zona`, tema, IMAGEN);
+
+  // con los puntos del fondo, una capa cada vez
+  await pagina.click('#editar-fondo-metodo [data-valor="mano"]');
+  await lista();
+  await pincel('pintar');
+  const capas = async () => [await pagina.isVisible('#editar-puntos'), await pagina.isVisible('#editar-pincel')];
+  const conPincel = await capas();
+  await pagina.click('#editar-fondo-controles [data-valor="plano"]');
+  await lista();
+  igualTexto([conPincel, await capas()], [[false, true], [true, false]], 'zona y puntos del fondo: una sola capa a la vez');
+
+  // al volver sigue ahí, y se puede borrar
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.evaluate(() => { document.getElementById('editar-cuerpo').dataset.listo = 'no'; });
+  await pagina.goBack();
+  await lista();
+  comprobar(await pagina.isHidden('#editar-pincel') && (await comandos()).includes('edicion-mascara.fit -invert'), 'zona: al volver sigue pintada');
+  await pagina.click('[data-rol="zona-borrar"]');
+  await lista();
+  comprobar(!(await comandos()).includes('mask') && (await cuenta()).startsWith('Todavía no'), 'zona: borrar lo pintado');
+  await cdp.detach();
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.evaluate(async ([r, t]) => { const a = await (await import('./almacen.js')).AlmacenOpfs.abrir(); await (t === null ? a.borrar(r) : a.escribir(r, t)); }, [archivo, guardada]);
+}
+
 // ── Tamaños de ventana (H1): cada vista en DeX, tableta vertical y móvil apaisado ──
 async function flujoTamanos(pagina, tema) {
   console.log('== tamaños de ventana (H1)');
@@ -1877,6 +2008,7 @@ try {
       if (pref === 'movil-oscuro') await flujoIngles(pagina, pref, tema);
       if (pref === 'escritorio-oscuro') await flujoTamanos(pagina, tema);
       await flujoPuntos(pagina, pref, tema);
+      await flujoZona(pagina, pref, tema);
       await flujoEstados(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda

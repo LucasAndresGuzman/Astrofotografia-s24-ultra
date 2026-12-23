@@ -105,6 +105,26 @@ try {
     comprobar(!(await pagina.isChecked('#debayer')), 'debayer desmarcado para FITS');
     await captura('2-fotos.png');
 
+    if (nombre === 'escritorio' && !incognito) {
+      // elegir otras fotos sustituye las de antes, también si repiten nombre (H3b: el motor las
+      // escribía a continuación y no podía borrarlas)
+      const enDisco = () => pagina.evaluate(async () => {
+        const r = [];
+        const ver = async (d) => { for await (const [n, h] of d.entries()) {
+          if (h.kind === 'directory') { if (n === 'lights') for await (const [m, f] of h.entries()) r.push([m, (await f.getFile()).size]); else await ver(h); }
+        } };
+        await ver(await navigator.storage.getDirectory());
+        return JSON.stringify(r.sort());
+      });
+      const esperadas = (l) => JSON.stringify(l.map((f) => [path.basename(f), fs.statSync(f).size]).sort());
+      for (const grupo of [tomas.slice(0, 3), tomas]) {
+        await pagina.setInputFiles('#fotos', grupo);
+        await pagina.waitForFunction((n) => !document.getElementById('apilar').disabled && document.getElementById('resumen-fotos').textContent.startsWith(`${n} fotos`), grupo.length, { timeout: 60_000 });
+        const hay = await enDisco();
+        comprobar(hay === esperadas(grupo), `elegir otras ${grupo.length} fotos: en el disco, solo esas y enteras${hay === esperadas(grupo) ? '' : ` (${hay})`}`);
+      }
+    }
+
     if (nombre === 'escritorio') {
       // cancelar durante la alineación y volver a apilar
       await pagina.click('#apilar');

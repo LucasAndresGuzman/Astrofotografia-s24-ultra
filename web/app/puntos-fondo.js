@@ -14,8 +14,8 @@ export const MAX_PUNTOS = 100;
 export const LADO_MUESTRA = 25;      // px que mide Siril (SAMPLE_SIZE)
 const RADIO = { pen: 14, mouse: 12, touch: 24 };   // px alrededor de un punto que cuentan como tocarlo
 const MOVIDO = { pen: 4, mouse: 4, touch: 8 };     // px a partir de los que es arrastrar y no tocar
-const PALMA_MS = 700;                // tras ver el lápiz, los dedos no cuentan este tiempo
-const LUPA = { lado: 132, aumento: 4, separacion: 28 };
+export const PALMA_MS = 700;                // tras ver el lápiz, los dedos no cuentan este tiempo
+export const LUPA = { lado: 132, aumento: 4, separacion: 28 };
 
 /** Dónde queda una imagen de w×h dentro de una caja (object-fit: contain): {x, y, w, h}. */
 export function rectImagen(cajaW, cajaH, w, h) {
@@ -66,6 +66,33 @@ export function puntosValidos(lista) {
 }
 
 /**
+ * Dibuja la lupa (un <canvas>) para un puntero en ev, con la foto ampliada alrededor de f (su
+ * sitio en fracciones; null la esconde) y en el centro lo que pinte marca(g, k, dpr, n): k, px del
+ * lienzo por px de la foto. Lo usan los puntos y el pincel (mascara.js).
+ */
+export function dibujarLupa({ lupa, img, ev, f, r, aumento = LUPA.aumento, marca }) {
+  if (!f || !img.naturalWidth || !r.w) { lupa.hidden = true; return; }
+  const { lado } = LUPA;
+  const dpr = Math.min(3, globalThis.devicePixelRatio || 1);
+  if (lupa.width !== Math.round(lado * dpr)) lupa.width = lupa.height = Math.round(lado * dpr);
+  const [lx, ly] = sitioLupa(ev.clientX, ev.clientY, innerWidth, innerHeight);
+  Object.assign(lupa.style, { left: `${lx}px`, top: `${ly}px` });
+  lupa.hidden = false;
+  // px de la vista previa que entran en la lupa: aumento sobre lo que se ve en pantalla
+  const k = lupa.width / (lado / aumento * (img.naturalWidth / r.w));
+  const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
+  const g = lupa.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, lupa.width, lupa.height);
+  g.imageSmoothingEnabled = k < 3;
+  const caja = [lupa.width / 2 - f[0] * w, lupa.height / 2 - f[1] * h, w, h];
+  g.drawImage(img, ...caja);
+  g.lineWidth = 1.5 * dpr;
+  g.strokeStyle = getComputedStyle(lupa).borderTopColor;
+  marca(g, k, caja);
+}
+
+/**
  * La capa sobre la vista previa. capa: el elemento encima de img (los dos, en la misma caja);
  * lupa: un <canvas>. leer() → los puntos; cambiar(puntos) al terminar cada gesto.
  * → {pintar({activa, dim})}: activa: se ven y se tocan; dim: [ancho, alto] de la imagen.
@@ -94,27 +121,9 @@ export function capaPuntos({ capa, img, lupa, leer, cambiar }) {
   function ampliar(ev) {
     const [x, y] = local(ev);
     const r = rect();
-    const f = aFraccion(r, x, y, Boolean(gesto));
-    if (!f || !img.naturalWidth) { lupa.hidden = true; return; }
-    const { lado, aumento } = LUPA;
-    const dpr = Math.min(3, globalThis.devicePixelRatio || 1);
-    if (lupa.width !== Math.round(lado * dpr)) lupa.width = lupa.height = Math.round(lado * dpr);
-    const [lx, ly] = sitioLupa(ev.clientX, ev.clientY, innerWidth, innerHeight);
-    Object.assign(lupa.style, { left: `${lx}px`, top: `${ly}px` });
-    lupa.hidden = false;
-    // px de la vista previa que entran en la lupa: aumento sobre lo que se ve en pantalla
-    const n = lado / aumento * (img.naturalWidth / r.w);
-    const g = lupa.getContext('2d');
-    const k = lupa.width / n;
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, lupa.width, lupa.height);
-    g.imageSmoothingEnabled = k < 3;
-    g.drawImage(img, lupa.width / 2 - f[0] * img.naturalWidth * k, lupa.height / 2 - f[1] * img.naturalHeight * k, img.naturalWidth * k, img.naturalHeight * k);
     // el cuadrado que mide Siril
-    const q = LADO_MUESTRA * k;
-    g.lineWidth = 1.5 * dpr;
-    g.strokeStyle = getComputedStyle(lupa).borderTopColor;
-    g.strokeRect(lupa.width / 2 - q / 2, lupa.height / 2 - q / 2, q, q);
+    dibujarLupa({ lupa, img, ev, f: aFraccion(r, x, y, Boolean(gesto)), r,
+      marca: (g, k) => { const q = LADO_MUESTRA * k; g.strokeRect(lupa.width / 2 - q / 2, lupa.height / 2 - q / 2, q, q); } });
   }
 
   const borra = (ev) => (ev.buttons & (2 | 32)) !== 0;
@@ -184,10 +193,11 @@ export function capaPuntos({ capa, img, lupa, leer, cambiar }) {
 
   return {
     pintar(op) {
+      const antes = activa;
       activa = op.activa;
       dim = op.dim ?? [0, 0];
       capa.hidden = !activa;
-      if (!activa) { gesto = null; lupa.hidden = true; }
+      if (!activa) { gesto = null; if (antes) lupa.hidden = true; }   // la lupa también es del pincel
       if (!gesto) puntos = activa ? leer().map((p) => [...p]) : [];
       dibujar();
     },

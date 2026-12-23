@@ -3,7 +3,7 @@
 Objetivo del plan: puntos de muestra del fondo y máscaras con el lápiz, con vista flotante.
 Hecho cuando: prueba de entrada tipo lápiz.
 
-Partido en dos: **H3a** (esta nota), los puntos del fondo; **H3b**, pendiente, las máscaras pintadas.
+Partido en dos: **H3a**, los puntos del fondo; **H3b**, la zona pintada.
 
 ## H3a · Puntos del fondo a mano
 
@@ -65,5 +65,61 @@ Por eso el resultado puede diferir un poco de la vista previa si hay estrellas j
   aplicado es idéntico al de siril-cli con el mismo comando.
 - `web/pruebas/puntos-fondo.prueba.js`: las cuentas de la capa y de la lupa.
 
-Sin probar: un S Pen de verdad (👤). Mirar sobre todo si la lupa sale al acercarlo, si su botón borra y
-si la palma no pone puntos.
+## H3b · Zona pintada
+
+Un paso nuevo al final de Editar: **Zona pintada** cambia el brillo, el contraste y la saturación solo
+en lo que se pinta (o solo en el resto). Va aparte de Color y Curvas, que siguen valiendo para toda la foto.
+
+| Control | Qué hace |
+|---|---|
+| Pincel / Goma / Ver la foto | pinta, borra o quita la capa para mirar |
+| Presión del lápiz | de la mitad a una vez y media el tamaño elegido |
+| Botón del lápiz | borra mientras se aprieta |
+| Lápiz en el aire | enseña el tamaño del pincel y, si es fino, la lupa |
+| Borde suave | cuánto se funde la zona con el resto |
+| En lo pintado / En el resto | dónde se aplica |
+
+El tinte verde se quita al mover un ajuste, para ver el resultado, y vuelve al acercar el lápiz.
+
+### Cómo funciona
+
+- Se guardan los **trazos**, no los píxeles (`edicion.json`), así que Deshacer va trazo a trazo.
+- `web/app/mascara.js` dibuja la máscara al tamaño de la vista previa y la amplía al aplicar: la zona es
+  la misma en los dos casos. Con una foto de 50 MP, ampliarla tarda 0,3 s en la computadora de pruebas.
+- Se escribe como `edicion-mascara.fit` (8 bits) y Siril la usa así:
+
+```
+mask_from_channel -channel=0 -bitdepth=8 -filename=edicion-mascara.fit [-invert]
+curves … -mask
+satu … 0 -mask
+clear_mask
+```
+
+- **Parche 0018**: Siril reservaba ocho veces la memoria que usa la máscara (400 MB en vez de 50 con
+  una foto de 50 MP).
+
+### Fallo del motor que apareció
+
+`FS.writeFile` de Emscripten (WasmFS), sobre OPFS, no reemplaza el archivo: escribe a continuación de lo
+que hubiera, y lo deja abierto, con lo que después no se puede borrar. Siril leía siempre la primera
+máscara. El motor escribe ahora con `open`, `write` y `close`.
+
+También afectaba a **Apilar** desde W11b: al elegir fotos por segunda vez quedaban en el disco las de
+antes, y las de igual nombre se escribían dobles. Proyectos no pasa por ahí.
+
+La primera versión de la prueba no lo vio: siril-cli usaba la misma máscara vieja y todo salía
+«idéntico». Ahora la prueba comprueba además que la máscara sea la de los trazos guardados.
+
+### Prueba
+
+- `tools/capturas-web.sh`: con el lápiz simulado, anillo, tinte, presión, goma, botón, palma, Deshacer,
+  una sola capa a la vez con los puntos del fondo, y volver a la pantalla.
+- `tools/test-edicion-web.sh` (motor real): un trazo de lápiz, dentro y fuera. El FITS es idéntico al de
+  siril-cli, y fuera de la máscara no cambia ni un píxel.
+- `tools/test-pagina-web.sh`: elegir otras fotos en Apilar sustituye las de antes.
+- `web/pruebas/mascara.prueba.js`: las cuentas de la máscara.
+
+## Sin probar
+
+Un S Pen de verdad (👤): si la lupa sale al acercarlo, si su botón borra, si la palma no toca nada y si la
+presión se siente bien.

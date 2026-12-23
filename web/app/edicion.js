@@ -13,8 +13,10 @@
 //                                           grado en vez de -rbf; x, y en [0, 1] desde arriba a la izquierda
 //   satu cantidad [umbral]                  umbral ≥ 0 (la herramienta de Siril: cantidad −1…1, umbral 0…2)
 //   curves [-channel=l|s] x,y x,y …         puntos en [0, 1] con x creciente (parche 0012)
-// Una edición son cuatro pasos, en este orden: fondo (sobre la imagen lineal), estirado, color y
-// curvas. Cada paso es {metodo, ...valores}; fondo, color y curvas en su valor neutro no dan comandos.
+//   mask_from_channel -channel=0 -bitdepth=8 -filename=F [-invert]   la zona pintada (H3b); después,
+//                                           «curves … -mask» y «satu … -mask» solo cambian la zona
+// Una edición son cinco pasos, en este orden: fondo (sobre la imagen lineal), estirado, color, curvas y
+// zona pintada. Cada paso es {metodo, ...valores}; todos menos el estirado, en su valor neutro, no dan comandos.
 // La nitidez (deconvolución, G4b) es un paso «de base»: tarda, así que no entra en
 // comandosEdicion; la vista previa la hace al preparar la copia reducida (comandosNitidez).
 // La reducción de ruido (G5b) también es de base, después de la nitidez (comandosLimpieza).
@@ -24,6 +26,7 @@
 import { t } from './idioma.js';
 import { comandosPsf, comandosDeconvolucion } from './deconvolucion.js';
 import { comandosRuido } from './ruido.js';
+import { hayPintado, ARCHIVO_MASCARA } from './mascara.js';
 
 export class ErrorEdicion extends Error {
   constructor(codigo, mensaje) {
@@ -201,6 +204,22 @@ export const CURVAS = {
   },
 };
 
+/** Zona pintada (H3b): brillo, contraste y saturación solo dentro (o fuera) de lo pintado. */
+export const ZONAS = {
+  no: { nombre: t('No'), parametros: {}, opciones: {} },
+  si: {
+    nombre: t('Pintar'),
+    parametros: {
+      brillo: { etiqueta: t('Brillo'), min: -1, max: 1, paso: 0.01, defecto: 0 },
+      contraste: { etiqueta: t('Contraste'), min: -1, max: 1, paso: 0.01, defecto: 0 },
+      saturacion: { etiqueta: t('Saturación'), min: -1, max: 1, paso: 0.01, defecto: 0 },
+      borde: { etiqueta: t('Borde suave'), min: 0, max: 1, paso: 0.01, defecto: 0.25 },
+    },
+    opciones: { donde: { etiqueta: t('Dónde se aplica'), valores: { dentro: null, fuera: '-invert' }, defecto: 'dentro', primero: true } },
+    listas: ['trazos'],
+  },
+};
+
 /** Nitidez: deconvolución (G4) con la PSF de las estrellas o una gaussiana. soloSi: el
  *  deslizador solo se ve con esa opción; primero: la opción va antes de los deslizadores. */
 const PSF = { etiqueta: t('Forma de las estrellas (PSF)'), valores: { estrellas: 'estrellas', gauss: 'gauss' }, defecto: 'estrellas', primero: true };
@@ -237,6 +256,7 @@ export const PASOS = {
   estirado: { nombre: t('Estirado'), metodos: ESTIRADOS, defecto: 'auto' },
   color: { nombre: t('Color'), metodos: COLORES, defecto: 'si' },
   curvas: { nombre: t('Curvas'), metodos: CURVAS, defecto: 'si' },
+  zona: { nombre: t('Zona pintada'), metodos: ZONAS, defecto: 'no' },
 };
 
 /** Valores por defecto de un paso: {metodo, ...parámetros, ...opciones}. */
@@ -310,6 +330,29 @@ export function comandosCurvas(e) {
   return [['curves', canal, ...puntos.map(([x, y]) => `${numero(x)},${numero(y)}`)].filter(Boolean).join(' ')];
 }
 
+/** La curva de la zona: el brillo arquea la diagonal y el contraste le da forma de S. */
+export function puntosZona({ brillo, contraste }) {
+  return [0, 0.25, 0.5, 0.75, 1].map((x) => [x, Math.min(1, Math.max(0, x + x * (1 - x) * (0.9 * brillo + 1.2 * contraste * (2 * x - 1))))]);
+}
+
+/** Lo que cambia dentro (o fuera) de lo pintado; sin nada pintado o en cero, nada. La máscara
+ *  (ARCHIVO_MASCARA, en la carpeta del proyecto) tiene que estar escrita antes. */
+export function comandosZona(e) {
+  const v = completar('zona', e);
+  if (v.metodo === 'no') return [];
+  for (const k of ['brillo', 'contraste', 'saturacion']) comprobar(v[k] >= -1 && v[k] <= 1, k, 'entre −1 y 1');
+  comprobar(v.borde >= 0 && v.borde <= 1, 'borde', 'entre 0 y 1');
+  const { valores } = ZONAS.si.opciones.donde;
+  if (!(v.donde in valores)) throw new ErrorEdicion('valor-no-valido', `donde: ${v.donde}`);
+  comprobar(Array.isArray(v.trazos), 'trazos', 'una lista');
+  const cambios = [];
+  if (Math.abs(v.brillo) > 1e-9 || Math.abs(v.contraste) > 1e-9)
+    cambios.push(`curves ${puntosZona(v).map(([x, y]) => `${numero(x)},${numero(y)}`).join(' ')} -mask`);
+  if (Math.abs(v.saturacion) > 1e-9) cambios.push(`satu ${numero(v.saturacion)} 0 -mask`);
+  if (!cambios.length || !hayPintado(v.trazos)) return [];
+  return [['mask_from_channel -channel=0 -bitdepth=8', `-filename=${ARCHIVO_MASCARA}`, valores[v.donde]].filter(Boolean).join(' '), ...cambios, 'clear_mask'];
+}
+
 /** La misma interpolación que Siril (spline cúbico natural, curve_transform.c), recortada a
  *  [0, 1]: para dibujar la curva. Devuelve y(x). */
 export function splineCurva(puntos) {
@@ -359,7 +402,7 @@ export function comandosLimpieza(e) {
   return v.metodo === 'no' ? [] : comandosRuido({ nivel: v.metodo, detalle: v.detalle });
 }
 
-/** Todos los comandos de una edición {fondo?, estirado, color?, curvas?}, en orden. */
+/** Todos los comandos de una edición {fondo?, estirado, color?, curvas?, zona?}, en orden. */
 export function comandosEdicion(edicion) {
   if (!edicion?.estirado) throw new ErrorEdicion('sin-estirado', 'La edición necesita un estirado');
   return [
@@ -367,6 +410,7 @@ export function comandosEdicion(edicion) {
     ...comandosEstirado(edicion.estirado),
     ...(edicion.color ? comandosColor(edicion.color) : []),
     ...(edicion.curvas ? comandosCurvas(edicion.curvas) : []),
+    ...(edicion.zona ? comandosZona(edicion.zona) : []),
   ];
 }
 
@@ -422,6 +466,14 @@ export function resumirEdicion(edicion) {
     const canal = { todos: 'RGB', luminancia: t('luminancia'), saturacion: t('saturación') }[c.canal];
     corto.push(t('curvas'));
     largo.push(`${t('Curvas')} (${canal}) · ${Object.keys(X_CURVA).map((k) => num(c[k])).join(' · ')}`);
+  }
+  if (ed.zona && comandosZona(ed.zona).length) {
+    const z = completar('zona', ed.zona);
+    const con = (x) => `${x > 0 ? '+' : ''}${num(x)}`;
+    corto.push(t('zona'));
+    largo.push([z.donde === 'fuera' ? t('Fuera de la zona pintada') : t('Zona pintada'),
+      ...['brillo', 'contraste', 'saturacion'].filter((k) => Math.abs(z[k]) > 1e-9)
+        .map((k) => `${ZONAS.si.parametros[k].etiqueta.toLowerCase()} ${con(z[k])}`)].join(' · '));
   }
   if (ed.calibracion?.metodo === 'pcc') {
     corto.unshift('PCC');

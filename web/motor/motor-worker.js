@@ -142,7 +142,13 @@ onmessage = async ({ data: msg }) => {
       case 'escribir': {
         const p = ruta(msg.ruta);
         M.FS.mkdirTree(p.substring(0, p.lastIndexOf('/')) || '/');
-        M.FS.writeFile(p, new Uint8Array(msg.datos));
+        // no con FS.writeFile: el de WasmFS escribe a continuación de lo que hubiera y, en OPFS, deja
+        // el archivo abierto (después no se puede borrar ni sustituir, y unlink ni avisa) (H3b)
+        const datos = new Uint8Array(msg.datos);
+        const f = M.FS.open(p, 'w');
+        try {
+          for (let n = 0; n < datos.length;) n += M.FS.write(f, datos, n, datos.length - n);
+        } finally { M.FS.close(f); }
         responder(id, p);
         break;
       }

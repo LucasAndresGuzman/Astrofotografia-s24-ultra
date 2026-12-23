@@ -397,6 +397,14 @@ dialog p { margin: 0 0 12px; }
   border: 2px solid var(--aviso); box-shadow: 0 0 0 1px rgb(0 0 0 / .7), inset 0 0 0 1px rgb(0 0 0 / .5);
 }
 .punto-fondo.cogido { border-color: var(--acento); }
+/* zona pintada (H3b): el tinte y el anillo del pincel */
+.capa-pincel { cursor: none; }
+.capa-pincel canvas { position: absolute; pointer-events: none; }
+.anillo-pincel {
+  position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  border: 1.5px solid var(--texto); box-shadow: 0 0 0 1px rgb(0 0 0 / .7);
+}
+.anillo-pincel.borra { border-style: dashed; }
 /* lupa: sigue a la punta del lápiz, fuera de la mano */
 .lupa {
   position: fixed; z-index: 30; width: 132px; height: 132px; border-radius: 50%; pointer-events: none;

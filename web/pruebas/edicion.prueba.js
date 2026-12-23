@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { comandosEstirado, comandosEdicion, estiradoPorDefecto, ajustarGht, numero, describir, aValor, aPosicion,
   ESTIRADOS, ErrorEdicion, PASOS, pasoPorDefecto, comandosFondo, comandosColor, comandosCurvas, puntosCurva, splineCurva,
-  resumirEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza } from '../app/edicion.js';
+  resumirEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza, comandosZona, puntosZona } from '../app/edicion.js';
 
 function igual(a, b, que) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
@@ -114,6 +114,29 @@ const casos = {
     igual(resumirEdicion({ estirado: { metodo: 'asinh' }, fondo: { metodo: 'mano' } }).corto, 'Asinh', 'sin puntos no cuenta');
   },
 
+  'zona pintada: máscara, cambios con -mask y quitarla; sin pintar o en cero, nada (H3b)'() {
+    const trazos = [{ r: 0.1, p: '5000,5000,100' }];
+    const mascara = 'mask_from_channel -channel=0 -bitdepth=8 -filename=edicion-mascara.fit';
+    igual(comandosZona({ metodo: 'si', trazos, brillo: 0.4 }), [mascara, 'curves 0,0 0.25,0.3175 0.5,0.59 0.75,0.8175 1,1 -mask', 'clear_mask'], 'brillo');
+    igual(comandosZona({ metodo: 'si', trazos, contraste: 1, saturacion: -0.5, donde: 'fuera' }),
+      [`${mascara} -invert`, 'curves 0,0 0.25,0.1375 0.5,0.5 0.75,0.8625 1,1 -mask', 'satu -0.5 0 -mask', 'clear_mask'], 'contraste y saturación, fuera');
+    igual(comandosZona({ metodo: 'si', trazos }), [], 'en cero');
+    igual(comandosZona({ metodo: 'si', brillo: 1 }), [], 'sin pintar');
+    igual(comandosZona({ metodo: 'si', brillo: 1, trazos: [{ ...trazos[0], b: true }] }), [], 'solo goma');
+    igual(comandosZona({ metodo: 'no' }), [], 'no');
+    for (const b of [-1, 0, 1]) for (const c of [-1, 0, 1]) {
+      const y = puntosZona({ brillo: b, contraste: c }).map((p) => p[1]);
+      if (!y.every((v, i) => v >= 0 && v <= 1 && (!i || v >= y[i - 1]))) throw new Error(`la curva baja con brillo ${b} y contraste ${c}: ${y}`);
+    }
+    falla({ metodo: 'si', brillo: 2 }, 'valor-no-valido', comandosZona);
+    falla({ metodo: 'si', donde: 'arriba' }, 'valor-no-valido', comandosZona);
+    falla({ metodo: 'si', trazos: 'x' }, 'valor-no-valido', comandosZona);
+    const ed = { estirado: { metodo: 'asinh' }, curvas: { metodo: 'si', medios: 0.6 }, zona: { metodo: 'si', trazos, brillo: -0.2, saturacion: 0.3 } };
+    igual(comandosEdicion(ed).map((c) => c.split(' ')[0]), ['asinh', 'curves', 'mask_from_channel', 'curves', 'satu', 'clear_mask'], 'al final');
+    igual(resumirEdicion(ed).corto, 'Asinh + curvas + zona', 'resumen corto');
+    igual(resumirEdicion(ed).largo.split('; ').at(-1), 'Zona pintada · brillo -0,2 · saturación +0,3', 'resumen largo');
+  },
+
   'color: saturación y proteger el fondo; 0 no da comando'() {
     igual(comandosColor({ metodo: 'si' }), [], 'por defecto, nada');
     igual(comandosColor({ metodo: 'si', saturacion: 0.35 }), ['satu 0.35 1'], 'más saturación');
@@ -203,7 +226,7 @@ const casos = {
   },
   'ruido: reducción de ruido en la copia base (G5b)'() {
     igual(PASOS.ruido.base, true, 'paso de base');
-    igual(Object.keys(PASOS), ['fondo', 'nitidez', 'ruido', 'estirado', 'color', 'curvas'], 'después de la nitidez, antes de estirar');
+    igual(Object.keys(PASOS), ['fondo', 'nitidez', 'ruido', 'estirado', 'color', 'curvas', 'zona'], 'después de la nitidez, antes de estirar');
     igual(comandosLimpieza(pasoPorDefecto('ruido')), [], 'por defecto, sin reducir el ruido');
     igual(['suave', 'media', 'fuerte'].map((m) => comandosLimpieza(pasoPorDefecto('ruido', m))[0]),
       ['denoise -mod=0.5', 'denoise -mod=0.8', 'denoise'], 'los tres preajustes');

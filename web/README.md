@@ -103,6 +103,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
   - Puntos del fondo a mano (H3): `puntos-fondo.js` es la capa sobre la vista previa de Editar
     (lápiz, dedo o ratón) y la lupa. Los puntos van a `subsky -points=` (parche 0017) como
     fracciones del ancho y el alto.
+  - Zona pintada (H3b): `mascara.js` guarda los trazos del lápiz, dibuja la máscara y la escribe como
+    FITS de 8 bits (`edicion-mascara.fit`), que usan `curves` y `satu` con `-mask`.
   - Color fotométrico (G3): `color.js` lee el resultado de `pcc` (factores por canal, fondo y
     cuántas estrellas usó, o el fallo). Con la foto resuelta y los catálogos de G1, sin conexión.
     En Editar (G3b), la tarjeta «Color fotométrico» (No / PCC) corre `pcc` al preparar la vista

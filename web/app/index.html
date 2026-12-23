@@ -251,6 +251,10 @@
       <div class="previa-edicion">
         <img id="editar-previa" alt="Vista previa del resultado con el estirado elegido">
         <div id="editar-puntos" class="capa-puntos" hidden></div>
+        <div id="editar-pincel" class="capa-puntos capa-pincel" hidden>
+          <canvas id="editar-zona-tinte" aria-hidden="true"></canvas>
+          <span id="editar-anillo" class="anillo-pincel" hidden></span>
+        </div>
         <span id="editar-calculando" class="calculando" role="status">Preparando la vista previa…</span>
       </div>
       <p id="editar-estado" class="nota"></p>
@@ -362,6 +366,16 @@
     <div class="botones">
       <button id="editar-curvas-restablecer" data-rol="restablecer" type="button">Valores por defecto</button>
     </div>
+  </section>
+
+  <section id="editar-paso-zona" class="tarjeta" data-paso="zona" aria-labelledby="t-zona">
+    <h2 id="t-zona">Zona pintada</h2>
+    <p class="nota">Cambia el brillo, el contraste o la saturación solo en una parte: píntala sobre la foto con el lápiz, el dedo o el ratón.</p>
+    <div id="editar-zona-metodo" class="elegir-tipo dos" role="group" aria-label="Zona pintada">
+      <button type="button" data-rol="metodo" data-valor="no" aria-pressed="false">No</button>
+      <button type="button" data-rol="metodo" data-valor="si" aria-pressed="false" title="Pintar una zona de la foto y cambiar solo esa parte">Pintar</button>
+    </div>
+    <div id="editar-zona-controles" class="controles-edicion"></div>
   </section>
 
   <section class="tarjeta aplicar-edicion" aria-labelledby="t-aplicar-edicion">

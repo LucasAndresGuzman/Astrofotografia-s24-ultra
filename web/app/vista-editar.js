@@ -27,6 +27,10 @@
 // fondo que queda (bgnoise), para enseñarlo.
 // Puntos del fondo (H3): con «A mano», las muestras se ponen sobre la vista previa con el lápiz, el
 // dedo o el ratón, con una lupa (puntos-fondo.js). Cada gesto terminado es un cambio más.
+// Zona pintada (H3b): el último paso cambia el brillo, el contraste y la saturación solo en lo que se
+// pinta sobre la vista previa (mascara.js). Se guardan los trazos; la máscara se escribe antes de los
+// comandos que la usan, al tamaño de la imagen. El tinte verde se quita al mover un ajuste, para ver
+// el resultado, y vuelve al acercar el lápiz. La herramienta y el pincel no se guardan.
 // Deshacer (G6b): «Deshacer» y «Rehacer» (y Ctrl+Z, Ctrl+Mayús+Z o Ctrl+Y) vuelven a los ajustes
 // anteriores (PilaAjustes de historial.js): cada cambio terminado es un paso. Para que deshacer un
 // cambio lento (nitidez, ruido, PCC) no lo recalcule, las copias reducidas ya preparadas se
@@ -40,6 +44,7 @@ import { leerPcc } from './color.js';
 import { leerPsf, leerAplicada } from './deconvolucion.js';
 import { leerRuido, leerBgnoise } from './ruido.js';
 import { capaPuntos, puntosValidos, repartir, MAX_PUNTOS } from './puntos-fondo.js';
+import { capaPincel, trazosValidos, hayPintado, parteCubierta, fitsMascara, ARCHIVO_MASCARA, MAX_TRAZOS, PINCEL } from './mascara.js';
 import { PilaAjustes, cambiosEntre } from './historial.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
@@ -49,6 +54,7 @@ import { t } from './idioma.js';
 const LADO_PREVIA = 1024;   // lado mayor de la copia para la vista previa
 const MAX_VISTA = 4096;     // lado mayor de vista.jpg (como el procesado, E8/E9)
 const RETARDO = 250;        // ms sin mover el deslizador antes de calcular la vista previa
+const SIN_TRAZOS = [];
 const MAX_COPIAS = 4;       // copias reducidas ya preparadas que se guardan (G6b; unos 8 MB cada una a 1024 px)
 
 export function iniciarEditar(almacen) {
@@ -80,6 +86,10 @@ export function iniciarEditar(almacen) {
   let trabajo = null;        // lo largo que está haciendo el motor: {que: 'nitidez'|'ruido'|'aplicar', fraccion, texto}
   let cancelando = false;    // se pidió cancelar: los comandos que falten no se mandan
   let aviso = null;          // texto tras cancelar
+  let herramienta = 'ver';   // de la zona: 'pintar' | 'borrar' | 'ver'
+  let radio = PINCEL.defecto;
+  let tinte = true;          // la zona teñida, a la vista
+  let zonaHecha = {};        // la última máscara: {trazos, borde, w, h, m, cubierta}
 
   const carpeta = () => `/opfs/proyectos/${id}`;
   const paso = (k) => ({ metodo: metodos[k], ...valores[k][metodos[k]] });
@@ -112,9 +122,10 @@ export function iniciarEditar(almacen) {
 
   const NOMBRES = { humano: t('Luminancia'), par: t('Luminancia par'), independiente: t('Por canal'),
     todos: 'RGB', luminancia: t('Luminancia'), saturacion: t('Saturación'), estrellas: t('De las estrellas'), gauss: t('Gaussiana'),
-    flexible: t('Flexible'), plano: t('Plano'), curvo: t('Curvo') };
+    flexible: t('Flexible'), plano: t('Plano'), curvo: t('Curvo'),
+    dentro: t('En lo pintado'), fuera: t('En el resto') };
 
-  const VACIO = { fondo: t('El fondo se deja como está.'), nitidez: t('Las estrellas se dejan como están.'), ruido: t('El ruido se deja como está.') };
+  const VACIO = { fondo: t('El fondo se deja como está.'), nitidez: t('Las estrellas se dejan como están.'), ruido: t('El ruido se deja como está.'), zona: t('Todo se edita por igual.') };
 
   function construirControles(paso) {
     const m = catalogo(paso);
@@ -154,6 +165,7 @@ export function iniciarEditar(almacen) {
     };
     const opciones = Object.entries(m.opciones);
     opciones.filter(([, o]) => o.primero).forEach(opcion);
+    if (m.listas?.includes('trazos')) filas.push(...filasPincel());
     Object.entries(m.parametros).forEach(deslizador);
     opciones.filter(([, o]) => !o.primero).forEach(opcion);
     if (m.listas?.includes('puntos')) filas.push(...filasPuntos());
@@ -177,9 +189,74 @@ export function iniciarEditar(almacen) {
     return [p('editar-fondo-ayuda', t('Toca la foto donde solo haya cielo para poner un punto; arrástralo para moverlo y tócalo para quitarlo. Con el lápiz, la lupa aparece antes de tocar y su botón borra.')), cuenta, botones];
   }
 
+  /** Con «Pintar»: la herramienta, el tamaño del pincel y cuánto hay pintado. */
+  function filasPincel() {
+    const grupo = Object.assign(document.createElement('div'), { className: 'elegir-tipo tres' });
+    grupo.setAttribute('role', 'group');
+    grupo.setAttribute('aria-label', t('Pincel'));
+    for (const [v, texto] of [['pintar', t('Pincel')], ['borrar', t('Goma')], ['ver', t('Ver la foto')]]) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: texto });
+      b.dataset.herramienta = v;
+      grupo.append(b);
+    }
+    const entrada = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, step: 1, id: 'editar-zona-pincel' });
+    entrada.dataset.rol = 'pincel';
+    const fila = Object.assign(document.createElement('div'), { className: 'deslizador' });
+    fila.append(Object.assign(document.createElement('label'), { htmlFor: entrada.id, textContent: t('Tamaño del pincel') }),
+      Object.assign(document.createElement('output'), { htmlFor: entrada.id }), entrada);
+    const cuenta = Object.assign(document.createElement('p'), { className: 'nota', id: 'editar-zona-cuenta' });
+    cuenta.setAttribute('role', 'status');
+    const botones = Object.assign(document.createElement('div'), { className: 'botones' });
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t('Borrar lo pintado') });
+    b.dataset.rol = 'zona-borrar';
+    botones.append(b);
+    return [grupo, fila, cuenta, botones];
+  }
+
+  const conZona = () => Boolean(valores) && metodos.zona === 'si';
+  /** La máscara terminada al tamaño w×h (el de la vista previa), y qué parte de la foto cubre. */
+  function mascaraZona(dim) {
+    const { trazos, borde } = valores.zona.si;
+    const [w, h] = dim;
+    if (zonaHecha.trazos !== trazos || zonaHecha.borde !== borde || zonaHecha.w !== w || zonaHecha.h !== h) {
+      const m = pincel.mascara(trazos, borde, dim);
+      zonaHecha = { trazos, borde, w, h, m, cubierta: parteCubierta(m) };
+    }
+    return zonaHecha;
+  }
+  function pintarZona() {
+    pincel.pintar({ activa: conZona() && herramienta !== 'ver' && !aplicando && Boolean(base) && $('editar-previa').hasAttribute('src'), tinte, dim: base?.previa });
+    if (!conZona() || !$('editar-zona-cuenta')) return;
+    const { trazos } = valores.zona.si;
+    for (const b of $('editar-zona-controles').querySelectorAll('[data-herramienta]')) b.setAttribute('aria-pressed', String(b.dataset.herramienta === herramienta));
+    const e = $('editar-zona-pincel');
+    if (document.activeElement !== e) e.value = String(aPosicion(PASO_PINCEL, radio));
+    const texto = `${(radio * 200).toFixed(radio < 0.05 ? 1 : 0).replace('.', ',')} %`;   // el diámetro
+    e.previousElementSibling.textContent = texto;
+    e.setAttribute('aria-valuetext', texto);
+    const hay = hayPintado(trazos);
+    const parte = hay && base?.previa[0] ? mascaraZona(base.previa).cubierta * 100 : 0;
+    $('editar-zona-cuenta').textContent = !hay ? t('Todavía no hay nada pintado. Con el lápiz, apretar más engorda el trazo y su botón borra.')
+      : trazos.length >= MAX_TRAZOS ? t('{n} trazos, el máximo: borra lo pintado para seguir.', { n: trazos.length })
+        : t('Pintado: el {p} % de la foto.', { p: parte < 1 ? '< 1' : Math.round(parte) }) +
+          ($('editar-comandos').textContent.includes('clear_mask') ? '' : ` ${t('Mueve el brillo, el contraste o la saturación para cambiarlo.')}`);
+    $('editar-zona-controles').querySelector('[data-rol="zona-borrar"]').disabled = !trazos.length;
+  }
+  function ponerTrazos(trazos) {
+    valores.zona.si = { ...valores.zona.si, trazos };
+    guardar();
+    pedirPrevia(true);
+  }
+  /** Escribe la máscara para los comandos, si la usan, al tamaño de la imagen cargada. */
+  async function escribirZona(motor, comandos, dim) {
+    if (!comandos.includes('clear_mask')) return;
+    const { m, w, h } = mascaraZona(base.previa);
+    await motor.escribir(`${carpeta()}/${ARCHIVO_MASCARA}`, fitsMascara(m, w, h, ...(dim ?? [w, h])));
+  }
+
   const aMano = () => Boolean(valores) && metodos.fondo === 'mano';
   function pintarPuntos() {
-    capa.pintar({ activa: aMano() && !aplicando && Boolean(base) && $('editar-previa').hasAttribute('src'), dim: base?.previa });
+    capa.pintar({ activa: aMano() && !(conZona() && herramienta !== 'ver') && !aplicando && Boolean(base) && $('editar-previa').hasAttribute('src'), dim: base?.previa });
     if (!aMano() || !$('editar-fondo-cuenta')) return;
     const { puntos, forma } = valores.fondo.mano;
     const faltan = puntosNecesarios(forma) - puntos.length;
@@ -304,6 +381,7 @@ export function iniciarEditar(almacen) {
       for (const k of Object.keys(PASOS)) pintarControles(k);
       pintarCurva();
       pintarPuntos();
+      pintarZona();
       pintarPcc(listo);
       pintarNitidez(listo);
       pintarRuido(listo);
@@ -591,7 +669,7 @@ export function iniciarEditar(almacen) {
     try {
       const hecho = await conMotor(async (motor) => {
         await ejecutar(motor, `cd ${carpeta()}`);
-        await ejecutar(motor, `load ${base.archivo}`);
+        await escribirZona(motor, comandos, dimensiones(await ejecutar(motor, `load ${base.archivo}`)));
         for (const c of comandos) await ejecutar(motor, c);
         await ejecutar(motor, 'savejpg edicion-previa 90');
         await ejecutar(motor, 'close');
@@ -637,6 +715,7 @@ export function iniciarEditar(almacen) {
         e.calibracion = info ? { metodo: 'pcc', factores: info.factores, fondo: info.fondo, estrellas: info.estrellas } : { metodo: 'no' };
         await afinar(motor, nit, trabajo);
         await limpiar(motor, limp, trabajo, false);
+        await escribirZona(motor, comandos, dim);
         for (const c of comandos) await ejecutar(motor, c);
         // a partir de aquí ya no se cancela: lo que se guarda va entero
         trabajo = null;
@@ -703,6 +782,12 @@ export function iniciarEditar(almacen) {
 
   const capa = capaPuntos({ capa: $('editar-puntos'), img: $('editar-previa'), lupa: $('editar-lupa'),
     leer: () => valores?.fondo.mano.puntos ?? [], cambiar: ponerPuntos });
+  const PASO_PINCEL = { ...PINCEL, paso: 0.0005, log: true };
+  const pincel = capaPincel({ capa: $('editar-pincel'), lienzo: $('editar-zona-tinte'), anillo: $('editar-anillo'),
+    img: $('editar-previa'), lupa: $('editar-lupa'),
+    ajustes: () => ({ radio, borrar: herramienta === 'borrar', borde: valores?.zona.si.borde ?? 0 }),
+    leer: () => valores?.zona.si.trazos ?? SIN_TRAZOS, cambiar: ponerTrazos,
+    alTocar: () => { if (!tinte) { tinte = true; pintarZona(); } } });
 
   // ── eventos ───────────────────────────────────────────────────────────────
   // Un solo juego de escuchas para los cuatro pasos: cada tarjeta lleva data-paso.
@@ -713,6 +798,14 @@ export function iniciarEditar(almacen) {
     const k = pasoDe(el);
     if (!k || !valores) return;
     const m = metodos[k];
+    if (el.dataset.rol === 'pincel') {
+      radio = aValor(PASO_PINCEL, Number(el.value));
+      pintarZona();
+      return;
+    }
+    // al mover un ajuste de la zona, fuera el tinte: que se vea el resultado (con el borde, al revés)
+    if (k === 'zona' && el.dataset.param) tinte = el.dataset.param === 'borde';
+    if (k === 'fondo') herramienta = 'ver';
     if (el.dataset.param) {
       const p = catalogo(k).parametros[el.dataset.param];
       let v = { ...valores[k][m], [el.dataset.param]: aValor(p, Number(el.value)) };
@@ -748,6 +841,14 @@ export function iniciarEditar(almacen) {
     const b = ev.target.closest('button');
     const k = b && pasoDe(b);
     if (!k || !valores) return;
+    if (k === 'fondo') herramienta = 'ver';   // la vista previa es de una sola capa a la vez
+    if (b.dataset.herramienta) {
+      herramienta = b.dataset.herramienta;
+      tinte = true;
+      pintar();
+      return;
+    }
+    if (k === 'zona' && b.dataset.rol === 'metodo') { herramienta = b.dataset.valor === 'si' ? 'pintar' : 'ver'; tinte = true; }
     if (b.dataset.rol === 'metodo') {
       if (b.dataset.valor === metodos[k]) return;
       metodos[k] = b.dataset.valor;
@@ -756,6 +857,9 @@ export function iniciarEditar(almacen) {
       valores[k][metodos[k]] = { ...valores[k][metodos[k]], [b.dataset.opcion]: b.dataset.valor };
     } else if (b.dataset.rol === 'puntos-repartir' || b.dataset.rol === 'puntos-borrar') {
       ponerPuntos(b.dataset.rol === 'puntos-repartir' ? repartir() : []);
+      return;
+    } else if (b.dataset.rol === 'zona-borrar') {
+      ponerTrazos([]);
       return;
     } else if (b.dataset.rol === 'restablecer') {
       const v = pasoPorDefecto(k, metodos[k]);
@@ -820,6 +924,8 @@ export function iniciarEditar(almacen) {
       if (p.metodos[elegidos[k]]) metodos[k] = elegidos[k];
     }
     valores.fondo.mano.puntos = puntosValidos(valores.fondo.mano.puntos);
+    valores.zona.si.trazos = trazosValidos(valores.zona.si.trazos);
+    herramienta = 'ver';
     calibracion = guardado?.calibracion === 'pcc' ? 'pcc' : 'no';
   }
 
