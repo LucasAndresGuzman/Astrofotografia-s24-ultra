@@ -97,6 +97,23 @@ const casos = {
     falla({ metodo: 'auto', grado: 2 }, 'opcion-desconocida', comandosFondo);
   },
 
+  'fondo a mano: los puntos en el comando, y con pocos no hay comando (H3)'() {
+    const puntos = [[0.1, 0.2], [0.9, 0.2], [0.5, 0.8765]];
+    igual(comandosFondo({ metodo: 'mano', puntos }), ['subsky -rbf -smooth=0.5 -points=0.1,0.2;0.9,0.2;0.5,0.8765'], 'flexible por defecto');
+    igual(comandosFondo({ metodo: 'mano', forma: 'plano', puntos }), ['subsky 1 -points=0.1,0.2;0.9,0.2;0.5,0.8765'], 'plano, sin suavidad');
+    igual(comandosFondo({ metodo: 'mano', forma: 'curvo', puntos }), [], 'curvo necesita seis');
+    igual(comandosFondo({ metodo: 'mano', forma: 'curvo', puntos: [...puntos, ...puntos.map(([x, y]) => [x, y / 2])] })[0].slice(0, 17), 'subsky 2 -points=', 'curvo con seis');
+    igual(comandosFondo({ metodo: 'mano' }), [], 'sin puntos, el fondo se deja como está');
+    falla({ metodo: 'mano', puntos: [[0, 0], [1, 1], [2, 0]] }, 'valor-no-valido', comandosFondo);
+    falla({ metodo: 'mano', puntos: 'x' }, 'valor-no-valido', comandosFondo);
+    falla({ metodo: 'auto', puntos }, 'opcion-desconocida', comandosFondo);
+    const a = pasoPorDefecto('fondo', 'mano'), b = pasoPorDefecto('fondo', 'mano');
+    a.puntos.push([0, 0]);
+    igual(b.puntos, [], 'cada uno con su lista');
+    igual(resumirEdicion({ estirado: { metodo: 'asinh' }, fondo: { metodo: 'mano', puntos } }).largo.split('; ')[0], 'Fondo con 3 puntos a mano · flexible, suavidad 0,5', 'resumen');
+    igual(resumirEdicion({ estirado: { metodo: 'asinh' }, fondo: { metodo: 'mano' } }).corto, 'Asinh', 'sin puntos no cuenta');
+  },
+
   'color: saturación y proteger el fondo; 0 no da comando'() {
     igual(comandosColor({ metodo: 'si' }), [], 'por defecto, nada');
     igual(comandosColor({ metodo: 'si', saturacion: 0.35 }), ['satu 0.35 1'], 'más saturación');

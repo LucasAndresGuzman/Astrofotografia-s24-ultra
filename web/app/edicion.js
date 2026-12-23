@@ -9,6 +9,8 @@
 //   ght -D= -B= -SP= -LP= -HP= modo         0 < D ≤ 10, 0 ≤ B ≤ 15, 0 ≤ LP ≤ SP ≤ HP ≤ 1
 //   subsky -auto -scale=E                   E en [1, 10]  (modelo automático, sin muestras)
 //   subsky grado -samples=N -tolerance=T    grado 1…4, N > 1, T ≥ 0  (polinomio)
+//   subsky -rbf -smooth=S -points=x,y;x,y…  muestras puestas a mano (H3, parche 0017); también con
+//                                           grado en vez de -rbf; x, y en [0, 1] desde arriba a la izquierda
 //   satu cantidad [umbral]                  umbral ≥ 0 (la herramienta de Siril: cantidad −1…1, umbral 0…2)
 //   curves [-channel=l|s] x,y x,y …         puntos en [0, 1] con x creciente (parche 0012)
 // Una edición son cuatro pasos, en este orden: fondo (sobre la imagen lineal), estirado, color y
@@ -160,7 +162,18 @@ export const FONDOS = {
     },
     opciones: {},
   },
+  // H3: las muestras las pone el usuario sobre la vista previa. listas: valores que no son ni
+  // deslizador ni opción (los puntos, [[x, y], …])
+  mano: {
+    nombre: t('A mano'),
+    parametros: { suavidad: { etiqueta: t('Suavidad'), min: 0, max: 1, paso: 0.01, defecto: 0.5, soloSi: { forma: 'flexible' } } },
+    opciones: { forma: { etiqueta: t('Forma del fondo'), valores: { flexible: '-rbf', plano: '1', curvo: '2' }, defecto: 'flexible', primero: true } },
+    listas: ['puntos'],
+  },
 };
+/** Puntos distintos que necesita Siril para cada forma. */
+const PUNTOS_MINIMOS = { flexible: 3, plano: 3, curvo: 6 };
+export const puntosNecesarios = (forma) => PUNTOS_MINIMOS[forma] ?? 3;
 
 /** Saturación (después de estirar). Un solo método. */
 export const COLORES = {
@@ -233,6 +246,7 @@ export function pasoPorDefecto(paso, metodo = PASOS[paso]?.defecto) {
   const r = { metodo };
   for (const [k, p] of Object.entries(m.parametros)) r[k] = p.defecto;
   for (const [k, o] of Object.entries(m.opciones)) r[k] = o.defecto;
+  for (const k of m.listas ?? []) r[k] = [];
   return r;
 }
 
@@ -241,7 +255,7 @@ function completar(paso, e) {
   const m = PASOS[paso].metodos[e?.metodo ?? PASOS[paso].defecto];
   if (!m) throw new ErrorEdicion('metodo-desconocido', `${PASOS[paso].nombre}: método desconocido ${e?.metodo}`);
   for (const k of Object.keys(e ?? {})) {
-    if (k !== 'metodo' && !(k in m.parametros) && !(k in m.opciones))
+    if (k !== 'metodo' && !(k in m.parametros) && !(k in m.opciones) && !m.listas?.includes(k))
       throw new ErrorEdicion('opcion-desconocida', `Opción desconocida para ${m.nombre}: ${k}`);
   }
   const v = { ...pasoPorDefecto(paso, e?.metodo ?? PASOS[paso].defecto), ...e };
@@ -255,6 +269,17 @@ export function comandosFondo(e) {
   if (v.metodo === 'auto') {
     comprobar(v.escala >= 1 && v.escala <= 10, 'escala', 'entre 1 y 10');
     return [`subsky -auto -scale=${numero(v.escala)}`];
+  }
+  if (v.metodo === 'mano') {
+    const forma = FONDOS.mano.opciones.forma.valores[v.forma];
+    if (!forma) throw new ErrorEdicion('valor-no-valido', `forma: ${v.forma}`);
+    comprobar(v.suavidad >= 0 && v.suavidad <= 1, 'suavidad', 'entre 0 y 1');
+    comprobar(Array.isArray(v.puntos) && v.puntos.every((p) => p?.length === 2 && p.every((c) => Number.isFinite(c) && c >= 0 && c <= 1)),
+      'puntos', 'pares de números entre 0 y 1');
+    // con pocos puntos todavía no se puede calcular: el fondo se deja como está
+    if (v.puntos.length < puntosNecesarios(v.forma)) return [];
+    return [['subsky', forma, v.forma === 'flexible' ? `-smooth=${numero(v.suavidad)}` : null,
+      `-points=${v.puntos.map(([x, y]) => `${numero(x)},${numero(y)}`).join(';')}`].filter(Boolean).join(' ')];
   }
   comprobar(Number.isInteger(v.grado) && v.grado >= 1 && v.grado <= 4, 'grado', 'entero entre 1 y 4');
   comprobar(Number.isInteger(v.muestras) && v.muestras > 1, 'muestras', 'entero mayor que 1');
@@ -369,6 +394,8 @@ export function resumirEdicion(edicion) {
     const f = completar('fondo', ed.fondo);
     corto.push(t('fondo'));
     largo.unshift(f.metodo === 'auto' ? t('Fondo automático · suavidad {escala}', { escala: num(f.escala) })
+      : f.metodo === 'mano' ? t('Fondo con {n} puntos a mano · {forma}', { n: f.puntos.length,
+        forma: { flexible: t('flexible, suavidad {s}', { s: num(f.suavidad) }), plano: t('plano'), curvo: t('curvo') }[f.forma] })
       : t('Fondo polinomio · grado {grado} · {muestras} muestras · tolerancia {tolerancia}',
         { grado: f.grado, muestras: f.muestras, tolerancia: num(f.tolerancia) }));
   }

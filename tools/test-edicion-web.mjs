@@ -49,6 +49,11 @@ const CASOS = {
     pasos: [['fondo', 'auto'], ['deslizador', 'fondo-escala', 556], ['metodo', 'auto'], ['restablecer']],
     comando: 'subsky -auto -scale=6\nautostretch -linked -2.8 0.25',
   },
+  // H3: puntos puestos a mano sobre la vista previa, con el lápiz (320×200: fracciones exactas)
+  'fondo-mano': {
+    pasos: [['fondo', 'mano'], ['puntos', [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9], [0.95, 0.5]]]],
+    comando: /^subsky -rbf -smooth=0\.5 -points=([\d.]+,[\d.]+;){4}[\d.]+,[\d.]+\nautostretch -linked -2\.8 0\.25$/,
+  },
   'fondo-poli-satu': {
     pasos: [['fondo', 'poli'], ['deslizador', 'fondo-grado', 334], ['deslizador', 'color-saturacion', 700],
       ['deslizador', 'color-umbral', 250]],
@@ -133,14 +138,27 @@ try {
         if (await pagina.getAttribute(`#editar-fondo-metodo [data-valor="${a}"]`, 'aria-pressed') === 'true') continue;
         await pagina.click(`#editar-fondo-metodo [data-valor="${a}"]`);
       } else if (tipo === 'boton') await pagina.click(a);
-      else if (tipo === 'restablecer') await pagina.click('#editar-restablecer');
+      else if (tipo === 'puntos') {
+        await pagina.evaluate(() => scrollTo(0, 0));
+        const cdp = await ctx.newCDPSession(pagina);
+        for (const [fx, fy] of a) {
+          const [x, y] = await pagina.evaluate(async ([p, q]) => {
+            const c = document.getElementById('editar-puntos'), r = c.getBoundingClientRect();
+            const z = (await import('./puntos-fondo.js')).rectImagen(c.clientWidth, c.clientHeight, 320, 200);
+            return [r.left + z.x + p * z.w, r.top + z.y + q * z.h];
+          }, [fx, fy]);
+          for (const [type, buttons] of [['mouseMoved', 0], ['mousePressed', 1], ['mouseReleased', 0]])
+            await cdp.send('Input.dispatchMouseEvent', { type, x, y, buttons, button: type === 'mouseMoved' ? 'none' : 'left', pointerType: 'pen', clickCount: 1 });
+        }
+        await cdp.detach();
+      } else if (tipo === 'restablecer') await pagina.click('#editar-restablecer');
       else if (tipo === 'deslizador') await pagina.fill(`#editar-${a}`, String(b));
       else if (tipo === 'casilla') await pagina.setChecked(`#editar-${a}`, b);
       else if (tipo === 'color') await pagina.click(`#editar-controles [data-valor="${a}"]`);
       await previaLista(n + 1);
     }
     const comando = await pagina.textContent('#editar-comandos');
-    comprobar(comando === caso.comando, `${nombre}: la pantalla da «${comando.replaceAll('\n', ' ; ')}»`);
+    comprobar(caso.comando instanceof RegExp ? caso.comando.test(comando) : comando === caso.comando, `${nombre}: la pantalla da «${comando.replaceAll('\n', ' ; ')}»`);
     const aplicados = Number(await pagina.getAttribute('#editar-resultado', 'data-aplicados'));
     await pagina.click('#editar-aplicar');
     await pagina.waitForFunction((k) => Number(document.getElementById('editar-resultado').dataset.aplicados) > k, aplicados, { timeout: 120_000 });

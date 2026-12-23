@@ -250,6 +250,7 @@
     <div id="editar-cuerpo" hidden>
       <div class="previa-edicion">
         <img id="editar-previa" alt="Vista previa del resultado con el estirado elegido">
+        <div id="editar-puntos" class="capa-puntos" hidden></div>
         <span id="editar-calculando" class="calculando" role="status">Preparando la vista previa…</span>
       </div>
       <p id="editar-estado" class="nota"></p>
@@ -271,6 +272,8 @@
     </div>
   </section>
 
+  <canvas id="editar-lupa" class="lupa" aria-hidden="true" hidden></canvas>
+
   <!-- los controles: debajo de la vista previa en el móvil, a su lado en pantallas anchas (H1) -->
   <div class="panel-edicion">
   <section id="editar-pcc" class="tarjeta" aria-labelledby="t-pcc">
@@ -287,11 +290,12 @@
 
   <section id="editar-paso-fondo" class="tarjeta" data-paso="fondo" aria-labelledby="t-fondo">
     <h2 id="t-fondo">Fondo</h2>
-    <p class="nota">Quita el gradiente del cielo (contaminación lumínica, Luna, viñeteo) antes de estirar. «Automático» no necesita muestras.</p>
-    <div id="editar-fondo-metodo" class="elegir-tipo tres" role="group" aria-label="Quitar el gradiente del fondo">
+    <p class="nota">Quita el gradiente del cielo (contaminación lumínica, Luna, viñeteo) antes de estirar. «Automático» no necesita muestras; con «A mano» las pones tú sobre la foto.</p>
+    <div id="editar-fondo-metodo" class="elegir-tipo dos" role="group" aria-label="Quitar el gradiente del fondo">
       <button type="button" data-rol="metodo" data-valor="no" aria-pressed="false">No quitar</button>
       <button type="button" data-rol="metodo" data-valor="auto" aria-pressed="false" title="Modelo automático de Siril, sin muestras">Automático</button>
       <button type="button" data-rol="metodo" data-valor="poli" aria-pressed="false" title="Polinomio ajustado a muestras del fondo">Polinomio</button>
+      <button type="button" data-rol="metodo" data-valor="mano" aria-pressed="false" title="Puntos de muestra puestos con el lápiz, el dedo o el ratón">A mano</button>
     </div>
     <div id="editar-fondo-controles" class="controles-edicion"></div>
   </section>

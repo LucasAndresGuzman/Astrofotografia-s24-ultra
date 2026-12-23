@@ -1531,6 +1531,144 @@ function igualTexto(a, b, texto) {
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
 }
 
+/** Puntos del fondo a mano (H3), con un lápiz simulado (eventos de puntero «pen» por CDP). */
+async function flujoPuntos(pagina, pref, tema) {
+  const id = await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    return (await new Proyectos(await AlmacenOpfs.abrir()).listar()).find((p) => p.nombre === 'Pléyades').id;
+  });
+  const archivo = `proyectos/${id}/edicion.json`;
+  const guardada = await pagina.evaluate(async (r) => (await (await import('./almacen.js')).AlmacenOpfs.abrir()).leerTexto(r).catch(() => null), archivo);
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.evaluate(() => {
+    window.cargas = [];
+    const c = document.getElementById('editar-cuerpo');
+    new MutationObserver(() => cargas.push([c.dataset.listo, c.inert, document.querySelector('.panel-edicion').inert])).observe(c, { attributeFilter: ['data-listo'] });
+  });
+  await pagina.goto(`${url}#/editar/${id}`);
+  const lista = () => pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-cuerpo[data-listo="si"] #editar-previa[data-listo="si"]');
+  await pagina.waitForFunction(() => cargas.at(-1)?.[0] === 'si');
+  await lista();
+  igualTexto(await pagina.evaluate(() => cargas), [['no', true, true], ['si', false, false]], 'editar: los controles no se tocan hasta que carga el proyecto');
+  const cdp = await pagina.context().newCDPSession(pagina);
+  const lapiz = (type, x, y, buttons = 0, button = 'none') => cdp.send('Input.dispatchMouseEvent',
+    { type, x, y, buttons, button, pointerType: 'pen', clickCount: type === 'mouseMoved' ? 0 : 1, force: buttons ? 0.5 : 0 });
+  // de fracción de la foto a px de la ventana (la foto de prueba es de 1200×800)
+  const sitio = (fx, fy) => pagina.evaluate(async ([a, b]) => {
+    const c = document.getElementById('editar-puntos'), q = c.getBoundingClientRect();
+    const r = (await import('./puntos-fondo.js')).rectImagen(c.clientWidth, c.clientHeight, 1200, 800);
+    return [q.left + r.x + a * r.w, q.top + r.y + b * r.h];
+  }, [fx, fy]);
+  const tocar = async (fx, fy) => {
+    const [x, y] = await sitio(fx, fy);
+    await lapiz('mouseMoved', x, y);
+    await lapiz('mousePressed', x, y, 1, 'left');
+    await lapiz('mouseReleased', x, y, 0, 'left');
+  };
+  const puntos = async () => ((await pagina.textContent('#editar-comandos')).match(/^subsky .*-points=(.*)$/m)?.[1] ?? '').split(';').filter(Boolean).map((p) => p.split(',').map(Number));
+  const cuantos = () => pagina.$$eval('#editar-puntos .punto-fondo', (l) => l.length);
+  const cerca = (a, b) => a.length === b.length && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < 0.012);
+
+  await pagina.click('#editar-fondo-metodo [data-valor="mano"]');
+  await pagina.evaluate(() => scrollTo(0, 0));
+  await lista();
+  comprobar(await pagina.isVisible('#editar-puntos') && await pagina.textContent('#editar-fondo-cuenta') === '0 de 3 puntos: con menos, el fondo se deja como está.' &&
+    !(await pagina.textContent('#editar-comandos')).includes('subsky') && await pagina.isDisabled('[data-rol="puntos-borrar"]'), 'puntos: sin puntos, el fondo se deja como está');
+
+  // el lápiz en el aire: sale la lupa, entera y sin tapar la punta, y no pone nada
+  let [x, y] = await sitio(0.7, 0.6);
+  await lapiz('mouseMoved', x, y);
+  const lupa = await pagina.$eval('#editar-lupa', (e) => { const r = e.getBoundingClientRect(); return { ...r.toJSON(), visible: !e.hidden, w: innerWidth, h: innerHeight }; });
+  comprobar(lupa.visible && lupa.left >= 0 && lupa.top >= 0 && lupa.right <= lupa.w && lupa.bottom <= lupa.h &&
+    !(x > lupa.left && x < lupa.right && y > lupa.top && y < lupa.bottom) && await cuantos() === 0, 'lápiz en el aire: la lupa aparece antes de tocar');
+  await capturar(pagina, `${pref}-editar-lupa`, tema, { ...IMAGEN, entera: false });
+
+  // tocar pone puntos donde se toca
+  const tres = [[0.1, 0.15], [0.85, 0.2], [0.3, 0.85]];
+  for (const p of tres) await tocar(...p);
+  await lista();
+  comprobar(cerca(await puntos(), tres) && await pagina.textContent('#editar-fondo-cuenta') === '3 puntos.' && await pagina.isHidden('#editar-lupa'),
+    `lápiz: tres toques, tres puntos en su sitio (${JSON.stringify(await puntos())})`);
+  comprobar((await pagina.evaluate(() => SirilSimulado.lineas.filter((l) => l.startsWith('subsky -rbf -smooth=0.5 -points=')).length)) >= 1, 'lápiz: Siril recibe los puntos');
+
+  // la palma apoyada con el lápiz cerca no cuenta
+  if (await pagina.evaluate(() => navigator.maxTouchPoints > 0)) {
+    [x, y] = await sitio(0.6, 0.5);
+    await lapiz('mouseMoved', x, y);
+    await pagina.touchscreen.tap(x, y);
+    comprobar(await cuantos() === 3, 'palma: con el lápiz cerca, el dedo no pone puntos');
+  }
+
+  // arrastrar mueve; tocar un punto lo quita; el botón del lápiz borra al pasar
+  const [a, b] = [await sitio(...tres[1]), await sitio(0.9, 0.7)];
+  await lapiz('mouseMoved', ...a);
+  await lapiz('mousePressed', ...a, 1, 'left');
+  for (const k of [0.3, 0.6, 1]) await lapiz('mouseMoved', a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 1, 'left');
+  comprobar(await pagina.isVisible('#editar-lupa') && await pagina.$$eval('.punto-fondo.cogido', (l) => l.length) === 1, 'lápiz: la lupa sigue al punto que se mueve');
+  await lapiz('mouseReleased', ...b, 0, 'left');
+  await lista();
+  comprobar(cerca(await puntos(), [tres[0], [0.9, 0.7], tres[2]]), 'lápiz: arrastrar un punto lo mueve');
+  await tocar(0.5, 0.1);
+  await tocar(0.9, 0.7);
+  await lista();
+  comprobar(cerca(await puntos(), [tres[0], tres[2], [0.5, 0.1]]), 'lápiz: tocar un punto lo quita');
+  const [c, d] = [await sitio(0.05, 0.15), await sitio(0.5, 0.1)];
+  await lapiz('mouseMoved', ...c);
+  await lapiz('mousePressed', ...c, 2, 'right');
+  for (const k of [0.1, 0.5, 1]) await lapiz('mouseMoved', c[0] + (d[0] - c[0]) * k, c[1] + (d[1] - c[1]) * k, 2, 'right');
+  await lapiz('mouseReleased', ...d, 0, 'right');
+  await lista();
+  comprobar(await cuantos() === 1 && await pagina.textContent('#editar-fondo-cuenta') === '1 de 3 puntos: con menos, el fondo se deja como está.', 'lápiz: con su botón, borra los puntos por los que pasa');
+  await pagina.click('#editar-deshacer');
+  await lista();
+  comprobar(cerca(await puntos(), [tres[0], tres[2], [0.5, 0.1]]), 'puntos: «Deshacer» los devuelve');
+
+  // el ratón también, y fuera de la foto no se pone nada
+  [x, y] = await sitio(0.75, 0.45);
+  await pagina.mouse.click(x, y);
+  await lista();
+  comprobar(await cuantos() === 4, 'ratón: un clic pone un punto');
+
+  // mientras calcula se siguen poniendo puntos, también debajo del cartel «Calculando…»
+  await pagina.evaluate(() => { SirilSimulado.pausarEn(/^subsky/); });
+  await tocar(0.2, 0.5);
+  await pagina.waitForSelector('#editar-calculando:not([hidden])');
+  const cartel = await pagina.$eval('#editar-calculando', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await lapiz('mouseMoved', ...cartel);
+  await lapiz('mousePressed', ...cartel, 1, 'left');
+  await lapiz('mouseReleased', ...cartel, 0, 'left');
+  comprobar(await cuantos() === 6, 'lápiz: el cartel «Calculando…» no tapa los toques');
+  await pagina.evaluate(() => SirilSimulado.reanudar());
+  await lista();
+
+  await pagina.click('[data-rol="puntos-repartir"]');
+  await lista();
+  comprobar(await cuantos() === 12 && (await puntos()).length === 12 && await pagina.textContent('#editar-fondo-cuenta') === '12 puntos.', 'puntos: repartir doce');
+  await pagina.click('#editar-fondo-controles [data-valor="curvo"]');
+  await lista();
+  comprobar(/^subsky 2 -points=/m.test(await pagina.textContent('#editar-comandos')) && await pagina.isHidden('#editar-fondo-suavidad'), 'puntos: forma curva, sin suavidad');
+  await pagina.evaluate(() => scrollTo(0, 0));
+  await capturar(pagina, `${pref}-editar-puntos`, tema, IMAGEN);
+  // al volver siguen ahí
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.evaluate(() => { cargas.length = 0; });
+  await pagina.goBack();
+  await pagina.waitForFunction(() => cargas.at(-1)?.[0] === 'si');
+  await lista();
+  comprobar(await cuantos() === 12, 'puntos: al volver a la pantalla siguen ahí');
+  await pagina.click('[data-rol="puntos-borrar"]');
+  await lista();
+  comprobar(await cuantos() === 0, 'puntos: quitar todos');
+  await pagina.click('#editar-fondo-metodo [data-valor="no"]');
+  await lista();
+  comprobar(await pagina.isHidden('#editar-puntos'), 'puntos: con otro método, la capa no está');
+  await cdp.detach();
+  // la edición, como estaba
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.evaluate(async ([r, t]) => { const a = await (await import('./almacen.js')).AlmacenOpfs.abrir(); await (t === null ? a.borrar(r) : a.escribir(r, t)); }, [archivo, guardada]);
+}
+
 // ── Tamaños de ventana (H1): cada vista en DeX, tableta vertical y móvil apaisado ──
 async function flujoTamanos(pagina, tema) {
   console.log('== tamaños de ventana (H1)');
@@ -1575,10 +1713,10 @@ async function flujoTamanos(pagina, tema) {
       await lista();
       await fotogramas(pagina);
       // nada se sale de la ventana por la derecha, ni de su tarjeta. Se mira dos veces: con la letra
-      // de este equipo y con una más ancha, porque cada teléfono trae la suya
+      // de este equipo y con una muy ancha (la misma aquí y en CI), porque cada teléfono trae la suya
       for (const ancha of [true, false]) {
         const fuera = [], cruce = [];
-        const estilo = ancha && await pagina.addStyleTag({ content: '* { letter-spacing: .06em !important; }' });
+        const estilo = ancha && await pagina.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: .03em !important; }' });
         if (ancha) await fotogramas(pagina);
         fuera.push(...await pagina.evaluate((x) => {
           const mal = document.documentElement.scrollWidth > innerWidth ? [`${x}: la página mide ${document.documentElement.scrollWidth}: ${
@@ -1738,6 +1876,7 @@ try {
       // antes que los estados: «motor detenido» deja Pléyades sin resultado
       if (pref === 'movil-oscuro') await flujoIngles(pagina, pref, tema);
       if (pref === 'escritorio-oscuro') await flujoTamanos(pagina, tema);
+      await flujoPuntos(pagina, pref, tema);
       await flujoEstados(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda

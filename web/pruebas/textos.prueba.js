@@ -12,7 +12,7 @@ const ARCHIVOS = ['ajustes', 'app', 'clasificar', 'edicion', 'ejemplo', 'errores
   'vista-proyectos', 'vista-visor', 'vistas'];
 // textos del HTML que se quedan igual en los dos idiomas
 const IGUALES = new Set(['Siril', 'GPL-3.0-or-later', 'RGB', 'JPG', 'PNG', 'TIFF', 'FITS', 'GHT', 'Asinh', 'Richardson-Lucy', 'Wiener',
-  'MTF', 'OPFS', 'σ', 'Bias', '· GPL-3.0-or-later', 'JPEG/TIFF', 'Mono', 'Zoom', 'Original']);
+  'MTF', 'OPFS', 'σ', 'Bias', '· GPL-3.0-or-later', 'JPEG/TIFF', 'Mono', 'Zoom', 'Original', 'Flexible']);
 // cifras con su unidad: «16 bits», «4096 px», «1 GB»
 const CIFRA = /^[\d\s.,×%–-]+(bits|px|[kMG]B)?$/;
 // claves que solo llegan a t() en una variable (app.js: el tipo y el almacenamiento del motor)

@@ -25,18 +25,21 @@
 // Ruido (G5b): la reducción de ruido (denoise, NL-Bayes) es otro paso de base, después de la
 // nitidez y con su mismo progreso y «Cancelar». En la vista previa se mide además el ruido del
 // fondo que queda (bgnoise), para enseñarlo.
+// Puntos del fondo (H3): con «A mano», las muestras se ponen sobre la vista previa con el lápiz, el
+// dedo o el ratón, con una lupa (puntos-fondo.js). Cada gesto terminado es un cambio más.
 // Deshacer (G6b): «Deshacer» y «Rehacer» (y Ctrl+Z, Ctrl+Mayús+Z o Ctrl+Y) vuelven a los ajustes
 // anteriores (PilaAjustes de historial.js): cada cambio terminado es un paso. Para que deshacer un
 // cambio lento (nitidez, ruido, PCC) no lo recalcule, las copias reducidas ya preparadas se
 // guardan (las MAX_COPIAS últimas, edicion-base.fit, edicion-base-2.fit…) con su clave.
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
-import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
+import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza, puntosNecesarios, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
 import { estadoCatalogos, comandosCatalogos } from './catalogos.js';
 import { cabeceraFits } from './clasificar.js';
 import { leerPcc } from './color.js';
 import { leerPsf, leerAplicada } from './deconvolucion.js';
 import { leerRuido, leerBgnoise } from './ruido.js';
+import { capaPuntos, puntosValidos, repartir, MAX_PUNTOS } from './puntos-fondo.js';
 import { PilaAjustes, cambiosEntre } from './historial.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { nombreDescarga } from './vista-procesar.js';
@@ -108,7 +111,8 @@ export function iniciarEditar(almacen) {
   }
 
   const NOMBRES = { humano: t('Luminancia'), par: t('Luminancia par'), independiente: t('Por canal'),
-    todos: 'RGB', luminancia: t('Luminancia'), saturacion: t('Saturación'), estrellas: t('De las estrellas'), gauss: t('Gaussiana') };
+    todos: 'RGB', luminancia: t('Luminancia'), saturacion: t('Saturación'), estrellas: t('De las estrellas'), gauss: t('Gaussiana'),
+    flexible: t('Flexible'), plano: t('Plano'), curvo: t('Curvo') };
 
   const VACIO = { fondo: t('El fondo se deja como está.'), nitidez: t('Las estrellas se dejan como están.'), ruido: t('El ruido se deja como está.') };
 
@@ -152,10 +156,42 @@ export function iniciarEditar(almacen) {
     opciones.filter(([, o]) => o.primero).forEach(opcion);
     Object.entries(m.parametros).forEach(deslizador);
     opciones.filter(([, o]) => !o.primero).forEach(opcion);
+    if (m.listas?.includes('puntos')) filas.push(...filasPuntos());
     if (metodos[paso] === 'no' && VACIO[paso]) {
       filas.push(Object.assign(document.createElement('p'), { className: 'nota', textContent: VACIO[paso] }));
     }
     $(`${pre}-controles`).replaceChildren(...filas);
+  }
+
+  /** Con «A mano»: qué hacer, cuántos puntos hay y los botones. */
+  function filasPuntos() {
+    const p = (id, texto) => Object.assign(document.createElement('p'), { className: 'nota', id, textContent: texto });
+    const botones = Object.assign(document.createElement('div'), { className: 'botones' });
+    for (const [rol, texto] of [['puntos-repartir', t('Repartir 12 puntos')], ['puntos-borrar', t('Quitar todos')]]) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: texto });
+      b.dataset.rol = rol;
+      botones.append(b);
+    }
+    const cuenta = p('editar-fondo-cuenta', '');
+    cuenta.setAttribute('role', 'status');
+    return [p('editar-fondo-ayuda', t('Toca la foto donde solo haya cielo para poner un punto; arrástralo para moverlo y tócalo para quitarlo. Con el lápiz, la lupa aparece antes de tocar y su botón borra.')), cuenta, botones];
+  }
+
+  const aMano = () => Boolean(valores) && metodos.fondo === 'mano';
+  function pintarPuntos() {
+    capa.pintar({ activa: aMano() && !aplicando && Boolean(base) && $('editar-previa').hasAttribute('src'), dim: base?.previa });
+    if (!aMano() || !$('editar-fondo-cuenta')) return;
+    const { puntos, forma } = valores.fondo.mano;
+    const faltan = puntosNecesarios(forma) - puntos.length;
+    $('editar-fondo-cuenta').textContent = faltan > 0
+      ? t('{n} de {minimo} puntos: con menos, el fondo se deja como está.', { n: puntos.length, minimo: puntosNecesarios(forma) })
+      : puntos.length >= MAX_PUNTOS ? t('{n} puntos, el máximo.', { n: puntos.length }) : t('{n} puntos.', { n: puntos.length });
+    $('editar-fondo-controles').querySelector('[data-rol="puntos-borrar"]').disabled = !puntos.length;
+  }
+  function ponerPuntos(puntos) {
+    valores.fondo.mano = { ...valores.fondo.mano, puntos };
+    guardar();
+    pedirPrevia(true);
   }
 
   function pintarControles(paso) {
@@ -267,6 +303,7 @@ export function iniciarEditar(almacen) {
     if (valores) {
       for (const k of Object.keys(PASOS)) pintarControles(k);
       pintarCurva();
+      pintarPuntos();
       pintarPcc(listo);
       pintarNitidez(listo);
       pintarRuido(listo);
@@ -664,6 +701,9 @@ export function iniciarEditar(almacen) {
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   }
 
+  const capa = capaPuntos({ capa: $('editar-puntos'), img: $('editar-previa'), lupa: $('editar-lupa'),
+    leer: () => valores?.fondo.mano.puntos ?? [], cambiar: ponerPuntos });
+
   // ── eventos ───────────────────────────────────────────────────────────────
   // Un solo juego de escuchas para los cuatro pasos: cada tarjeta lleva data-paso.
   const vista = document.querySelector('.vista[data-vista="editar"]');
@@ -714,6 +754,9 @@ export function iniciarEditar(almacen) {
       construirControles(k);
     } else if (b.dataset.opcion) {
       valores[k][metodos[k]] = { ...valores[k][metodos[k]], [b.dataset.opcion]: b.dataset.valor };
+    } else if (b.dataset.rol === 'puntos-repartir' || b.dataset.rol === 'puntos-borrar') {
+      ponerPuntos(b.dataset.rol === 'puntos-repartir' ? repartir() : []);
+      return;
     } else if (b.dataset.rol === 'restablecer') {
       const v = pasoPorDefecto(k, metodos[k]);
       delete v.metodo;
@@ -776,6 +819,7 @@ export function iniciarEditar(almacen) {
       for (const m of Object.keys(p.metodos)) Object.assign(valores[k][m], previos[k]?.[m] ?? {});
       if (p.metodos[elegidos[k]]) metodos[k] = elegidos[k];
     }
+    valores.fondo.mano.puntos = puntosValidos(valores.fondo.mano.puntos);
     calibracion = guardado?.calibracion === 'pcc' ? 'pcc' : 'no';
   }
 
@@ -788,12 +832,21 @@ export function iniciarEditar(almacen) {
     $('editar-cuerpo').hidden = true;
   }
 
+  /** Mientras se carga el proyecto, los controles son los de antes: que no se puedan tocar (un
+   *  cambio se perdería o, viniendo de otro proyecto, se guardaría en este). */
+  function abierto(si) {
+    const cuerpo = $('editar-cuerpo');
+    cuerpo.inert = !si;
+    cuerpo.closest('.vista').querySelector('.panel-edicion').inert = !si;
+    cuerpo.dataset.listo = si ? 'si' : 'no';
+  }
+
   async function abrir() {
     const gen = ++generacion;
     const nuevo = parametroVista();
     $('editar-volver').href = `#/proyecto/${encodeURIComponent(nuevo)}`;
     $('editar-ir-procesar').href = `#/procesar/${encodeURIComponent(nuevo)}`;
-    $('editar-cuerpo').dataset.listo = 'no';
+    abierto(false);
     delete $('editar-cuerpo').closest('.vista').dataset.sinResultado;
     pccPosible = null;
     baseFallida = null;
@@ -815,7 +868,7 @@ export function iniciarEditar(almacen) {
       ficha = null;
       $('editar-nombre').textContent = t('Proyecto no encontrado');
       sinResultado(e.codigo === 'no-existe' ? t('Ese proyecto ya no existe.') : t('No se pudo abrir: {error}', { error: e.message }), false);
-      $('editar-cuerpo').dataset.listo = 'si';
+      abierto(true);
       return;
     }
     $('editar-nombre').textContent = ficha.nombre;
@@ -826,7 +879,7 @@ export function iniciarEditar(almacen) {
     if (gen !== generacion) return;
     if (!hay) {
       sinResultado(t('Este proyecto todavía no tiene resultado: procésalo y aquí podrás estirarlo.'), true);
-      $('editar-cuerpo').dataset.listo = 'si';
+      abierto(true);
       return;
     }
     const posible = await comprobarPcc().catch(() => ({ motivo: 'ilegible' }));
@@ -846,7 +899,7 @@ export function iniciarEditar(almacen) {
     if (!pila || JSON.stringify(pila.actual) !== JSON.stringify(instantanea())) pila = new PilaAjustes(instantanea());
     for (const k of Object.keys(PASOS)) construirControles(k);
     pintar();
-    $('editar-cuerpo').dataset.listo = 'si';
+    abierto(true);
     await preparar(gen);
   }
 

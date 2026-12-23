@@ -1,0 +1,138 @@
+Asunto: subsky con las muestras puestas a mano, desde un script: «-points=x,y;x,y;…».
+
+Siril usa muestras del fondo elegidas a mano solo desde la interfaz gráfica o desde Python
+(«subsky … -existing»); en un script no había forma de ponerlas. La app no tiene GTK ni
+Python y las necesita (H3).
+1. «-points=» lleva pares x,y separados por punto y coma, como fracción del ancho y del alto
+   desde la esquina de arriba a la izquierda: el mismo comando vale para la copia reducida de
+   la vista previa y para la imagen entera. Vale con «-rbf» y con el polinomio.
+2. Hacen falta al menos 3 puntos distintos con «-rbf», y 3, 6, 10 o 15 según el grado del
+   polinomio; si no, el comando falla (con las muestras automáticas, Siril solo avisa y
+   deja la imagen igual). Los que caen pegados al borde se corren hacia dentro, porque la muestra mide 25 px.
+3. Solo en «subsky»; «seqsubsky» no lo admite. Sin «-points=», todo igual.
+Candidato a upstream.
+
+--- a/src/core/command.c
++++ b/src/core/command.c
+@@ -8911,6 +8911,69 @@
+ 	return CMD_OK;
+ }
+ 
++/* Background samples placed by hand, from -points=x,y;x,y;... (patch 0017). x and y
++ * are fractions of the image width and height, from the top left corner, so that the
++ * same command suits a resized copy of the image. Samples too close to the border are
++ * moved in, repeated ones are ignored. They are left in com.grad_samples. */
++static int set_background_samples(const char *txt, guint needed) {
++	const int radius = get_background_sample_radius();
++	const int rx = (int) gfit->rx, ry = (int) gfit->ry;
++	if (rx <= 2 * radius || ry <= 2 * radius) {
++		siril_log_error(_("The image is too small for background samples of %d pixels.\n"), 2 * radius + 1);
++		return 1;
++	}
++	GSList *pts = NULL;
++	gboolean ok = *txt != '\0';
++	while (ok && *txt) {
++		char *end;
++		double x = g_ascii_strtod(txt, &end);
++		ok = end != txt && *end == ',';
++		if (!ok) break;
++		txt = end + 1;
++		double y = g_ascii_strtod(txt, &end);
++		ok = end != txt && (*end == ';' || *end == '\0') &&
++			x >= 0.0 && x <= 1.0 && y >= 0.0 && y <= 1.0;
++		if (!ok) break;
++		txt = *end ? end + 1 : end;
++		int px = CLAMP((int) (x * rx), radius, rx - radius - 1);
++		int py = CLAMP((int) (y * ry), radius, ry - radius - 1);
++		gboolean repeated = FALSE;
++		for (GSList *l = pts; l && !repeated; l = l->next)
++			repeated = ((point *) l->data)->x == px && ((point *) l->data)->y == py;
++		if (repeated) continue;
++		point *pt = malloc(sizeof(point));
++		if (!pt) {
++			PRINT_ALLOC_ERR;
++			ok = FALSE;
++			break;
++		}
++		pt->x = px;
++		pt->y = py;
++		pts = g_slist_append(pts, pt);
++	}
++	if (!ok) {
++		siril_log_error(_("Invalid argument to %s, aborting.\n"), "-points=");
++		g_slist_free_full(pts, free);
++		return 1;
++	}
++	const guint n = g_slist_length(pts);
++	if (n < needed) {
++		siril_log_error(_("There are not enough background samples: %u given, at least %u are needed.\n"), n, needed);
++		g_slist_free_full(pts, free);
++		return 1;
++	}
++	sample_mutex_lock();
++	free_background_sample_list(com.grad_samples);
++	g_rw_lock_reader_lock(&gfit->rwlock);
++	com.grad_samples = add_background_samples(NULL, gfit, pts);
++	g_rw_lock_reader_unlock(&gfit->rwlock);
++	sample_mutex_unlock();
++	g_slist_free_full(pts, free);
++	if (!com.grad_samples) return 1;
++	siril_log_message(_("Using %u background samples placed by hand.\n"), n);
++	return 0;
++}
++
+ int process_subsky(int nb) {
+ 	sequence *seq = NULL;
+ 	int degree = 0, samples = 20;
+@@ -8919,6 +8982,7 @@
+ 	background_interpolation interp;
+ 	char *prefix = NULL;
+ 	gboolean use_existing = FALSE;
++	const char *points = NULL;
+ 	gboolean randomize = FALSE;
+ 	gboolean grad_descent = FALSE;
+ 
+@@ -9141,6 +9205,9 @@
+ 		else if (!is_sequence && !g_strcmp0(arg, "-existing")) {
+ 			use_existing = TRUE;
+ 		}
++		else if (!is_sequence && g_str_has_prefix(arg, "-points=")) {
++			points = arg + 8;
++		}
+ 		else if (!g_strcmp0(arg, "-random")) {
+ 			randomize = TRUE;
+ 		}
+@@ -9209,7 +9276,10 @@
+ 		bkg_args->is_cfa = gfit->naxes[2] == 1 && pattern >= BAYER_FILTER_MIN && pattern <= BAYER_FILTER_MAX;
+ 
+ 		int retval = 1;
+-		if (use_existing) {
++		if (points) {
++			// a polynomial of degree d has (d + 1)(d + 2) / 2 terms
++			retval = set_background_samples(points, interp == BACKGROUND_INTER_RBF ? 3 : (degree + 1) * (degree + 2) / 2);
++		} else if (use_existing) {
+ 			if (!com.grad_samples) {
+ 				siril_log_error(_("Error, no existing samples available\n"));
+ 				free_background_data(bkg_args);
+--- a/src/core/command_def.h
++++ b/src/core/command_def.h
+@@ -230,7 +230,7 @@
+ #define STR_START_LS N_("Initializes a livestacking session, using the optional calibration files and waits for input files to be provided by the LIVESTACK command until STOP_LS is called. Default processing will use shift-only registration and 16-bit processing because it's faster, it can be changed to rotation with <b>-rotate</b> and <b>-32bits</b>\n\n<i>Note that the live stacking commands put Siril in a state in which it's not able to process other commands. After START_LS, only LIVESTACK, STOP_LS and EXIT can be called until STOP_LS is called to return Siril in its normal, non-live-stacking, state</i>")
+ #define STR_STAT N_("Returns statistics of the current image, the basic list by default or the main list if <b>main</b> is passed. If a selection is made, statistics are computed within the selection. If <b>-cfa</b> is passed and the image is CFA, statistics are made on per-filter extractions")
+ #define STR_STOP_LS N_("Stops the live stacking session. Only possible after START_LS")
+-#define STR_SUBSKY N_("Computes a synthetic background gradient using either the polynomial function model of <b>degree</b> degrees or the RBF model (if <b>-rbf</b> is provided instead) and subtracts it from the image.\nThe number of samples per horizontal line and the tolerance to exclude brighter areas can be adjusted with the optional arguments. Tolerance is in MAD units: median + tolerance * mad.\nDithering, required for low dynamic gradients, can be enabled with <b>-dither</b>.\nFor RBF, the additional smoothing parameter is also available. To use pre-existing background samples (e.g. if you have set background samples using a Python script) the <b>-existing</b> argument must be used.\n<b>-random</b>: place sample points randomly in darker areas of each image quadrant plus fixed border/corner points, instead of using a regular grid. In this mode the <b>-samples</b> value is the total number of interior random points.\n<b>-gradient</b>: after placing each sample (grid or random), move it to the nearest local brightness minimum using gradient descent, shifting it away from stars and other bright objects. Can be combined with either placement mode.\n<b>-border=</b>: exclude a border strip from sample placement. For a pixel value (e.g. <b>-border=50</b>), the same number of pixels is excluded from all four sides. For a percentage value (e.g. <b>-border=10%</b>), the left and right strips are that percentage of the image width, and the top and bottom strips are that percentage of the image height, so the excluded area is proportional to the image dimensions rather than a fixed pixel count.\n\n<b>-auto</b>: use the automatic, sample-free model instead. It places no samples: the background is fitted on every pixel that survives an iterative robust rejection of structures (stars, nebulae). In this mode the sample-related options are ignored and the following apply:\n<b>-scale=</b> relative model scale in the [1, 10] range (higher = smoother, default 5).\n<b>-smoothness=</b> extra regularisation of the final model (default 1).\n<b>-noprotect</b>: disable structure protection (masking of extended bright structures so they are not absorbed into the model).\n<b>-protect_threshold=</b> brightness above the model at which a pixel is treated as a structure (default 0.05).\n<b>-protect_amount=</b> how far the protection mask grows around detected structures (default 0.5).\n<b>-simplified</b>: enable the simplified model, a stiff polynomial fitted and removed before the multiscale model, which is then fitted on what it leaves; the sum of the two is removed. Helps on strong, complex gradients whose amplitude rivals or exceeds the objects of interest, where a single pass cannot separate them. It can overcorrect when the frame holds a large bright object, which the polynomial may partly absorb, so keep <b>-degree=</b> low.\n<b>-degree=</b> degree of the simplified model, in the [1, 6] range (default 1, a plane). Raise it for a gradient with real curvature, but a large bright object is then more easily absorbed.\n<b>-downsample=</b> internal working scale factor, one of 1, 2, 4, 8 (default 4).\n<b>-mode=</b> <b>subtract</b> (additive gradient, default) or <b>divide</b> (multiplicative, vignetting/flat)")
++#define STR_SUBSKY N_("Computes a synthetic background gradient using either the polynomial function model of <b>degree</b> degrees or the RBF model (if <b>-rbf</b> is provided instead) and subtracts it from the image.\nThe number of samples per horizontal line and the tolerance to exclude brighter areas can be adjusted with the optional arguments. Tolerance is in MAD units: median + tolerance * mad.\nDithering, required for low dynamic gradients, can be enabled with <b>-dither</b>.\nFor RBF, the additional smoothing parameter is also available. To use pre-existing background samples (e.g. if you have set background samples using a Python script) the <b>-existing</b> argument must be used.\n<b>-points=</b>: use the samples given, at least 3, instead of placing them automatically. They are <b>x,y</b> pairs separated by semicolons, as fractions of the image width and height from the top left corner (e.g. <b>-points=0.1,0.1;0.9,0.1;0.5,0.9</b>). The options that place or exclude samples are ignored.\n<b>-random</b>: place sample points randomly in darker areas of each image quadrant plus fixed border/corner points, instead of using a regular grid. In this mode the <b>-samples</b> value is the total number of interior random points.\n<b>-gradient</b>: after placing each sample (grid or random), move it to the nearest local brightness minimum using gradient descent, shifting it away from stars and other bright objects. Can be combined with either placement mode.\n<b>-border=</b>: exclude a border strip from sample placement. For a pixel value (e.g. <b>-border=50</b>), the same number of pixels is excluded from all four sides. For a percentage value (e.g. <b>-border=10%</b>), the left and right strips are that percentage of the image width, and the top and bottom strips are that percentage of the image height, so the excluded area is proportional to the image dimensions rather than a fixed pixel count.\n\n<b>-auto</b>: use the automatic, sample-free model instead. It places no samples: the background is fitted on every pixel that survives an iterative robust rejection of structures (stars, nebulae). In this mode the sample-related options are ignored and the following apply:\n<b>-scale=</b> relative model scale in the [1, 10] range (higher = smoother, default 5).\n<b>-smoothness=</b> extra regularisation of the final model (default 1).\n<b>-noprotect</b>: disable structure protection (masking of extended bright structures so they are not absorbed into the model).\n<b>-protect_threshold=</b> brightness above the model at which a pixel is treated as a structure (default 0.05).\n<b>-protect_amount=</b> how far the protection mask grows around detected structures (default 0.5).\n<b>-simplified</b>: enable the simplified model, a stiff polynomial fitted and removed before the multiscale model, which is then fitted on what it leaves; the sum of the two is removed. Helps on strong, complex gradients whose amplitude rivals or exceeds the objects of interest, where a single pass cannot separate them. It can overcorrect when the frame holds a large bright object, which the polynomial may partly absorb, so keep <b>-degree=</b> low.\n<b>-degree=</b> degree of the simplified model, in the [1, 6] range (default 1, a plane). Raise it for a gradient with real curvature, but a large bright object is then more easily absorbed.\n<b>-downsample=</b> internal working scale factor, one of 1, 2, 4, 8 (default 4).\n<b>-mode=</b> <b>subtract</b> (additive gradient, default) or <b>divide</b> (multiplicative, vignetting/flat)")
+ #define STR_SYNTHSTAR N_("Fixes imperfect stars from the loaded image. No matter how much coma, tracking drift or other distortion your stars have, if Siril's star finder routine can detect it, synthstar will fix it. To use intensive care, you may wish to manually detect all the stars you wish to fix. This can be done using the findstar console command or the Dynamic PSF dialog. If you have not run star detection, it will be run automatically with default settings.\n\nFor best results synthstar should be run before stretching.\n\nThe output of synthstar is a fully corrected synthetic star mask comprising perfectly round star PSFs (Moffat or Gaussian profiles depending on star saturation) computed to match the intensity, FWHM, hue and saturation measured for each star detected in the input image. This can then be recombined with the starless image to produce an image with perfect stars.\n\nNo parameters are required for this command")
+ #define STR_SYNTHSTARUNCLIP N_("Re-profiles clipped stars of the loaded image to desaturate them, scaling the output so that all pixel values are &lt;= 1.0")
+ 
+--- a/src/core/command_list.h
++++ b/src/core/command_list.h
+@@ -288,7 +288,7 @@
+ 	{"start_ls", 0, "start_ls [-dark=filename] [-flat=filename] [-rotate] [-32bits]", process_start_ls, STR_START_LS, TRUE, REQ_CMD_NO_THREAD},
+ 	{"stat", 0, "stat [-cfa] [main]", process_stat, STR_STAT, TRUE, REQ_CMD_SINGLE_IMAGE | REQ_CMD_SEQUENCE},
+ 	{"stop_ls", 0, "stop_ls", process_stop_ls, STR_STOP_LS, TRUE, REQ_CMD_NONE},
+-	{"subsky", 1, "subsky { -rbf | degree | -auto } [-dither] [-samples=20] [-tolerance=1.0] [-smooth=0.5] [-existing] [-random] [-gradient] [-border=<pixels|percent%>] [-scale=5] [-smoothness=1] [-noprotect] [-protect_threshold=0.05] [-protect_amount=0.5] [-simplified] [-degree=1] [-downsample=4] [-mode=subtract|divide]", process_subsky, STR_SUBSKY, TRUE, REQ_CMD_SINGLE_IMAGE | REQ_CMD_NO_THREAD},
++	{"subsky", 1, "subsky { -rbf | degree | -auto } [-dither] [-samples=20] [-tolerance=1.0] [-smooth=0.5] [-existing] [-points=x,y;x,y;...] [-random] [-gradient] [-border=<pixels|percent%>] [-scale=5] [-smoothness=1] [-noprotect] [-protect_threshold=0.05] [-protect_amount=0.5] [-simplified] [-degree=1] [-downsample=4] [-mode=subtract|divide]", process_subsky, STR_SUBSKY, TRUE, REQ_CMD_SINGLE_IMAGE | REQ_CMD_NO_THREAD},
+ 	{"synthstar", 0, "synthstar", process_synthstar, STR_SYNTHSTAR, TRUE, REQ_CMD_SINGLE_IMAGE},
+ 
+ 	{"threshlo", 1, "threshlo level [-mask]", process_thresh, STR_THRESHLO, TRUE, REQ_CMD_SINGLE_IMAGE},

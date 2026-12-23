@@ -390,9 +390,24 @@ dialog p { margin: 0 0 12px; }
 .fija-edicion { position: sticky; top: 0; z-index: 5; }
 #editar-previa { display: block; width: 100%; height: auto; max-height: 36dvh; object-fit: contain; }
 #editar-previa:not([src]) { aspect-ratio: 3 / 2; }
+/* puntos de muestra del fondo (H3): encima de la vista previa; el dedo pone puntos, no desplaza */
+.capa-puntos { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.punto-fondo {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 3px; pointer-events: none;
+  border: 2px solid var(--aviso); box-shadow: 0 0 0 1px rgb(0 0 0 / .7), inset 0 0 0 1px rgb(0 0 0 / .5);
+}
+.punto-fondo.cogido { border-color: var(--acento); }
+/* lupa: sigue a la punta del lápiz, fuera de la mano */
+.lupa {
+  position: fixed; z-index: 30; width: 132px; height: 132px; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--aviso); box-shadow: 0 4px 18px rgb(0 0 0 / .6); background: #000;
+}
+/* el filtro rojo de los canvas también la tiñe: blanco queda rojo vivo */
+[data-tema="rojo"] .lupa { border-color: #fff; }
 .calculando {
   position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 99px; font-size: .8rem;
   background: color-mix(in srgb, var(--fondo) 80%, transparent); color: var(--texto); border: 1px solid var(--borde);
+  pointer-events: none;   /* debajo también se ponen puntos (H3) */
 }
 .calculando[hidden] { display: none; }
 #editar-error { white-space: normal; }
@@ -641,6 +656,7 @@ div.aviso pre { white-space: pre-wrap; }
   .cabecera .acciones { justify-self: end; }
   #titulo-vista { display: none; }
   .navegacion { grid-row: 1; grid-column: 2; margin-left: 0; }
+  .navegacion a { padding-left: 8px; padding-right: 8px; }
   .vista:is([data-vista="proyecto"], [data-vista="procesar"], [data-vista="apilar"], [data-vista="astrometria"], [data-vista="editar"]) { max-width: none; margin: 0; column-gap: var(--hueco); }
   .vista[data-vista="exportar"], .vista[data-sin-resultado], .visor:not(:has(#visor-marco:not([hidden]))) { max-width: calc(var(--izq) - 24px); margin: 0; }
   .vista[data-vista="apilar"] > .registro { grid-column: 2; }
@@ -652,6 +668,10 @@ div.aviso pre { white-space: pre-wrap; }
   .visor:has(#visor-marco:not([hidden])) { padding: 14px; }
   .barra-seleccion { left: env(viewport-segment-left 1 0, 50vw); max-width: none; margin: 0; }
   dialog { width: min(440px, calc(var(--der) - 24px)); margin-right: 12px; }
+}
+/* mitades angostas (Z Fold): el menú sin iconos, para que quepa con letras anchas */
+@media (horizontal-viewport-segments: 2) and (max-width: 780px) {
+  .navegacion svg { display: none; }
 }
 @media (vertical-viewport-segments: 2) {
   :root {
