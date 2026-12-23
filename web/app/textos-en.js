@@ -26,7 +26,7 @@ export const EN = {
   'Exportar': 'Export',
   'Para procesar hacen falta al menos 2 tomas de luz.': 'Processing needs at least 2 light frames.',
   'Tomas': 'Frames',
-  'Este proyecto todavía no tiene tomas: impórtalas abajo.': 'This project has no frames yet: import them below.',
+  'Este proyecto todavía no tiene tomas: elígelas en «Importar fotos».': 'This project has no frames yet: choose them in “Import photos”.',
   'Toca las miniaturas para elegirlas y pasarlas a otro tipo o quitarlas del proyecto.':
     'Tap the thumbnails to select them and move them to another type or remove them from the project.',
   'Tomas elegidas': 'Selected frames',

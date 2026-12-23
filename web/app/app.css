@@ -230,7 +230,9 @@ a.abrir:focus-visible::after { outline: 2px solid var(--acento); outline-offset:
 .elegir-tipo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .elegir-tipo button { min-height: 36px; padding: 0 4px; font-size: .82rem; border-radius: 8px; color: var(--tenue); }
 .elegir-tipo button[aria-pressed="true"] { color: var(--acento-texto); background: var(--acento); border-color: var(--acento); font-weight: 600; }
-@media (min-width: 700px) {
+/* según el ancho de la tarjeta, no el de la ventana: en pantallas anchas va en un panel (H1) */
+#revision { container-type: inline-size; }
+@container (min-width: 600px) {
   .revision-lista li { grid-template-columns: 1fr 320px; align-items: center; }
 }
 .progreso .botones { margin-top: 10px; }
@@ -479,7 +481,7 @@ div.aviso pre { white-space: pre-wrap; }
 /* sin vista previa todavía (o si falló): nada de icono de imagen rota con su texto */
 .previa-edicion img:not([src]) { visibility: hidden; }
 /* editar sin resultado (E15): solo la tarjeta de arriba, con «Procesar» */
-.vista[data-sin-resultado] > section:not(:first-child) { display: none; }
+.vista[data-sin-resultado] > :not(:first-child) { display: none; }
 /* el pie: «versión · Siril · licencia», sin punto suelto si no hay versión */
 #version:not(:empty)::after { content: " · "; }
 
@@ -499,3 +501,98 @@ div.aviso pre { white-space: pre-wrap; }
 /* Editar: deshacer y rehacer ajustes (G6b) */
 .deshacer-edicion { margin: 4px 0 6px; }
 .deshacer-edicion button { flex: 1 1 0; max-width: 220px; white-space: nowrap; }
+.panel-edicion { display: grid; gap: 14px; min-width: 0; }
+
+/* ── Pantallas grandes (H1): tableta apaisada, DeX, escritorio ────────────────────────────
+ * Por el ancho de la ventana, no por el dispositivo: en DeX la ventana se cambia de tamaño y
+ * el diseño la sigue.
+ *   < 700 px    móvil: una columna, navegación abajo
+ *   700–839     tableta vertical, ventana a medias: una columna, navegación en la cabecera
+ *   ≥ 840       paneles lado a lado (también el móvil apaisado)
+ *   ≥ 1300      Ajustes en tres columnas
+ * El orden del HTML no cambia: es el del tabulador y el de los lectores de pantalla. */
+@media (min-width: 840px) {
+  .cabecera, main, .pie { max-width: 1840px; padding-left: 24px; padding-right: 24px; }
+  .vista { align-items: start; grid-template-columns: minmax(0, 1fr); }
+  /* donde no hay imagen que agrandar, líneas más cortas */
+  .vista[data-vista="procesar"], .vista[data-vista="apilar"], .vista[data-vista="astrometria"] { max-width: 1280px; margin: 0 auto; }
+  .vista[data-vista="exportar"] { max-width: 760px; margin: 0 auto; }
+
+  /* Proyectos: las tarjetas, en rejilla */
+  .lista-proyectos { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+
+  /* Un proyecto: datos e importar a la izquierda, las tomas a la derecha */
+  .vista[data-vista="proyecto"] { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .vista[data-vista="proyecto"] > section { grid-column: 1; }
+  .vista[data-vista="proyecto"] > #seccion-tomas { grid-column: 2; grid-row: 1 / span 2; }
+  /* sin tomas todavía (o importando las primeras), el panel grande es para importar */
+  .vista[data-vista="proyecto"]:has(#seccion-tomas[hidden], #tomas-vacio:not([hidden])) > #seccion-tomas { grid-column: 1; grid-row: 2; }
+  .vista[data-vista="proyecto"]:has(#seccion-tomas[hidden], #tomas-vacio:not([hidden])) > #seccion-importar { grid-column: 2; grid-row: 1 / span 2; }
+  .rejilla-tomas { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+
+  /* Procesar: opciones y pasos; al terminar, los dos a la izquierda y el resultado a la derecha */
+  .vista[data-vista="procesar"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .vista[data-vista="procesar"]:has(#procesar-resultado:not([hidden])) { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .vista[data-vista="procesar"]:has(#procesar-resultado:not([hidden])) > * { grid-column: 1; }
+  .vista[data-vista="procesar"] > #procesar-resultado:not([hidden]) { grid-column: 2; grid-row: 1 / span 2; }
+
+  /* Apilar: igual */
+  .vista[data-vista="apilar"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .vista[data-vista="apilar"] > .registro { grid-column: 1 / -1; }
+  .vista[data-vista="apilar"]:has(#resultado:not([hidden])) { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .vista[data-vista="apilar"]:has(#resultado:not([hidden])) > * { grid-column: 1; }
+  .vista[data-vista="apilar"] > #resultado:not([hidden]) { grid-column: 2; grid-row: 1 / span 3; }
+
+  /* Astrometría: qué hay en el centro a la izquierda; cámara y resolver a la derecha */
+  .vista[data-vista="astrometria"]:not([data-sin-resultado]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .vista[data-vista="astrometria"] > :first-child { grid-column: 1 / -1; }
+  .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(2) { grid-column: 1; grid-row: 2 / span 2; }
+  .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(n+3) { grid-column: 2; }
+
+  /* Ajustes: tarjetas en columnas, cada una entera */
+  .vista[data-vista="ajustes"] { display: block; columns: 2; column-gap: 14px; }
+  .vista[data-vista="ajustes"] > .tarjeta { break-inside: avoid; margin-bottom: 14px; }
+
+  /* Editar: la vista previa, grande y siempre a la vista; los controles, en un panel a la derecha */
+  .vista[data-vista="editar"]:not([data-sin-resultado]) { grid-template-columns: minmax(0, 1fr) clamp(330px, 32vw, 460px); }
+  .fija-edicion { top: 14px; max-height: calc(100dvh - 28px); overflow: auto; }
+  #editar-previa { max-height: max(150px, calc(100dvh - 270px)); }
+
+  /* Visor: la imagen llena la ventana; zoom y capas, en una fila debajo */
+  .visor:has(#visor-marco:not([hidden])) { display: flex; flex-direction: column; height: calc(100dvh - 84px); min-height: 400px; padding-bottom: 12px; }
+  .visor > .visor-marco { flex: 1; height: auto; min-height: 0; }
+  #visor-controles { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 28px; }
+  .visor .ayuda-visor { flex-basis: 100%; }
+
+  .barra-seleccion { max-width: 760px; }
+}
+/* «Aplicar» a mano sin bajar hasta el final, si la ventana es alta */
+@media (min-width: 840px) and (min-height: 700px) {
+  .aplicar-edicion { position: sticky; bottom: 0; z-index: 4; box-shadow: 0 -8px 16px var(--fondo); }
+}
+@media (min-width: 1300px) { .vista[data-vista="ajustes"] { columns: 3; } }
+/* móvil apaisado: poca altura, se quita lo que no hace falta */
+@media (min-width: 840px) and (max-height: 500px) {
+  .cabecera { padding-top: 8px; }
+  main { padding-top: 8px; }
+  .fija-edicion { top: 8px; max-height: calc(100dvh - 16px); padding: 10px 14px; }
+  .fija-edicion .volver, .visor .volver { margin-bottom: 0; padding: 0; }
+  .fija-edicion h2 { margin-bottom: 0; }
+  .previa-edicion { margin-top: 6px; }
+  #editar-previa { max-height: max(150px, calc(100dvh - 210px)); }
+  /* visor: la imagen a la izquierda, a toda la altura; los botones, a la derecha */
+  .visor:has(#visor-marco:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 1fr) 250px; grid-template-rows: auto auto 1fr; column-gap: 16px;
+    height: auto; min-height: calc(100dvh - 66px); padding: 10px 14px;
+  }
+  .visor:has(#visor-marco:not([hidden])) > * { grid-column: 2; }
+  .visor:has(#visor-marco:not([hidden])) > .visor-marco { grid-column: 1; grid-row: 1 / span 3; margin-top: 0; }
+  .visor .visor-cabecera { flex-wrap: wrap; gap: 6px; }
+  .visor .visor-cabecera > div:first-child { flex: 1 1 100%; }
+  .visor .visor-acciones { flex: 1 1 100%; flex-wrap: wrap; }
+  .visor .boton, .visor-barra button { min-height: 38px; }
+  .visor-barra { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .visor-barra button { padding: 0 12px; }
+  .visor-capas span { display: none; }
+  .visor .ayuda-visor { display: none; }
+}

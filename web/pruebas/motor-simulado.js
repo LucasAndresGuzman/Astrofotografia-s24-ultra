@@ -8,6 +8,7 @@
 // cargar 30 MB de wasm. Se controla desde la prueba con globalThis.SirilSimulado:
 //   pausarEn(/patrón/)   el próximo comando que coincida se queda a medias (progreso 42 %)
 //                        hasta reanudar(); devuelve una promesa que se cumple al llegar ahí
+//   cancelarTarde()      la próxima cancelación llega cuando el comando ya acababa: responde ok
 //   fallarEn(/patrón/[, líneas])  el próximo comando que coincida falla con un registro de
 //                        error (por defecto, el de pocas estrellas; o las líneas dadas, E15)
 //   caer(razón)          el motor se detiene como un abort de wasm: avisa con alCaido y ya no
@@ -32,6 +33,7 @@
     lineas: [],
     limites: [],          // cada limitarMemoria (E14)
     pausarEn(re) { return new Promise((llegar) => { control.pausa = { re, llegar }; }); },
+    cancelarTarde() { control.tarde = true; },
     reanudar() { const r = control.esperando; control.esperando = null; r?.(); },
     fallarEn(re, lineas = null) { control.fallo = re; control.lineasFallo = lineas; },
     caer(razon) {
@@ -291,7 +293,8 @@
 
     async cancelar() {
       if (!control.esperando) return;
-      control.cancelado = true;
+      control.cancelado = !control.tarde;
+      control.tarde = false;
       globalThis.SirilSimulado.reanudar();
     }
     cerrar() {}

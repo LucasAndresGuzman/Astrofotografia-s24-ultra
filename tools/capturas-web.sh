@@ -21,13 +21,26 @@ SERVIDOR=$!
 trap 'kill $SERVIDOR 2>/dev/null' EXIT
 for _ in $(seq 50); do grep -q escuchando "$O/servidor.log" && break; sleep 0.1; done
 
+# Cada forma y tema (movil-oscuro, movil-rojo, …) en su propio navegador, varias a la vez (H1):
+# no comparten nada. SOLO=forma-tema corre una sola. A la vez, como mucho PARALELO (los núcleos).
+capturas() {
+  local formas="${SOLO:-movil-oscuro movil-rojo escritorio-oscuro escritorio-rojo tableta-oscuro}" mal=0 f
+  export ROOT O PUERTO
+  tr ' ' '\n' <<< "$formas" | xargs -P "${PARALELO:-$(nproc)}" -I{} bash -c \
+    'SOLO={} node "$ROOT/tools/capturas-web.mjs" "http://127.0.0.1:$PUERTO/app/" "$O/png" "$@" > "$O/{}.log" 2>&1; echo $? > "$O/{}.salida"' _ "$@" || true
+  for f in $formas; do
+    cat "$O/$f.log"
+    [[ $(cat "$O/$f.salida" 2>/dev/null) == 0 ]] || { echo "FALLO en $f"; mal=1; }
+  done
+  return $mal
+}
 if [[ ${1:-} == --nuevas ]]; then
-  node "$ROOT/tools/capturas-web.mjs" "http://127.0.0.1:$PUERTO/app/" "$O/png"
+  capturas
   rm -rf "$REF"; mkdir -p "$REF"
   cp "$O"/png/*.png "$REF"/
   echo "referencias nuevas en web/pruebas/capturas/ ($(ls "$REF" | wc -l) capturas)"
 elif [[ ${SIN_COMPARAR:-0} == 1 ]]; then
-  node "$ROOT/tools/capturas-web.mjs" "http://127.0.0.1:$PUERTO/app/" "$O/png"
+  capturas
 else
-  node "$ROOT/tools/capturas-web.mjs" "http://127.0.0.1:$PUERTO/app/" "$O/png" "$REF"
+  capturas "$REF"
 fi

@@ -11,6 +11,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     con `alAbrir`. La navegación va en una barra inferior en el móvil y en la cabecera en
     escritorio. Vistas actuales: `proyectos` (E3, `vista-proyectos.js`), `proyecto/<id>` (E4 y E5,
     `vista-proyecto.js`: miniaturas, elegir, pasar de tipo o quitar tomas, e importación), `apilar` (W10) y `ajustes`.
+  - Pantallas grandes (H1): desde 840 px de ancho de ventana, paneles lado a lado (al final de
+    `app.css`); por el ancho, no por el dispositivo, para seguir a la ventana de DeX.
   - Tema (E1): oscuro o rojo nocturno, en `data-tema` de `<html>`. Lo maneja `tema.js` y se
     guarda en localStorage. En `app.css` todos los colores son variables y el modo rojo solo
     las cambia. Las imágenes pasan por un filtro SVG que deja solo el rojo.

@@ -30,6 +30,13 @@ const simulado = fs.readFileSync(path.join(RAIZ, 'web/pruebas/motor-simulado.js'
 const VISTAS = {
   movil: { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true },
   escritorio: { viewport: { width: 1280, height: 900 } },
+  // tableta apaisada (H1): los mismos paneles que en el escritorio, con toques; solo en oscuro
+  tableta: { viewport: { width: 1280, height: 800 }, isMobile: true, hasTouch: true, temas: ['oscuro'] },
+};
+// otros tamaños de ventana (H1), recorridos al final del escritorio oscuro: el diseño sigue al
+// ancho de la ventana, que en DeX se cambia arrastrando
+const TAMANOS = {
+  dex: [1920, 1080], 'dex-ventana': [1000, 700], 'tableta-vertical': [800, 1280], 'movil-apaisado': [915, 412],
 };
 const TEMAS = ['oscuro', 'rojo'];
 // 20 "tomas" de 2 MB (el motor simulado solo mira el nombre; Playwright admite 50 MB en total)
@@ -79,20 +86,21 @@ async function analizar(png, refPng) {
 // cada varias salía un 0,1 % distinta. Margen un poco mayor solo para ellas.
 const IMAGEN = { tolerancia: 0.003 };
 
-async function capturar(pagina, nombre, tema, { tolerancia = 0.001 } = {}) {
+async function capturar(pagina, nombre, tema, { tolerancia = 0.001, entera = true } = {}) {
   // sin animaciones ni cursor; espera a las fuentes para que el texto salga igual siempre
   await pagina.evaluate(() => document.fonts.ready);
   // página entera: se agranda la ventana hasta la altura de la página en vez de fullPage, que
   // dejaría la barra de navegación fija del móvil a media página
   const ventana = pagina.viewportSize();
   const alto = await pagina.evaluate(() => document.documentElement.scrollHeight);
-  if (alto > ventana.height) await pagina.setViewportSize({ width: ventana.width, height: alto });
+  const agrandar = entera && alto > ventana.height;   // entera: false = lo que se ve en la ventana (H1)
+  if (agrandar) await pagina.setViewportSize({ width: ventana.width, height: alto });
   // las miniaturas (E5) se dibujan al verse: esperar a las que ahora están a la vista
   await pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) .miniatura[data-estado="pendiente"]'));
   // y a que la tarjeta de catálogos de Ajustes (G1b) haya mirado su estado
   await pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) [data-mirando]'));
   const png = await pagina.screenshot({ animations: 'disabled', caret: 'hide' });
-  if (alto > ventana.height) await pagina.setViewportSize(ventana);
+  if (agrandar) await pagina.setViewportSize(ventana);
   const archivo = path.join(salida, `${nombre}.png`);
   fs.writeFileSync(archivo, png);
   const ref = referencias && fs.existsSync(path.join(referencias, `${nombre}.png`))
@@ -260,6 +268,10 @@ async function flujoImportar(pagina, pref, tema) {
   'proyecto: se abre desde la lista y la pestaña Proyectos sigue marcada');
   igualTexto(await pagina.$$eval('#proyecto-tipos li', (l) => l.map((x) => x.textContent)),
     ['0 luz', '0 oscuras', '0 planas', '0 bias'], 'proyecto: recuento vacío');
+  // sin tomas, en pantallas anchas el panel grande es el de importar (H1)
+  const [tarjetaProyecto, tarjetaImportar] = await pagina.evaluate(() => ['proyecto-tipos', 'seccion-importar'].map((x) => document.getElementById(x).closest('section').getBoundingClientRect().toJSON()));
+  comprobar(pagina.viewportSize().width >= 840 ? tarjetaImportar.left > tarjetaProyecto.right && tarjetaImportar.width > tarjetaProyecto.width : tarjetaImportar.top > tarjetaProyecto.bottom,
+    'proyecto sin tomas: importar en el panel grande (o debajo, en una columna)');
   await capturar(pagina, `${pref}-proyecto-vacio`, tema);
 
   // revisión: tipo propuesto y motivo de cada foto
@@ -564,6 +576,14 @@ async function flujoProcesado(pagina, pref, tema) {
   igualTexto([await pagina.textContent('#procesar-estado'), (await estadosPasos(pagina))[7]],
     ['Procesado cancelado. Lo que ya estaba hecho se borra al volver a procesar.', 'cancelada'], 'cancelar a mitad');
   comprobar(!(await pagina.isDisabled('#procesar-empezar')) && await pagina.isHidden('#procesar-cancelar'), 'cancelar: el motor queda libre');
+  // cancelar cuando el apilado de las luces ya acababa (Siril responde ok): tampoco se sigue
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; SirilSimulado.cancelarTarde(); window.frenado = SirilSimulado.pausarEn(/^stack r_pp_light/); });
+  await pagina.click('#procesar-empezar');
+  await pagina.evaluate(() => window.frenado);
+  await pagina.click('#procesar-cancelar');
+  await pagina.waitForSelector('#procesar-empezar:not([hidden]):not([disabled])');
+  igualTexto([await estadosPasos(pagina), await pagina.isHidden('#procesar-resultado')],
+    [[...Array(7).fill('hecha'), 'cancelada', 'pendiente', 'pendiente'], true], 'cancelar justo al acabar un paso también para');
 
   // terminado
   await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
@@ -1153,13 +1173,15 @@ async function flujoVisor(pagina, pref, tema, tactil) {
     await tocarDos();
     const e5 = await estadoVisor(pagina);
     const [a5, b5] = [bajo(e4, cx, cy), bajo(e5, cx, cy)];
-    comprobar(e5.zoom === '100 %' && cerca(a5[0], b5[0], 0.5) && cerca(a5[1], b5[1], 0.5), 'gestos: doble toque ajustada → 100 % en el punto tocado');
+    // a 1:1, o al doble de ajustada si 1:1 agranda menos (en la tableta la imagen casi cabe a 1:1)
+    const alTocar = `${Math.round(Math.max(1, 2 * e4.s) * 100)} %`;
+    comprobar(e5.zoom === alTocar && cerca(a5[0], b5[0], 0.5) && cerca(a5[1], b5[1], 0.5), `gestos: doble toque ajustada → ${alTocar} en el punto tocado`);
     // dos toques lejos no son doble toque (el tiempo entre toques lo prueban las pruebas
     // unitarias de esDobleToque: con el reloj fijo de Playwright el tiempo de la página no avanza)
     await toques(cdp, 'touchStart', [[vx, vy]]); await toques(cdp, 'touchEnd', []);
     await toques(cdp, 'touchStart', [[vx + 80, vy]]); await toques(cdp, 'touchEnd', []);
     await fotogramas(pagina);
-    comprobar((await estadoVisor(pagina)).zoom === '100 %', 'gestos: dos toques lejos no son doble toque');
+    comprobar((await estadoVisor(pagina)).zoom === alTocar, 'gestos: dos toques lejos no son doble toque');
     await cdp.detach();
   } else {
     // rueda del ratón: acerca bajo el puntero
@@ -1208,13 +1230,13 @@ async function flujoVisor(pagina, pref, tema, tactil) {
   await pagina.focus('#visor-marco');
   await pagina.keyboard.press('1');
   const k1 = await estadoVisor(pagina);
+  await pagina.keyboard.press('+');   // con más zoom: a 1:1 la imagen casi cabe en el marco ancho (H1)
+  const k3 = await estadoVisor(pagina);
   await pagina.keyboard.press('ArrowRight');
   const k2 = await estadoVisor(pagina);
-  await pagina.keyboard.press('+');
-  const k3 = await estadoVisor(pagina);
   await pagina.keyboard.press('0');
   const k4 = await estadoVisor(pagina);
-  comprobar(k1.zoom === '100 %' && cerca(k2.x - k1.x, -60, 0.02) && k3.zoom === '150 %' && k4.ajustada, 'teclado: 1, flechas, + y 0');
+  comprobar(k1.zoom === '100 %' && cerca(k2.x - k3.x, -60, 0.02) && k3.zoom === '150 %' && k4.ajustada, 'teclado: 1, +, flechas y 0');
   // 1:1 con el botón, para la captura (centro de la imagen, píxeles de verdad)
   await pagina.click('#visor-1a1');
   comprobar((await estadoVisor(pagina)).zoom === '100 %' && await pagina.isDisabled('#visor-1a1') && !(await pagina.isDisabled('#visor-ajustar')),
@@ -1500,10 +1522,83 @@ function igualTexto(a, b, texto) {
   comprobar(x === y, x === y ? texto : `${texto}: ${x} ≠ ${y}`);
 }
 
+// ── Tamaños de ventana (H1): cada vista en DeX, tableta vertical y móvil apaisado ──
+async function flujoTamanos(pagina, tema) {
+  console.log('== tamaños de ventana (H1)');
+  const antes = pagina.viewportSize();
+  await pagina.goto(`${url}#/proyectos`);
+  await listaLista(pagina);
+  const id = await pagina.evaluate(() => [...document.querySelectorAll('.proyecto a.abrir')].find((a) => a.textContent.includes('Pléyades')).hash.split('/').pop());
+  const listas = {
+    proyectos: () => listaLista(pagina),
+    proyecto: () => pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Pléyades' && document.querySelector('.miniatura')),
+    procesar: () => pagina.waitForFunction(() => document.getElementById('procesar-nombre').textContent === 'Pléyades'),
+    visor: () => pagina.waitForSelector('.vista[data-vista="visor"]:not([hidden]) #visor-marco[data-listo="si"]'),
+    editar: () => pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-previa[data-listo="si"]'),
+    astrometria: () => pagina.waitForFunction(() => document.getElementById('astrometria-nombre').textContent === 'Pléyades'),
+    exportar: () => pagina.waitForFunction(() => document.getElementById('exportar-nombre').textContent === 'Pléyades'),
+    apilar: async () => {}, ajustes: () => pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) [data-mirando]')),
+  };
+  // rectángulo de un elemento en la ventana
+  const caja = (sel) => pagina.evaluate((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
+  for (const [nombre, [width, height]] of Object.entries(TAMANOS)) {
+    await pagina.setViewportSize({ width, height });
+    const paneles = width >= 840;
+    const seSale = [];
+    for (const [v, lista] of Object.entries(listas)) {
+      await pagina.goto(`${url}#/${v}${['proyectos', 'apilar', 'ajustes'].includes(v) ? '' : `/${id}`}`);
+      await pagina.waitForSelector(`.vista[data-vista="${v}"]:not([hidden])`);
+      await lista();
+      await fotogramas(pagina);
+      // nada se sale de la ventana por la derecha, ni de su tarjeta
+      seSale.push(...await pagina.evaluate((x) => {
+        const mal = document.documentElement.scrollWidth > innerWidth ? [`${x}: la página mide ${document.documentElement.scrollWidth}`] : [];
+        for (const tarjeta of document.querySelectorAll('.vista:not([hidden]) .tarjeta')) {
+          const borde = tarjeta.getBoundingClientRect().right;
+          for (const e of tarjeta.querySelectorAll('button, a, input, h2, p, label, output, li')) {
+            if (!e.checkVisibility() || e.closest('.zona, pre, details:not([open])')) continue;
+            if (e.getBoundingClientRect().right > borde + 1) mal.push(`${x}: ${e.id || e.textContent.trim().slice(0, 30)}`);
+          }
+        }
+        return mal;
+      }, v));
+      if (v === 'proyecto') {
+        const [tomas, importar] = [await caja('#seccion-tomas'), await caja('#zona-importar')];
+        comprobar(paneles ? tomas.l > importar.r && importar.b < height * 1.6 : tomas.b < importar.t, `${nombre}: proyecto ${paneles ? 'en dos paneles' : 'en una columna'}`);
+      }
+      if (v === 'procesar' && paneles) {
+        // con resultado, a la derecha y más ancho que las opciones
+        const [opciones, pasos, res] = [await caja('#procesar-opciones'), await caja('#procesar-pasos'), await caja('#procesar-resultado')];
+        comprobar(res.w ? res.l > pasos.r && res.w > pasos.w : pasos.l > opciones.r, `${nombre}: procesar en dos paneles${res.w ? ', con el resultado en el grande' : ''}`);
+      }
+      if (v === 'visor') {
+        const [marco, barra] = [await caja('#visor-marco'), await caja('.visor-barra')];
+        const parte = marco.w * marco.h / (width * height);
+        comprobar(barra.b <= height && marco.t >= 0 && parte > (height > 500 ? 0.5 : 0.45),
+          `${nombre}: visor con la imagen (${Math.round(parte * 100)} % de la ventana) y los botones sin desplazar`);
+      }
+      if (v === 'editar') {
+        // con el último control a la vista, la vista previa sigue entera (y al lado, con paneles)
+        await pagina.evaluate(() => document.querySelector('#editar-curvas-controles .deslizador:last-of-type, #editar-curvas-controles .deslizador').scrollIntoView({ block: 'center' }));
+        await fotogramas(pagina);
+        const [previa, control, aplicar, deshacer] = [await caja('#editar-previa'), await caja('#editar-curvas-controles .deslizador'), await caja('#editar-aplicar'), await caja('#editar-deshacer')];
+        comprobar(previa.t >= 0 && previa.b <= height && deshacer.b <= height && control.t >= 0 && control.b <= height && (paneles ? control.l > previa.r : control.t > previa.b),
+          `${nombre}: Editar con la vista previa (${Math.round(previa.w)}×${Math.round(previa.h)}) y los controles a la vez, ${paneles ? 'al lado' : 'debajo'}`);
+        if (paneles && height >= 700) comprobar(aplicar.t >= 0 && aplicar.b <= height, `${nombre}: «Aplicar» siempre a la vista`);
+      }
+      if ((nombre !== 'dex-ventana' && ['editar', 'visor'].includes(v)) || (nombre === 'dex' && ['proyecto', 'procesar', 'ajustes', 'astrometria'].includes(v)) || (nombre === 'dex-ventana' && v === 'editar')) {
+        await capturar(pagina, `${nombre}-${tema}-${v}`, tema, { ...IMAGEN, entera: false });
+      }
+    }
+    comprobar(!seSale.length, `${nombre} (${width}×${height}): nada se sale en las ${Object.keys(listas).length} vistas${seSale.length ? `: ${[...new Set(seSale)].slice(0, 6).join(' | ')}` : ''}`);
+  }
+  await pagina.setViewportSize(antes);
+}
+
 let errores = [];   // de JavaScript en la página; también se muestran si la prueba se corta
 try {
-  for (const [vista, opciones] of Object.entries(VISTAS)) {
-    for (const tema of TEMAS) {
+  for (const [vista, { temas = TEMAS, ...opciones }] of Object.entries(VISTAS)) {
+    for (const tema of temas) {
       if (process.env.SOLO && process.env.SOLO !== `${vista}-${tema}`) continue;
       console.log(`== ${vista} · ${tema}`);
       const ctx = await navegador.newContext({ ...opciones, deviceScaleFactor: 1, locale: 'es-ES',
@@ -1532,6 +1627,15 @@ try {
       await pagina.waitForSelector('#resumen-fotos:not([hidden])');
       await pagina.waitForSelector('#apilar:not([disabled])');
       await capturar(pagina, `${pref}-apilar-fotos`, tema);
+
+      // cancelar cuando la alineación ya acababa (Siril responde ok): tampoco se sigue
+      const casi = pagina.evaluate(() => { SirilSimulado.cancelarTarde(); SirilSimulado.lineas.length = 0; return SirilSimulado.pausarEn(/^register/); });
+      await pagina.click('#apilar');
+      await casi;
+      await pagina.click('#cancelar');
+      await pagina.waitForSelector('#apilar:not([disabled])');
+      comprobar(await pagina.textContent('#aviso') === 'Apilado cancelado.' && await pagina.isHidden('#resultado') &&
+        await pagina.evaluate(() => /^register/.test(SirilSimulado.lineas.at(-1))), 'apilar: cancelar justo al acabar un paso también para');
 
       const enPausa = pagina.evaluate(() => SirilSimulado.pausarEn(/^register/));
       await pagina.click('#apilar');
@@ -1574,6 +1678,7 @@ try {
       await flujoAstrometria(pagina, pref, tema);
       // antes que los estados: «motor detenido» deja Pléyades sin resultado
       if (pref === 'movil-oscuro') await flujoIngles(pagina, pref, tema);
+      if (pref === 'escritorio-oscuro') await flujoTamanos(pagina, tema);
       await flujoEstados(pagina, pref, tema);
 
       // el botón de la luna cambia de tema y lo guarda

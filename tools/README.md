@@ -55,7 +55,7 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   persistente (OPFS en disco); `INCOGNITO=1` para el modo incógnito y `CHROMIUM=ruta` para
   otro Chrome.
 - `capturas-web.sh` + `capturas-web.mjs` (E1): capturas de la interfaz con el motor simulado
-  (`web/pruebas/motor-simulado.js`), en móvil y escritorio y con los dos temas. Cada vista y
+  (`web/pruebas/motor-simulado.js`), en móvil y escritorio con los dos temas, y en tableta (H1, solo oscuro). Cada vista y
   tema pasa por 24 estados: apilar (inicio, con fotos, en curso, resultado, error), ajustes,
   proyectos (vacío, lista, error al crear, confirmar borrado) y proyecto (vacío, revisión,
   importando, importado, miniaturas, selección, confirmar quitar) y procesado (listo, error,
@@ -77,8 +77,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   elegir English en Ajustes, diez pantallas en inglés sin ningún texto en español a la vista,
   y volver a Automático) y la tarjeta de **catálogos de estrellas** (G1b, con los falsos de
   `catalogos-prueba.py`: cancelar a medias, descargar, comprobar, un byte cambiado, aviso de
-  datos móviles y borrar).
-  `SOLO=movil-oscuro` corre una sola combinación. Si la prueba se corta, muestra los errores de
+  datos móviles y borrar). Y los **tamaños de ventana** (H1, en escritorio-oscuro): DeX, ventana
+  de DeX, tableta vertical y móvil apaisado; que nada se salga y que los paneles se vean a la vez.
+  Las combinaciones corren a la vez, cada una en su navegador (`PARALELO=n`, por defecto los
+  núcleos); `SOLO=movil-oscuro` corre una sola. Si la prueba se corta, muestra los errores de
   JavaScript de la página (`PILA=1`: con la pila).
   - Antes de cada captura espera a que se dibujen las miniaturas a la vista.
   - Comprueba la navegación, el tema guardado y que el modo rojo no tiene ningún píxel con

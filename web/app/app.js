@@ -142,7 +142,8 @@ async function elegir(archivos) {
 
 async function ejecutar(nombreEtapa, linea) {
   const r = await motor.ejecutar(linea);
-  if (r.estado !== 'ok') {
+  // cancelar justo cuando el comando acaba: Siril responde «ok», pero no hay que seguir
+  if (r.estado !== 'ok' || cancelando) {
     etapa(nombreEtapa, 'fallo');
     const err = new Error(r.estado === 'cancelado' || cancelando
       ? 'cancelado' : t('Siril no pudo ejecutar «{comando}»', { comando: linea }));

@@ -236,7 +236,8 @@ export function iniciarProcesar(almacen) {
   // ── procesar ──────────────────────────────────────────────────────────────
   async function ejecutar(motor, t, linea) {
     const r = await motor.ejecutar(linea);
-    if (r.estado !== 'ok') throw new FalloPaso(linea, r, r.estado === 'cancelado' || t.cancelando);
+    // cancelar justo cuando el comando acaba: Siril responde «ok», pero no hay que seguir
+    if (r.estado !== 'ok' || t.cancelando) throw new FalloPaso(linea, r, r.estado === 'cancelado' || t.cancelando);
     return r;
   }
 
