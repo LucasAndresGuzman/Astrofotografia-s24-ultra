@@ -12,4 +12,6 @@ trap 'kill $SERVIDOR 2>/dev/null' EXIT
 for _ in $(seq 50); do grep -q escuchando "$O/servidor.log" && break; sleep 0.1; done
 # la lista de objetos del cielo (G2b) tiene que estar al día con su generador
 python3 -I "$ROOT/tools/objetos-cielo.py" --comprobar
+# y la lista de comandos de Siril de la consola (H4), con el código de Siril
+python3 -I "$ROOT/tools/comandos-siril.py" --comprobar
 node "$ROOT/tools/test-proyectos.mjs" "http://127.0.0.1:$PUERTO"

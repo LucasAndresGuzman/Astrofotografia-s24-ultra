@@ -810,6 +810,14 @@ async function flujoIngles(pagina, pref, tema) {
     ['Centre', 'Scale', 'Field', 'North rotation', 'Starting from'], 'inglés: astrometría resuelta');
   comprobar((await pagina.textContent('#astrometria-solucion')).includes('M45 · Pleiades, 0.1° from the centre'), 'inglés: objeto con su nombre en inglés');
   await revisar('astrometria');
+  await vista(`#/consola/${ids.ple}`, 'consola', () => pagina.waitForSelector('[data-vista="consola"][data-listo="si"]'));
+  await pagina.fill('#consola-texto', 'load resultado\nsubskyy 1');
+  await pagina.click('#consola-ejecutar');
+  await pagina.fill('#consola-linea', 'subsky');
+  comprobar(await pagina.textContent('#consola-problemas') === 'Line 2: “subskyy” is not a Siril command. Did you mean “subsky”?' &&
+    (await pagina.textContent('#consola-ayuda-linea')).startsWith('Computes a synthetic background gradient'), 'inglés: la consola, con la ayuda de Siril');
+  await revisar('consola');
+  await pagina.evaluate(() => { for (const x of ['consola-texto', 'consola-linea']) document.getElementById(x).value = ''; localStorage.removeItem('siril-consola-borrador'); });
   await vista(`#/procesar/${ids.vacio}`, 'procesar', () => pagina.waitForFunction(() =>
     document.getElementById('procesar-nombre').textContent === 'Sin tomas' &&
     document.getElementById('procesar-avisos').textContent.includes('At least 2')));
@@ -1800,6 +1808,121 @@ async function flujoZona(pagina, pref, tema) {
   await pagina.evaluate(async ([r, t]) => { const a = await (await import('./almacen.js')).AlmacenOpfs.abrir(); await (t === null ? a.borrar(r) : a.escribir(r, t)); }, [archivo, guardada]);
 }
 
+/** La consola y el editor de scripts (H4), con el motor simulado; el de verdad, en test-consola-web. */
+async function flujoConsola(pagina, pref, tema) {
+  await pagina.goto(`${url}#/proyectos`);
+  await listaLista(pagina);
+  await pagina.click('.proyecto a.abrir:has-text("Pléyades")');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Pléyades');
+  await pagina.click('#ir-consola');
+  const lista = () => pagina.waitForSelector('[data-vista="consola"][data-listo="si"]:not([hidden])');
+  const quieto = () => pagina.waitForSelector('#consola-cancelar', { state: 'hidden' });
+  const estados = () => pagina.$$eval('#consola-numeros span', (l) => l.map((x) => x.dataset.estado?.[0] ?? '-').join(''));
+  await lista();
+  comprobar(await pagina.$eval('#consola-carpeta', (e) => e.selectedOptions[0].textContent) === 'Pléyades' && await pagina.isDisabled('#consola-ejecutar') && await pagina.isHidden('#consola-borrar'),
+    'consola: se abre en la carpeta del proyecto, sin nada que ejecutar');
+  await capturar(pagina, `${pref}-consola-inicio`, tema);
+
+  // una falta: no empieza, y se señala su línea
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
+  await pagina.fill('#consola-texto', '# Vista rápida\nload resultado\nautostrech\nsavejpg prueba 90');
+  await pagina.click('#consola-ejecutar');
+  comprobar(await pagina.textContent('#consola-problemas') === 'Línea 3: «autostrech» no es un comando de Siril. ¿Querías «autostretch»?' && await estados() === '--f-' &&
+    await pagina.evaluate(() => SirilSimulado.lineas.length) === 0, 'consola: con una falta no se ejecuta nada');
+  await capturar(pagina, `${pref}-consola-falta`, tema);
+
+  // en marcha, y cancelar
+  await pagina.fill('#consola-texto', '# Vista rápida\nload resultado\nautostretch\nsavejpg prueba 90');
+  comprobar(await estados() === '----' && await pagina.isHidden('#consola-problemas'), 'consola: al escribir se quitan las marcas');
+  comprobar(/^Guarda en JPG\. savejpg filename/.test(await pagina.textContent('#consola-ayuda')), 'consola: la ayuda del comando donde está el cursor');
+  const pausa = pagina.evaluate(() => { SirilSimulado.lineas.length = 0; return SirilSimulado.pausarEn(/^autostretch/); });
+  await pagina.click('#consola-ejecutar');
+  await pausa;
+  comprobar(await estados() === '-ha-' && await pagina.isVisible('#consola-cancelar') && await pagina.isDisabled('#consola-enviar') && await pagina.$eval('#consola-texto', (e) => e.readOnly) &&
+    (await pagina.textContent('#consola-texto-progreso')).startsWith('Línea 3 · '), 'consola: en marcha, la línea actual, el progreso y Cancelar');
+  await pagina.click('#consola-cancelar');
+  await quieto();
+  comprobar(await pagina.textContent('#consola-estado') === 'Cancelado en la línea 3.' && await pagina.isHidden('#consola-error'), 'consola: cancelar');
+
+  await pagina.click('#consola-ejecutar');
+  await pagina.waitForSelector('#consola-imagen:not([hidden])');
+  await quieto();
+  igualTexto(await pagina.evaluate(() => SirilSimulado.lineas.filter((l) => !/^(get -a|cd )/.test(l)).slice(-3)), ['load resultado', 'autostretch', 'savejpg prueba 90'], 'consola: lo que recibe Siril');
+  comprobar(await estados() === '-hhh' && (await pagina.textContent('#consola-lista-archivos')).startsWith('prueba.jpg · ') && (await pagina.textContent('#consola-estado')).startsWith('Script terminado en '),
+    'consola: terminado, con el archivo que escribió');
+
+  // consola: sugerencias que se tocan, teclado e historial
+  await pagina.click('#consola-linea');
+  await pagina.keyboard.type('subs');
+  await pagina.click('#consola-sugerencias button');
+  await pagina.keyboard.type('-sm');
+  igualTexto(await pagina.$$eval('#consola-sugerencias button', (l) => l.map((b) => b.textContent)), ['-smooth=', '-smoothness='], 'consola: sugiere las opciones del comando');
+  await pagina.keyboard.press('Tab');
+  comprobar(await pagina.inputValue('#consola-linea') === 'subsky -smooth' && (await pagina.textContent('#consola-ayuda-linea')).startsWith('Quita el gradiente del fondo. subsky {'), 'consola: Tab escribe lo común, y la ayuda dice el uso');
+  await pagina.fill('#consola-linea', 'subsky 1');
+  await pagina.keyboard.press('Enter');
+  await quieto();
+  await pagina.waitForFunction(() => document.getElementById('consola-form').dataset.hechos === '1');
+  comprobar(await estados() === '-hhh' && await pagina.isVisible('#consola-imagen'), 'consola: un comando suelto no borra lo que dejó el script');
+  await pagina.keyboard.press('ArrowUp');
+  comprobar(await pagina.inputValue('#consola-linea') === 'subsky 1' && /siril> subsky 1\n/.test(await pagina.textContent('#consola-log')), 'consola: la flecha trae el comando de antes');
+  await pagina.fill('#consola-linea', '');
+  await pagina.keyboard.press('Tab');
+  comprobar(await pagina.evaluate(() => document.activeElement.id) !== 'consola-linea', 'consola: sin sugerencias, Tab sale del campo');
+
+  // guardar, abrir otro y volver al de antes
+  await pagina.click('#consola-guardar');
+  comprobar(await pagina.textContent('#consola-guardado') === 'Escribe un nombre para guardarlo.', 'consola: guardar pide un nombre');
+  await pagina.fill('#consola-nombre', 'Vista rápida');
+  await pagina.click('#consola-guardar');
+  await pagina.waitForFunction(() => document.getElementById('consola-guardado').textContent === 'Guardado como «Vista rápida.ssf».');
+  await pagina.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+  await capturar(pagina, `${pref}-consola`, tema, IMAGEN);
+  await pagina.selectOption('#consola-abrir', 'proyecto');
+  await pagina.waitForFunction(() => document.getElementById('consola-texto').value.includes('register '));
+  comprobar(await pagina.isVisible('#consola-recuperar') && await pagina.isHidden('#consola-borrar'), 'consola: abre el script de «Procesar»');
+  await pagina.click('#consola-recuperar');
+  comprobar((await pagina.inputValue('#consola-texto')).startsWith('# Vista rápida') && await pagina.inputValue('#consola-nombre') === 'Vista rápida', 'consola: volver al texto de antes');
+  await pagina.click('#consola-borrar');
+  await pagina.waitForFunction(() => document.getElementById('consola-guardado').textContent.startsWith('Borrado «Vista rápida.ssf».'));
+
+  // otra pantalla toma el motor: la consola suelta lo suyo antes
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
+  const consola = pagina.url();
+  const edicion = `proyectos/${consola.split('/').pop()}/edicion.json`;
+  const leerEdicion = () => pagina.evaluate(async (r) => (await (await import('./almacen.js')).AlmacenOpfs.abrir()).leerTexto(r).catch(() => null), edicion);
+  const guardada = await leerEdicion();
+  await pagina.goto(consola.replace('#/consola/', '#/editar/'));   // con todo ya calculado, Editar no usaría el motor
+  await pagina.reload();
+  await pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-previa[data-listo="si"]');
+  await pagina.goto(consola);
+  await lista();
+  await pagina.fill('#consola-linea', 'load resultado');
+  await pagina.press('#consola-linea', 'Enter');
+  await pagina.waitForFunction(() => document.getElementById('consola-form').dataset.hechos === '1');
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; document.getElementById('editar-previa').dataset.listo = 'no'; });
+  await pagina.goto(consola.replace('#/consola/', '#/editar/'));
+  await pagina.click('#editar-metodo [aria-pressed="false"]');
+  await pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-previa[data-listo="si"]');
+  comprobar(await pagina.evaluate(() => SirilSimulado.lineas[0]) === 'close' && await pagina.evaluate(() => SirilSimulado.lineas.length) > 2, 'consola: al usar otra pantalla el motor, primero se cierra su imagen');
+  for (let i = 0; i < 50 && await leerEdicion() === guardada; i++) await pagina.waitForTimeout(100);   // se guarda un momento después
+  await pagina.goBack();
+  await lista();
+  // los ajustes de Editar, como estaban: las capturas que siguen parten de ellos
+  await pagina.evaluate(async ([r, t]) => {
+    const a = await (await import('./almacen.js')).AlmacenOpfs.abrir();
+    await (t === null ? a.borrar(r) : a.escribir(r, t));
+  }, [edicion, guardada]);
+  comprobar(await leerEdicion() === guardada, 'consola: la prueba deja los ajustes de Editar como estaban');
+  await pagina.evaluate(async (i) => {
+    const a = await (await import('./almacen.js')).AlmacenOpfs.abrir();
+    await a.borrar(`proyectos/${i}/prueba.jpg`);
+    document.getElementById('consola-log').replaceChildren();
+    for (const k of ['borrador', 'historial']) localStorage.removeItem(`siril-consola-${k}`);
+  }, pagina.url().split('/').pop());
+  await pagina.goto(`${url}#/proyectos`);
+}
+
 // ── Tamaños de ventana (H1): cada vista en DeX, tableta vertical y móvil apaisado ──
 async function flujoTamanos(pagina, tema) {
   console.log('== tamaños de ventana (H1)');
@@ -1815,6 +1938,7 @@ async function flujoTamanos(pagina, tema) {
     editar: () => pagina.waitForSelector('.vista[data-vista="editar"]:not([hidden]) #editar-previa[data-listo="si"]'),
     astrometria: () => pagina.waitForFunction(() => document.getElementById('astrometria-nombre').textContent === 'Pléyades'),
     exportar: () => pagina.waitForFunction(() => document.getElementById('exportar-nombre').textContent === 'Pléyades'),
+    consola: () => pagina.waitForSelector('[data-vista="consola"][data-listo="si"]:not([hidden])'),
     apilar: async () => {}, ajustes: () => pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) [data-mirando]')),
   };
   // rectángulo de un elemento en la ventana
@@ -1854,7 +1978,7 @@ async function flujoTamanos(pagina, tema) {
             [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > innerWidth + 0.5).slice(0, 5).map((e) => e.id || `${e.tagName}.${e.className}`).join(', ')}`] : [];
           for (const tarjeta of document.querySelectorAll('.vista:not([hidden]) .tarjeta')) {
             const borde = tarjeta.getBoundingClientRect().right;
-            for (const e of tarjeta.querySelectorAll('button, a, input, h2, p, label, output, li')) {
+            for (const e of tarjeta.querySelectorAll('button, a, input, select, textarea, h2, p, label, output, li')) {
               if (!e.checkVisibility() || e.closest('.zona, pre, details:not([open])')) continue;
               if (e.getBoundingClientRect().right > borde + 1) mal.push(`${x}: ${e.id || e.textContent.trim().slice(0, 30)}`);
             }
@@ -1863,7 +1987,7 @@ async function flujoTamanos(pagina, tema) {
         }, v));
         // en libro, ningún control ni texto cruza el pliegue en ninguna pantalla; en mesa, en Editar y el visor
         if (libro || (mesa && ['editar', 'visor'].includes(v))) {
-          cruce.push(...await pagina.evaluate(([x, vertical, a, b]) => [...document.querySelectorAll('.cabecera :is(h1, a, button, .chip), .vista:not([hidden]) :is(button, a, input, output, label, p, li, img, h2, h3, svg, #visor-marco, dt, dd)')]
+          cruce.push(...await pagina.evaluate(([x, vertical, a, b]) => [...document.querySelectorAll('.cabecera :is(h1, a, button, .chip), .vista:not([hidden]) :is(button, a, input, select, textarea, output, label, p, li, img, h2, h3, svg, #visor-marco, dt, dd)')]
             .filter((e) => {
               if (!e.checkVisibility() || e.closest('details:not([open])') || (e.closest('#visor-marco') && e.id !== 'visor-marco')) return false;
               const r = e.getBoundingClientRect();
@@ -1908,7 +2032,7 @@ async function flujoTamanos(pagina, tema) {
           `${nombre}: Editar con la vista previa (${Math.round(previa.w)}×${Math.round(previa.h)}) y los controles a la vez, ${mesa ? 'cada uno en su mitad' : paneles ? 'al lado' : 'debajo'}`);
         if (paneles && !mesa && height >= 700 && (libro || width >= 840)) comprobar(aplicar.t >= 0 && aplicar.b <= height, `${nombre}: «Aplicar» siempre a la vista`);
       }
-      if ((nombre !== 'dex-ventana' && ['editar', 'visor'].includes(v)) || (nombre === 'dex' && ['proyecto', 'procesar', 'ajustes', 'astrometria'].includes(v)) || (nombre === 'dex-ventana' && v === 'editar') || (nombre === 'fold-libro' && ['proyectos', 'proyecto', 'procesar', 'ajustes'].includes(v))) {
+      if ((nombre !== 'dex-ventana' && ['editar', 'visor'].includes(v)) || (nombre === 'dex' && ['proyecto', 'procesar', 'ajustes', 'astrometria', 'consola'].includes(v)) || (nombre === 'dex-ventana' && v === 'editar') || (nombre === 'fold-libro' && ['proyectos', 'proyecto', 'procesar', 'ajustes'].includes(v))) {
         await capturar(pagina, `${nombre}-${tema}-${v}`, tema, { ...IMAGEN, entera: false, foto });
       }
     }
@@ -2007,6 +2131,7 @@ try {
       // antes que los estados: «motor detenido» deja Pléyades sin resultado
       if (pref === 'movil-oscuro') await flujoIngles(pagina, pref, tema);
       if (pref === 'escritorio-oscuro') await flujoTamanos(pagina, tema);
+      await flujoConsola(pagina, pref, tema);   // recarga la página: detrás de los tamaños, que enseñan «Deshacer» activo
       await flujoPuntos(pagina, pref, tema);
       await flujoZona(pagina, pref, tema);
       await flujoEstados(pagina, pref, tema);

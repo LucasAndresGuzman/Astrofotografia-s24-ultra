@@ -188,6 +188,10 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   Y (G6b) en Editar: cinco cambios y cinco «Deshacer» dan la misma vista previa (JPEG) y el
   mismo `editado.fit`, bit a bit, sin rehacer las copias con nitidez y ruido; cinco «Rehacer»,
   los de los cambios.
+- `test-consola-web.sh` + `test-consola-web.mjs` (H4): la consola con el motor wasm real; un script
+  tecleado en el editor da lo mismo que en siril-cli, y los ajustes no pasan a otras pantallas.
+- `comandos-siril.py` (H4): genera `web/app/comandos-siril.js`, los comandos de Siril con su uso, a
+  partir del código con parches. `--comprobar` mira que esté al día.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy

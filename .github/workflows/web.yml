@@ -123,7 +123,7 @@ jobs:
       - name: Capturas de la interfaz en móvil, tableta, escritorio y plegables, y puntos con el lápiz (E1, H1–H3)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos, astrometría, objetos del cielo, anotaciones, color, deconvolución, ruido e historial; E2-G6)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos, astrometría, objetos del cielo, anotaciones, color, deconvolución, ruido, historial y consola; E2-H4)
         run: tools/test-proyectos.sh
 
       - name: Catálogos de estrellas; descargados al navegador y usados por Siril sin conexión (G1)
@@ -150,6 +150,9 @@ jobs:
 
       - name: Deshacer 5 pasos restaura la imagen exacta, en el motor wasm, en siril-cli y en Editar (G6)
         run: tools/test-historial-web.sh
+
+      - name: Consola y scripts; un script escrito a mano da lo mismo que siril-cli (H4)
+        run: tools/test-consola-web.sh
 
       - name: Exportar con el motor real; los cuatro formatos se abren fuera de Siril (E12)
         run: tools/test-exportar-web.sh
@@ -193,6 +196,7 @@ jobs:
             build/prueba-procesado/medida.txt
             build/prueba-edicion/*.png
             build/prueba-exportar/*.png
+            build/prueba-consola/*.png
             build/prueba-ajustes/*.png
             build/prueba-ajustes/*.log
             build/prueba-memoria/*.json

@@ -1,0 +1,26 @@
+Asunto: boxselect -clear: quitar la selección también sin interfaz
+
+Sin GTK, gui_iface.delete_selection() era una función vacía: «boxselect -clear» escribía
+«Selected area in image was cleared» y la selección seguía puesta, también al cerrar la imagen
+y cargar otra. stat, crop y los demás comandos que la usan seguían trabajando en ese trozo.
+Ahora la borra, como la función de la interfaz (image_interactions.c).
+
+--- a/src/core/gui_iface_stubs.c
++++ b/src/core/gui_iface_stubs.c
+@@ -32,6 +32,7 @@
+ 
+ #include <stdio.h>
+ 
++#include "core/siril.h"
+ #include "core/gui_iface.h"
+ 
+ /* ── Stub implementations ─────────────────────────────────────────────────── */
+@@ -91,7 +92,7 @@
+ static void stub_redraw_image(SirilRedrawType remap)       { (void)remap; }
+ static void stub_redraw_image_async(SirilRedrawType remap) { (void)remap; }
+ static void stub_redraw_image_sync(SirilRedrawType remap)  { (void)remap; }
+-static void stub_delete_selection(void) {}
++static void stub_delete_selection(void) { memset(&com.selection, 0, sizeof(rectangle)); }
+ static void stub_queue_redraw_mask(gboolean remap_tints) { (void)remap_tints; }
+ 
+ static void stub_on_sequence_opened(void) {}

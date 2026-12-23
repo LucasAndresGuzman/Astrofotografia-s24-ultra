@@ -19,6 +19,7 @@ import { iniciarExportar } from './vista-exportar.js';
 import { iniciarAjustes } from './vista-ajustes.js';
 import { iniciarCatalogos } from './vista-catalogos.js';
 import { iniciarAstrometria } from './vista-astrometria.js';
+import { iniciarConsola } from './vista-consola.js';
 import { leerAjustes, alCambiarAjustes, limiteEfectivo, describirLimite, espacioLibre } from './ajustes.js';
 import { ponerMotor, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { ayudaFallo } from './errores.js';
@@ -355,6 +356,7 @@ async function arrancar() {
   iniciarEditar(almacen);
   iniciarExportar(almacen);
   iniciarAstrometria(almacen);
+  iniciarConsola(almacen);
   abrirCatalogos = iniciarCatalogos(almacen);
   if (document.documentElement.dataset.vista === 'ajustes') abrirCatalogos();
   alCambiar(actualizarBotones);

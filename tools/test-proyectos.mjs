@@ -45,6 +45,7 @@ const MODULOS = [
   ['deconvolución', 'deconvolución (G4)', 'deconvolucion.prueba.js'],
   ['ruido', 'ruido (G5)', 'ruido.prueba.js'],
   ['historial', 'historial para deshacer (G6)', 'historial.prueba.js'],
+  ['consola', 'consola y scripts (H4)', 'consola.prueba.js'],
 ];
 const enNode = [];
 for (const [, titulo, archivo] of MODULOS) {

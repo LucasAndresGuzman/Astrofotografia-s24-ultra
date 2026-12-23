@@ -28,6 +28,19 @@ const MAX_VISTA = 4096;     // lado mayor de la vista previa (el visor, E9, la u
 const MAX_LINEAS = 3000;    // del registro
 const PLURAL = { lights: tr('luz'), darks: tr('oscuras'), flats: tr('planas'), biases: tr('bias') };
 
+/** {camara, motivo} según la primera toma de luz del proyecto (repo: Proyectos). */
+export async function deducirCamara(repo, id, luces) {
+  const n = luces[0]?.nombre ?? '';
+  if (RAW.test(n)) return { camara: 'color', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
+  if (RGB.test(n)) return { camara: 'rgb', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
+  // sin luces, o con una que no se puede leer, no hay pistas (el await va dentro del catch:
+  // archivoToma también falla si la toma no existe)
+  const cab = n ? await repo.archivoToma(id, 'lights', n).then((f) => cabeceraFits(f)).catch(() => null) : null;
+  if (cab?.BAYERPAT) return { camara: 'color', motivo: tr('cabecera FITS: BAYERPAT = {v}', { v: cab.BAYERPAT }) };
+  if (Number(cab?.NAXIS3) === 3) return { camara: 'rgb', motivo: tr('cabecera FITS: 3 canales') };
+  return { camara: 'mono', motivo: tr(cab ? 'cabecera FITS sin BAYERPAT' : 'sin pistas: monocromo') };
+}
+
 /** Nombre de archivo para descargar: sin acentos (Chromium cambia por «download» los nombres
  *  con caracteres fuera de ASCII en descargas de blob) ni caracteres prohibidos. */
 export function nombreDescarga(nombre, ext) {
@@ -174,18 +187,6 @@ export function iniciarProcesar(almacen) {
   }
 
   // ── abrir un proyecto ─────────────────────────────────────────────────────
-  async function deducirCamara(luces) {
-    const n = luces[0]?.nombre ?? '';
-    if (RAW.test(n)) return { camara: 'color', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
-    if (RGB.test(n)) return { camara: 'rgb', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
-    // sin luces, o con una que no se puede leer, no hay pistas (el await va dentro del catch:
-    // archivoToma también falla si la toma no existe)
-    const cab = n ? await repo.archivoToma(id, 'lights', n).then((f) => cabeceraFits(f)).catch(() => null) : null;
-    if (cab?.BAYERPAT) return { camara: 'color', motivo: tr('cabecera FITS: BAYERPAT = {v}', { v: cab.BAYERPAT }) };
-    if (Number(cab?.NAXIS3) === 3) return { camara: 'rgb', motivo: tr('cabecera FITS: 3 canales') };
-    return { camara: 'mono', motivo: tr(cab ? 'cabecera FITS sin BAYERPAT' : 'sin pistas: monocromo') };
-  }
-
   function rehacerPlan() {
     ajustes = leerAjustes();
     try {
@@ -217,7 +218,7 @@ export function iniciarProcesar(almacen) {
         ({ camara, plan, deducida, ajustes } = trabajo);
       } else {
         if (cambia || !deducida) {
-          deducida = await deducirCamara(luces);
+          deducida = await deducirCamara(repo, id, luces);
           camara = deducida.camara;
         }
         rehacerPlan();

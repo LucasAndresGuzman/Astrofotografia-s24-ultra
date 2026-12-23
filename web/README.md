@@ -120,6 +120,10 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     después, o el fallo, y el ruido del fondo de `bgnoise`.
     En Editar (G5b), la tarjeta «Ruido» (No / Suave / Media / Fuerte, «Más detalle») limpia la
     copia de la vista previa una vez, dice cuánto ruido queda, y limpia el resultado al aplicar.
+  - Consola y scripts (H4): `vista-consola.js` (`#/consola/<id>`), con la lógica en `consola.js`. Los
+    comandos de Siril están en `comandos-siril.js`, que genera `tools/comandos-siril.py` (no editar a
+    mano; volver a generarlo si cambia Siril o un parche toca sus comandos), y sus resúmenes en
+    español en `comandos-es.js`. Los scripts guardados van a `scripts/` en OPFS.
   - Historial (G6): `historial.js` da los comandos de la pila de deshacer de Siril (`history`,
     `undo`, `redo`, del parche 0016) y lee lo que escriben: los pasos, o el error.
     En Editar (G6b), `PilaAjustes` apila los ajustes para «Deshacer» y «Rehacer» (Ctrl+Z), y

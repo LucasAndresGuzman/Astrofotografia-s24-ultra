@@ -75,6 +75,7 @@
       <a id="ir-editar" class="boton" href="#/editar" hidden>Editar</a>
       <a id="ir-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
       <a id="ir-astrometria" class="boton" href="#/astrometria" hidden>Astrometría</a>
+      <a id="ir-consola" class="boton" href="#/consola">Consola</a>
     </div>
     <p id="nota-procesar" class="nota" hidden>Para procesar hacen falta al menos 2 tomas de luz.</p>
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
@@ -195,6 +196,76 @@
     </div>
     <p class="nota">Se guarda en el proyecto como <code>resultado.fit</code> (lineal, 32 bits) junto a
       los maestros de calibración (<code>masters/</code>); los intermedios se borran.</p>
+  </section>
+  </div>
+
+  <!-- ── Vista: consola y scripts (#/consola o #/consola/<id>; H4) ──────── -->
+  <div class="vista" data-vista="consola" hidden>
+  <section class="tarjeta" aria-labelledby="t-script">
+    <a id="consola-volver" href="#/proyectos" class="volver">‹ Proyectos</a>
+    <h2 id="t-script">Script</h2>
+    <div class="campos-script">
+      <label class="campo"><span>Carpeta de trabajo</span>
+        <select id="consola-carpeta"></select></label>
+      <label class="campo"><span>Abrir un script</span>
+        <select id="consola-abrir"></select></label>
+    </div>
+    <div class="editor-script">
+      <div id="consola-numeros" class="numeros" aria-hidden="true"></div>
+      <textarea id="consola-texto" aria-label="Texto del script" wrap="off" spellcheck="false" autocomplete="off"
+                autocapitalize="off" aria-describedby="consola-ayuda"></textarea>
+    </div>
+    <p id="consola-ayuda" class="nota ayuda-comando"></p>
+    <ul id="consola-problemas" class="avisos-script" hidden></ul>
+    <div class="botones">
+      <button id="consola-ejecutar" class="primario" type="button" title="Ctrl + Intro">Ejecutar</button>
+      <button id="consola-cancelar" type="button" hidden>Cancelar</button>
+    </div>
+    <p id="consola-ocupado" class="nota aviso-suave" hidden></p>
+    <div id="consola-progreso" class="progreso" hidden>
+      <div class="barra"><div id="consola-barra"></div></div>
+      <span id="consola-texto-progreso" class="texto-progreso"></span>
+    </div>
+    <p id="consola-estado" class="nota resultado-importar" role="status" hidden></p>
+    <div id="consola-error" class="aviso" role="alert" hidden>
+      <strong id="consola-error-titulo"></strong>
+      <p id="consola-error-ayuda" class="ayuda-error" hidden></p>
+      <pre id="consola-error-detalle"></pre>
+    </div>
+    <div id="consola-archivos" class="archivos-script" hidden>
+      <h3>Archivos que escribió</h3>
+      <img id="consola-imagen" alt="Imagen que escribió el script" hidden>
+      <ul id="consola-lista-archivos"></ul>
+      <button id="consola-preparar" type="button" hidden>Preparar para el visor</button>
+      <a id="consola-ver" class="boton" href="#/visor" hidden>Ver en el visor</a>
+    </div>
+    <div class="guardar-script">
+      <label class="campo"><span>Nombre</span>
+        <input id="consola-nombre" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="mi-script"></label>
+      <div class="botones">
+        <button id="consola-guardar" type="button">Guardar</button>
+        <button id="consola-descargar" type="button">Descargar .ssf</button>
+        <button id="consola-importar" type="button">Abrir archivo…</button>
+        <button id="consola-borrar" type="button" hidden>Borrar</button>
+      </div>
+      <input id="consola-archivo" type="file" accept=".ssf,.txt,text/plain" hidden aria-label="Abrir un script del dispositivo">
+      <p id="consola-guardado" class="nota" role="status" hidden></p>
+      <button id="consola-recuperar" class="enlace" type="button" hidden>Volver al texto de antes</button>
+    </div>
+  </section>
+
+  <section class="tarjeta consola" aria-labelledby="t-consola">
+    <h2 id="t-consola">Consola</h2>
+    <div class="registro"><pre id="consola-log" tabindex="0" role="log"></pre></div>
+    <div id="consola-sugerencias" class="sugerencias-consola" role="group" aria-label="Sugerencias"></div>
+    <form id="consola-form" class="linea-consola">
+      <input id="consola-linea" type="text" aria-label="Comando de Siril" placeholder="Comando de Siril" autocomplete="off"
+             autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-describedby="consola-ayuda-linea">
+      <button id="consola-enviar" type="submit">Enviar</button>
+    </form>
+    <p id="consola-ayuda-linea" class="nota ayuda-comando"></p>
+    <p class="nota">Con teclado: Tab completa y las flechas ↑ ↓ traen los comandos de antes. Los ajustes que
+      cambies valen hasta que otra pantalla use el motor.</p>
   </section>
   </div>
 
@@ -700,6 +771,14 @@
       <button id="catalogos-cancelar" type="button" hidden>Cancelar</button>
       <button id="catalogos-comprobar" type="button" hidden>Comprobar</button>
       <button id="catalogos-borrar" class="peligro" type="button" hidden>Borrar</button>
+    </div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-avanzado">
+    <h2 id="t-avanzado">Consola y scripts</h2>
+    <p class="nota">Escribe comandos de Siril o tus propios scripts (.ssf). Mejor con teclado, por ejemplo en DeX.</p>
+    <div class="botones">
+      <a id="ajustes-consola" class="boton" href="#/consola">Abrir la consola</a>
     </div>
   </section>
 

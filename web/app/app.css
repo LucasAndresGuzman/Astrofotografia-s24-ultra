@@ -320,6 +320,46 @@ body.con-seleccion { padding-bottom: calc(var(--nav-alto) + 150px + env(safe-are
 #procesar-ver-imagen { display: block; cursor: zoom-in; border-radius: 10px; }
 #procesar-ver-imagen:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
+/* Consola y scripts (H4) */
+.vista[data-vista="consola"] { grid-template-columns: minmax(0, 1fr); }
+.campo select {
+  font: inherit; color: var(--texto); background: var(--fondo); min-height: 46px; min-width: 0; width: 100%; padding: 0 10px;
+  border: 1px solid var(--borde); border-radius: 10px; text-overflow: ellipsis;
+}
+.campo select:focus-visible, .editor-script:focus-within { outline: 2px solid var(--acento); outline-offset: 0; }
+.campo select:disabled { opacity: .5; }
+.campo select option { background: var(--tarjeta); color: var(--texto); }
+.campos-script { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin-bottom: 12px; }
+.editor-script { display: flex; height: clamp(220px, 40dvh, 520px); border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); overflow: hidden; }
+.editor-script .numeros, .editor-script textarea { font: .875rem/1.5 ui-monospace, "Roboto Mono", "DejaVu Sans Mono", monospace; letter-spacing: 0; padding: 10px 0; }
+.editor-script .numeros { flex: none; min-width: 3.2em; overflow: hidden; color: var(--tenue); text-align: right; user-select: none; -webkit-user-select: none; border-right: 1px solid var(--borde); }
+/* el hueco de abajo iguala el recorrido con el del texto cuando este tiene barra horizontal */
+.editor-script .numeros::after { content: ""; display: block; height: 24px; }
+.editor-script .numeros span { display: block; padding: 0 8px; }
+.editor-script .numeros [data-estado="hecha"] { color: var(--ok); }
+.editor-script .numeros [data-estado="activa"] { background: var(--acento); color: var(--acento-texto); }
+.editor-script .numeros [data-estado="fallo"] { background: var(--error); color: var(--acento-texto); }
+.editor-script textarea { flex: 1; min-width: 0; padding-left: 10px; padding-right: 10px; border: 0; outline: 0; resize: none; background: transparent; color: var(--texto); caret-color: var(--acento); white-space: pre; overflow: auto; }
+.editor-script textarea::placeholder, .linea-consola input::placeholder { color: var(--tenue); opacity: .7; }
+.ayuda-comando { min-height: 2.7em; margin: 8px 0 12px; font-size: .85rem; overflow-wrap: anywhere; }
+.ayuda-comando code { font-size: .8rem; color: var(--texto); }
+.archivos-script { margin-top: 14px; }
+.archivos-script h3 { font-size: .95rem; margin: 0 0 8px; }
+.archivos-script img { display: block; width: 100%; max-height: 60dvh; object-fit: contain; border-radius: 10px; background: #000; }
+.archivos-script ul { list-style: none; margin: 8px 0; padding: 0; color: var(--tenue); font-size: .85rem; overflow-wrap: anywhere; }
+.archivos-script .enlace { padding: 6px 0; overflow-wrap: anywhere; text-align: left; }
+.guardar-script { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--borde); display: grid; gap: 12px; }
+.guardar-script .nota { margin: 0; }
+.guardar-script .enlace { justify-self: start; }
+.consola .registro pre { margin: 0; height: clamp(200px, 40dvh, 520px); max-height: none; padding: 10px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); font-size: .8rem; }
+.consola .registro pre:focus-visible { outline: 2px solid var(--acento); }
+.consola .registro .orden { color: var(--texto); font-weight: 600; }
+.sugerencias-consola { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-height: 38px; }
+.sugerencias-consola button { min-height: 38px; padding: 0 12px; border-radius: 99px; font: .85rem ui-monospace, "Roboto Mono", monospace; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.linea-consola { display: flex; gap: 8px; margin-top: 10px; }
+.linea-consola input { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; font: 1rem ui-monospace, "Roboto Mono", monospace; color: var(--texto); background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; }
+.linea-consola input:focus-visible { outline: 2px solid var(--acento); outline-offset: 0; }
+
 /* Visor (E9): la imagen se coloca con transform (encuadre.js); el marco no deja al navegador
  * hacer scroll ni zoom propios con los dedos (touch-action) */
 .visor h2 { margin-bottom: 2px; }
@@ -582,6 +622,11 @@ div.aviso pre { white-space: pre-wrap; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(2) { grid-column: 1; grid-row: 2 / span 2; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(n+3) { grid-column: 2; }
 
+  /* Consola y scripts: el editor y la consola, lado a lado */
+  .vista[data-vista="consola"] { grid-template-columns: var(--mitades, minmax(0, 1fr) minmax(0, 1fr)); }
+  .vista[data-vista="consola"] > .consola { position: sticky; top: 14px; }
+  .editor-script, .consola .registro pre { height: clamp(180px, calc(100dvh - 430px), 720px); }
+
   /* Ajustes: tarjetas en columnas, cada una entera */
   .vista[data-vista="ajustes"] { display: block; columns: 2; column-gap: 14px; }
   .vista[data-vista="ajustes"] > .tarjeta { break-inside: avoid; margin-bottom: 14px; }
@@ -665,7 +710,7 @@ div.aviso pre { white-space: pre-wrap; }
   #titulo-vista { display: none; }
   .navegacion { grid-row: 1; grid-column: 2; margin-left: 0; }
   .navegacion a { padding-left: 8px; padding-right: 8px; }
-  .vista:is([data-vista="proyecto"], [data-vista="procesar"], [data-vista="apilar"], [data-vista="astrometria"], [data-vista="editar"]) { max-width: none; margin: 0; column-gap: var(--hueco); }
+  .vista:is([data-vista="proyecto"], [data-vista="procesar"], [data-vista="apilar"], [data-vista="astrometria"], [data-vista="consola"], [data-vista="editar"]) { max-width: none; margin: 0; column-gap: var(--hueco); }
   .vista[data-vista="exportar"], .vista[data-sin-resultado], .visor:not(:has(#visor-marco:not([hidden]))) { max-width: calc(var(--izq) - 24px); margin: 0; }
   .vista[data-vista="apilar"] > .registro { grid-column: 2; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :first-child { grid-column: 1; }

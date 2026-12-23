@@ -9,9 +9,9 @@
 import { t } from './idioma.js';
 
 const TITULOS = { proyectos: t('proyectos'), proyecto: t('proyecto'), procesar: t('procesado'), visor: t('visor'),
-  editar: t('edición'), exportar: t('exportar'), astrometria: t('astrometría'), apilar: t('apilado'), ajustes: t('ajustes') };
+  editar: t('edición'), exportar: t('exportar'), astrometria: t('astrometría'), consola: t('consola'), apilar: t('apilado'), ajustes: t('ajustes') };
 // vistas que cuelgan de otra: su pestaña de la barra se marca como la actual
-const PADRE = { proyecto: 'proyectos', procesar: 'proyectos', visor: 'proyectos', editar: 'proyectos', exportar: 'proyectos', astrometria: 'proyectos' };
+const PADRE = { proyecto: 'proyectos', procesar: 'proyectos', visor: 'proyectos', editar: 'proyectos', exportar: 'proyectos', astrometria: 'proyectos', consola: 'proyectos' };
 const POR_DEFECTO = 'apilar';
 const alAbrirVista = new Map();
 

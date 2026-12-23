@@ -8,6 +8,7 @@ let dueño = null;
 let porDefecto = {};
 const esperando = [];
 const oyentes = new Set();
+let callados = 0;
 
 const avisar = () => { for (const f of oyentes) f(dueño); };
 
@@ -15,8 +16,8 @@ const avisar = () => { for (const f of oyentes) f(dueño); };
 export function ponerMotor(m, manejadores = {}) {
   motor = m;
   porDefecto = manejadores;
-  m.alRegistro = (e) => (dueño?.registro ?? porDefecto.registro)?.(e);
-  m.alProgreso = (e) => (dueño?.progreso ?? porDefecto.progreso)?.(e);
+  m.alRegistro = (e) => { if (!callados) (dueño?.registro ?? porDefecto.registro)?.(e); };
+  m.alProgreso = (e) => { if (!callados) (dueño?.progreso ?? porDefecto.progreso)?.(e); };
   for (const f of esperando.splice(0)) f(m);
   avisar();
 }
@@ -36,6 +37,13 @@ export function soltar(trabajo) {
   if (dueño !== trabajo) return;
   dueño = null;
   avisar();
+}
+
+/** Lo que fn() mande al motor no sale en ningún registro ni progreso (H4). Vale también si otro
+ *  trabajo manda comandos detrás: los suyos llegan cuando los de fn() ya respondieron. */
+export async function enSilencio(fn) {
+  callados++;
+  try { return await fn(); } finally { callados--; }
 }
 
 export const ocupadoPor = () => dueño;
