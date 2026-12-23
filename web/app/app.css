@@ -68,7 +68,7 @@ h1 { font-size: 1.35rem; margin: 0; letter-spacing: .02em; white-space: nowrap; 
 .navegacion a[aria-current="page"] { color: var(--acento); font-weight: 600; }
 .navegacion a:focus-visible { outline: 2px solid var(--acento); outline-offset: -4px; }
 body { padding-bottom: calc(var(--nav-alto) + env(safe-area-inset-bottom)); }
-@media (min-width: 700px) {
+@media (min-width: 700px), (horizontal-viewport-segments: 2) {
   body { padding-bottom: env(safe-area-inset-bottom); }
   .navegacion { position: static; height: auto; padding: 0; background: none; border: 0; gap: 4px; justify-content: flex-start; margin-left: 12px; }
   .navegacion a { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; font-size: .9rem; }
@@ -279,7 +279,7 @@ a.abrir:focus-visible::after { outline: 2px solid var(--acento); outline-offset:
 .barra-seleccion .enlace { margin-left: auto; padding: 4px 0; }
 .barra-seleccion .peligro { min-height: 40px; }
 body.con-seleccion { padding-bottom: calc(var(--nav-alto) + 150px + env(safe-area-inset-bottom)); }
-@media (min-width: 700px) {
+@media (min-width: 700px), (horizontal-viewport-segments: 2) {
   .barra-seleccion { bottom: 0; max-width: 760px; margin: 0 auto; border: 1px solid var(--acento); border-bottom: 0; border-radius: 14px 14px 0 0; }
   body.con-seleccion { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 }
@@ -336,7 +336,9 @@ body.con-seleccion { padding-bottom: calc(var(--nav-alto) + 150px + env(safe-are
 }
 .visor-marco.pixelado img { image-rendering: pixelated; }
 .visor-barra { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
-.visor-barra button { min-width: 48px; }
+.visor-barra button { min-width: 48px; flex-shrink: 0; }
+/* pantalla exterior de un plegable (H2): los cinco caben sin encogerse */
+@media (max-width: 379px) { .visor-barra { gap: 4px; } .visor-barra button { padding: 0 10px; } }
 #visor-menos, #visor-mas { font-size: 1.3rem; line-height: 1; padding-left: 0; padding-right: 0; }
 #visor-zoom { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
 .ayuda-visor { margin: 10px 0 0; text-align: center; }
@@ -508,10 +510,10 @@ div.aviso pre { white-space: pre-wrap; }
  * el diseño la sigue.
  *   < 700 px    móvil: una columna, navegación abajo
  *   700–839     tableta vertical, ventana a medias: una columna, navegación en la cabecera
- *   ≥ 840       paneles lado a lado (también el móvil apaisado)
+ *   ≥ 840       paneles lado a lado; apaisado, desde 780 (móvil apaisado, plegable abierto)
  *   ≥ 1300      Ajustes en tres columnas
  * El orden del HTML no cambia: es el del tabulador y el de los lectores de pantalla. */
-@media (min-width: 840px) {
+@media (min-width: 840px), (min-width: 780px) and (orientation: landscape), (horizontal-viewport-segments: 2) {
   .cabecera, main, .pie { max-width: 1840px; padding-left: 24px; padding-right: 24px; }
   .vista { align-items: start; grid-template-columns: minmax(0, 1fr); }
   /* donde no hay imagen que agrandar, líneas más cortas */
@@ -522,7 +524,7 @@ div.aviso pre { white-space: pre-wrap; }
   .lista-proyectos { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
 
   /* Un proyecto: datos e importar a la izquierda, las tomas a la derecha */
-  .vista[data-vista="proyecto"] { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .vista[data-vista="proyecto"] { grid-template-columns: var(--mitades, minmax(340px, 420px) minmax(0, 1fr)); grid-template-rows: auto 1fr; }
   .vista[data-vista="proyecto"] > section { grid-column: 1; }
   .vista[data-vista="proyecto"] > #seccion-tomas { grid-column: 2; grid-row: 1 / span 2; }
   /* sin tomas todavía (o importando las primeras), el panel grande es para importar */
@@ -531,20 +533,20 @@ div.aviso pre { white-space: pre-wrap; }
   .rejilla-tomas { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
 
   /* Procesar: opciones y pasos; al terminar, los dos a la izquierda y el resultado a la derecha */
-  .vista[data-vista="procesar"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .vista[data-vista="procesar"]:has(#procesar-resultado:not([hidden])) { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .vista[data-vista="procesar"] { grid-template-columns: var(--mitades, minmax(0, 1fr) minmax(0, 1fr)); }
+  .vista[data-vista="procesar"]:has(#procesar-resultado:not([hidden])) { grid-template-columns: var(--mitades, minmax(340px, 420px) minmax(0, 1fr)); grid-template-rows: auto 1fr; }
   .vista[data-vista="procesar"]:has(#procesar-resultado:not([hidden])) > * { grid-column: 1; }
   .vista[data-vista="procesar"] > #procesar-resultado:not([hidden]) { grid-column: 2; grid-row: 1 / span 2; }
 
   /* Apilar: igual */
-  .vista[data-vista="apilar"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .vista[data-vista="apilar"] { grid-template-columns: var(--mitades, minmax(0, 1fr) minmax(0, 1fr)); }
   .vista[data-vista="apilar"] > .registro { grid-column: 1 / -1; }
-  .vista[data-vista="apilar"]:has(#resultado:not([hidden])) { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .vista[data-vista="apilar"]:has(#resultado:not([hidden])) { grid-template-columns: var(--mitades, minmax(340px, 420px) minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
   .vista[data-vista="apilar"]:has(#resultado:not([hidden])) > * { grid-column: 1; }
   .vista[data-vista="apilar"] > #resultado:not([hidden]) { grid-column: 2; grid-row: 1 / span 3; }
 
   /* Astrometría: qué hay en el centro a la izquierda; cámara y resolver a la derecha */
-  .vista[data-vista="astrometria"]:not([data-sin-resultado]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .vista[data-vista="astrometria"]:not([data-sin-resultado]) { grid-template-columns: var(--mitades, minmax(0, 1fr) minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
   .vista[data-vista="astrometria"] > :first-child { grid-column: 1 / -1; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(2) { grid-column: 1; grid-row: 2 / span 2; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(n+3) { grid-column: 2; }
@@ -554,7 +556,7 @@ div.aviso pre { white-space: pre-wrap; }
   .vista[data-vista="ajustes"] > .tarjeta { break-inside: avoid; margin-bottom: 14px; }
 
   /* Editar: la vista previa, grande y siempre a la vista; los controles, en un panel a la derecha */
-  .vista[data-vista="editar"]:not([data-sin-resultado]) { grid-template-columns: minmax(0, 1fr) clamp(330px, 32vw, 460px); }
+  .vista[data-vista="editar"]:not([data-sin-resultado]) { grid-template-columns: var(--mitades, minmax(0, 1fr) clamp(330px, 32vw, 460px)); }
   .fija-edicion { top: 14px; max-height: calc(100dvh - 28px); overflow: auto; }
   #editar-previa { max-height: max(150px, calc(100dvh - 270px)); }
 
@@ -566,13 +568,21 @@ div.aviso pre { white-space: pre-wrap; }
 
   .barra-seleccion { max-width: 760px; }
 }
+/* visor en una columna (tableta vertical, plegable abierto): la imagen llena lo que queda */
+@media (min-width: 600px) and (max-width: 839px) and (orientation: portrait) {
+  .visor:has(#visor-marco:not([hidden])) { display: flex; flex-direction: column; height: calc(100dvh - 88px - var(--nav-alto)); }
+  .visor > .visor-marco { flex: 1; height: auto; min-height: 0; }
+}
+@media (min-width: 700px) and (max-width: 839px) and (orientation: portrait) {
+  .visor:has(#visor-marco:not([hidden])) { height: calc(100dvh - 88px); }
+}
 /* «Aplicar» a mano sin bajar hasta el final, si la ventana es alta */
-@media (min-width: 840px) and (min-height: 700px) {
+@media (min-width: 840px) and (min-height: 700px), (horizontal-viewport-segments: 2) and (min-height: 700px) {
   .aplicar-edicion { position: sticky; bottom: 0; z-index: 4; box-shadow: 0 -8px 16px var(--fondo); }
 }
 @media (min-width: 1300px) { .vista[data-vista="ajustes"] { columns: 3; } }
 /* móvil apaisado: poca altura, se quita lo que no hace falta */
-@media (min-width: 840px) and (max-height: 500px) {
+@media (min-width: 780px) and (orientation: landscape) and (max-height: 500px) {
   .cabecera { padding-top: 8px; }
   main { padding-top: 8px; }
   .fija-edicion { top: 8px; max-height: calc(100dvh - 16px); padding: 10px 14px; }
@@ -580,19 +590,93 @@ div.aviso pre { white-space: pre-wrap; }
   .fija-edicion h2 { margin-bottom: 0; }
   .previa-edicion { margin-top: 6px; }
   #editar-previa { max-height: max(150px, calc(100dvh - 210px)); }
+  .visor .ayuda-visor { display: none; }
+}
+@media (min-width: 780px) and (orientation: landscape) and (max-height: 500px), (horizontal-viewport-segments: 2) {
   /* visor: la imagen a la izquierda, a toda la altura; los botones, a la derecha */
   .visor:has(#visor-marco:not([hidden])) {
-    display: grid; grid-template-columns: minmax(0, 1fr) 250px; grid-template-rows: auto auto 1fr; column-gap: 16px;
+    display: grid; grid-template-columns: var(--visor-mitades, minmax(0, 1fr) 250px); grid-template-rows: auto auto auto 1fr; column-gap: var(--visor-hueco, 16px);
     height: auto; min-height: calc(100dvh - 66px); padding: 10px 14px;
   }
   .visor:has(#visor-marco:not([hidden])) > * { grid-column: 2; }
-  .visor:has(#visor-marco:not([hidden])) > .visor-marco { grid-column: 1; grid-row: 1 / span 3; margin-top: 0; }
+  .visor:has(#visor-marco:not([hidden])) > .visor-marco { grid-column: 1; grid-row: 1 / -1; margin-top: 0; }
   .visor .visor-cabecera { flex-wrap: wrap; gap: 6px; }
   .visor .visor-cabecera > div:first-child { flex: 1 1 100%; }
   .visor .visor-acciones { flex: 1 1 100%; flex-wrap: wrap; }
   .visor .boton, .visor-barra button { min-height: 38px; }
-  .visor-barra { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .visor-barra { flex-wrap: wrap; align-content: start; gap: 6px; margin-top: 8px; }
   .visor-barra button { padding: 0 12px; }
   .visor-capas span { display: none; }
-  .visor .ayuda-visor { display: none; }
+}
+
+/* ── Plegables (H2) ───────────────────────────────────────────────────────────────────────
+ * Abierto del todo es una pantalla más (H1). A medio abrir, el navegador parte la ventana en
+ * dos segmentos (viewport segments) y dice dónde: nada tiene que cruzar el pliegue.
+ *   libro (dos segmentos lado a lado): los paneles de H1, uno en cada mitad
+ *   mesa  (uno sobre otro, el aparato apoyado): la imagen arriba y los controles abajo,
+ *         en Editar y el visor; las demás pantallas se desplazan como siempre
+ * Sin esa función en el navegador, las reglas no se aplican y queda el diseño por ancho. */
+@media (horizontal-viewport-segments: 2) {
+  :root {
+    --izq: env(viewport-segment-width 0 0, 50vw);
+    --der: env(viewport-segment-width 1 0, 50vw);
+    --bisagra: calc(env(viewport-segment-left 1 0, 50vw) - env(viewport-segment-right 0 0, 50vw));
+    /* 12 px de aire a cada lado de cada mitad */
+    --mitades: calc(var(--izq) - 24px) calc(var(--der) - 24px);
+    --hueco: calc(var(--bisagra) + 24px);
+    --visor-mitades: calc(var(--izq) - 39px) calc(var(--der) - 39px);
+    --visor-hueco: var(--hueco);
+  }
+  .cabecera, main, .pie { max-width: none; padding-left: 12px; padding-right: 12px; }
+  .cabecera { display: grid; grid-template-columns: var(--mitades); gap: 0 var(--hueco); }
+  .cabecera h1, .cabecera .acciones { grid-row: 1; grid-column: 1; }
+  .cabecera .acciones { justify-self: end; }
+  #titulo-vista { display: none; }
+  .navegacion { grid-row: 1; grid-column: 2; margin-left: 0; }
+  .vista:is([data-vista="proyecto"], [data-vista="procesar"], [data-vista="apilar"], [data-vista="astrometria"], [data-vista="editar"]) { max-width: none; margin: 0; column-gap: var(--hueco); }
+  .vista[data-vista="exportar"], .vista[data-sin-resultado], .visor:not(:has(#visor-marco:not([hidden]))) { max-width: calc(var(--izq) - 24px); margin: 0; }
+  .vista[data-vista="apilar"] > .registro { grid-column: 2; }
+  .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :first-child { grid-column: 1; }
+  .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(3) { grid-row: 1; }
+  .lista-proyectos { grid-template-columns: calc(var(--izq) - 41px) calc(var(--der) - 41px); column-gap: var(--hueco); }
+  #proyectos-vacio, #proyectos-memoria { max-width: calc(var(--izq) - 41px); }
+  .vista[data-vista="ajustes"] { columns: 2; column-gap: var(--hueco); }
+  .visor:has(#visor-marco:not([hidden])) { padding: 14px; }
+  .barra-seleccion { left: env(viewport-segment-left 1 0, 50vw); max-width: none; margin: 0; }
+  dialog { width: min(440px, calc(var(--der) - 24px)); margin-right: 12px; }
+}
+@media (vertical-viewport-segments: 2) {
+  :root {
+    --arriba: env(viewport-segment-height 0 0, 50dvh);
+    --abajo: env(viewport-segment-top 0 1, 50dvh);   /* donde empieza la mitad de abajo */
+  }
+  dialog { margin-top: calc(var(--abajo) + 12px); max-height: calc(100dvh - var(--abajo) - 24px); overflow: auto; }
+  /* con la imagen arriba no queda sitio para la cabecera: se sale con «‹ Proyecto» */
+  html[data-vista="editar"]:not(:has([data-vista="editar"][data-sin-resultado])) :is(.cabecera, .pie),
+  html[data-vista="visor"]:has(#visor-marco:not([hidden])) :is(.cabecera, .pie) { display: none; }
+
+  /* Editar: arriba la vista previa; abajo, deshacer y los controles, con su desplazamiento */
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) { display: block; }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) > .fija-edicion {
+    position: fixed; inset: 0 0 auto; height: var(--arriba); max-height: none; padding: 8px 12px; border: 0; border-radius: 0;
+    display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 6px 12px; align-items: baseline;
+  }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) .volver { margin: 0; padding: 0; }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) #editar-nombre { margin: 0; }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) #editar-cuerpo { grid-column: 1 / -1; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) .previa-edicion { flex: 1 1 0; min-height: 90px; margin: 0; }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) #editar-previa { height: 100%; max-height: none; aspect-ratio: auto; }
+  html .vista[data-vista="editar"] #editar-estado { display: none; }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) .deshacer-edicion { position: fixed; top: calc(var(--abajo) + 8px); left: 12px; right: 12px; margin: 0; }
+  html .vista[data-vista="editar"]:not([data-sin-resultado]) .panel-edicion {
+    position: fixed; inset: calc(var(--abajo) + 62px) 0 0; overflow: auto; overscroll-behavior: contain; padding: 0 12px 12px;
+    align-items: start; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  }
+  html .vista[data-vista="editar"] .aplicar-edicion { position: static; box-shadow: none; }
+
+  /* Visor: arriba la imagen, de borde a borde; abajo, el nombre y los botones */
+  html[data-vista="visor"] .visor:has(#visor-marco:not([hidden])) {
+    display: block; position: fixed; inset: var(--abajo) 0 0; height: auto; min-height: 0; padding: 12px 16px; border: 0; border-radius: 0; overflow: auto;
+  }
+  html[data-vista="visor"] .visor > .visor-marco { position: fixed; inset: 0 0 auto; height: var(--arriba); margin: 0; border-radius: 0; }
 }

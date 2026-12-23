@@ -79,6 +79,8 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   `catalogos-prueba.py`: cancelar a medias, descargar, comprobar, un byte cambiado, aviso de
   datos móviles y borrar). Y los **tamaños de ventana** (H1, en escritorio-oscuro): DeX, ventana
   de DeX, tableta vertical y móvil apaisado; que nada se salga y que los paneles se vean a la vez.
+  Y los **plegables** (H2): Z Fold cerrado, abierto, en libro y en mesa, y Z Flip en mesa, con el
+  pliegue simulado por CDP; que nada lo cruce.
   Las combinaciones corren a la vez, cada una en su navegador (`PARALELO=n`, por defecto los
   núcleos); `SOLO=movil-oscuro` corre una sola. Si la prueba se corta, muestra los errores de
   JavaScript de la página (`PILA=1`: con la pila).

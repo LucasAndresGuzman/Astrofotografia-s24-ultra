@@ -37,6 +37,15 @@ const VISTAS = {
 // ancho de la ventana, que en DeX se cambia arrastrando
 const TAMANOS = {
   dex: [1920, 1080], 'dex-ventana': [1000, 700], 'tableta-vertical': [800, 1280], 'movil-apaisado': [915, 412],
+  // Plegables (H2). Z Fold: cerrado (pantalla exterior), abierto de pie y tumbado, y a medio
+  // abrir: en libro (de pie, pliegue vertical) y en mesa (tumbado,
+  // pliegue horizontal). Z Flip en mesa.
+  // El tercer valor es el pliegue: [orientación, posición, ancho que tapa]
+  'fold-cerrado': [344, 882], 'fold-abierto': [690, 829], 'fold-tumbado': [829, 690],
+  'fold-libro': [690, 829, ['vertical', 345, 0]], 'fold-mesa': [829, 690, ['horizontal', 345, 0]],
+  'flip-mesa': [412, 919, ['horizontal', 460, 0]],
+  // bisagra que tapa 20 px (otros plegables): el hueco también se respeta
+  'bisagra-libro': [820, 720, ['vertical', 400, 20]],
 };
 const TEMAS = ['oscuro', 'rojo'];
 // 20 "tomas" de 2 MB (el motor simulado solo mira el nombre; Playwright admite 50 MB en total)
@@ -86,7 +95,7 @@ async function analizar(png, refPng) {
 // cada varias salía un 0,1 % distinta. Margen un poco mayor solo para ellas.
 const IMAGEN = { tolerancia: 0.003 };
 
-async function capturar(pagina, nombre, tema, { tolerancia = 0.001, entera = true } = {}) {
+async function capturar(pagina, nombre, tema, { tolerancia = 0.001, entera = true, foto = null } = {}) {
   // sin animaciones ni cursor; espera a las fuentes para que el texto salga igual siempre
   await pagina.evaluate(() => document.fonts.ready);
   // página entera: se agranda la ventana hasta la altura de la página en vez de fullPage, que
@@ -96,10 +105,10 @@ async function capturar(pagina, nombre, tema, { tolerancia = 0.001, entera = tru
   const agrandar = entera && alto > ventana.height;   // entera: false = lo que se ve en la ventana (H1)
   if (agrandar) await pagina.setViewportSize({ width: ventana.width, height: alto });
   // las miniaturas (E5) se dibujan al verse: esperar a las que ahora están a la vista
-  await pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) .miniatura[data-estado="pendiente"]'));
+  await pagina.waitForFunction(() => ![...document.querySelectorAll('.vista:not([hidden]) .miniatura[data-estado="pendiente"]')].some((m) => m.getBoundingClientRect().top < innerHeight));
   // y a que la tarjeta de catálogos de Ajustes (G1b) haya mirado su estado
   await pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) [data-mirando]'));
-  const png = await pagina.screenshot({ animations: 'disabled', caret: 'hide' });
+  const png = foto ? await foto() : await pagina.screenshot({ animations: 'disabled', caret: 'hide' });
   if (agrandar) await pagina.setViewportSize(ventana);
   const archivo = path.join(salida, `${nombre}.png`);
   fs.writeFileSync(archivo, png);
@@ -1541,13 +1550,28 @@ async function flujoTamanos(pagina, tema) {
   };
   // rectángulo de un elemento en la ventana
   const caja = (sel) => pagina.evaluate((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
-  for (const [nombre, [width, height]] of Object.entries(TAMANOS)) {
+  const cdp = await pagina.context().newCDPSession(pagina);
+  for (const [nombre, [width, height, pliegue]] of Object.entries(TAMANOS)) {
     await pagina.setViewportSize({ width, height });
-    const paneles = width >= 840;
+    // el pliegue simulado: postura «folded» y la ventana en dos segmentos, como a medio abrir. Las
+    // capturas de Playwright lo quitan: se pone en cada vista y se captura por CDP.
+    const plegar = async () => {
+      const [orientation, offset, maskLength] = pliegue;
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false,
+        displayFeature: { orientation, offset, maskLength }, devicePosture: { type: 'folded' } });
+      const n = await pagina.evaluate(() => [matchMedia('(horizontal-viewport-segments: 2)').matches, matchMedia('(vertical-viewport-segments: 2)').matches]);
+      if (`${n}` !== `${[orientation === 'vertical', orientation === 'horizontal']}`) comprobar(false, `${nombre}: el navegador ve el pliegue (${n})`);
+    };
+    const foto = pliegue && (async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    const libro = pliegue?.[0] === 'vertical', mesa = pliegue?.[0] === 'horizontal';
+    const [finA, inicioB] = pliegue ? [pliegue[1], pliegue[1] + pliegue[2]] : [0, 0];
+    const paneles = libro || width >= 840 || (width >= 780 && width > height);
+    const cruzan = [];
     const seSale = [];
     for (const [v, lista] of Object.entries(listas)) {
       await pagina.goto(`${url}#/${v}${['proyectos', 'apilar', 'ajustes'].includes(v) ? '' : `/${id}`}`);
-      await pagina.waitForSelector(`.vista[data-vista="${v}"]:not([hidden])`);
+      await pagina.waitForSelector(`.vista[data-vista="${v}"]:not([hidden])`, { state: 'attached' });   // en mesa mide 0: su contenido es fijo
+      if (pliegue) await plegar();
       await lista();
       await fotogramas(pagina);
       // nada se sale de la ventana por la derecha, ni de su tarjeta
@@ -1562,6 +1586,16 @@ async function flujoTamanos(pagina, tema) {
         }
         return mal;
       }, v));
+      // en libro, ningún control ni texto cruza el pliegue en ninguna pantalla; en mesa, en Editar y el visor
+      if (libro || (mesa && ['editar', 'visor'].includes(v))) {
+        cruzan.push(...await pagina.evaluate(([x, vertical, a, b]) => [...document.querySelectorAll('.cabecera :is(h1, a, button, .chip), .vista:not([hidden]) :is(button, a, input, output, label, p, li, img, h2, h3, svg, #visor-marco, dt, dd)')]
+          .filter((e) => {
+            if (!e.checkVisibility() || e.closest('details:not([open])') || (e.closest('#visor-marco') && e.id !== 'visor-marco')) return false;
+            const r = e.getBoundingClientRect();
+            if (!r.width || (!vertical && e.closest('.panel-edicion'))) return false;   // el panel tiene su desplazamiento
+            return vertical ? r.left < a - 0.5 && r.right > a + 0.5 || r.left < b - 0.5 && r.right > b + 0.5 : r.top < a - 0.5 && r.bottom > a + 0.5 || r.top < b - 0.5 && r.bottom > b + 0.5;
+          }).map((e) => `${x}: ${e.id || `${e.tagName} ${e.textContent.trim().slice(0, 30)}`}`), [v, libro, finA, inicioB]));
+      }
       if (v === 'proyecto') {
         const [tomas, importar] = [await caja('#seccion-tomas'), await caja('#zona-importar')];
         comprobar(paneles ? tomas.l > importar.r && importar.b < height * 1.6 : tomas.b < importar.t, `${nombre}: proyecto ${paneles ? 'en dos paneles' : 'en una columna'}`);
@@ -1574,24 +1608,38 @@ async function flujoTamanos(pagina, tema) {
       if (v === 'visor') {
         const [marco, barra] = [await caja('#visor-marco'), await caja('.visor-barra')];
         const parte = marco.w * marco.h / (width * height);
-        comprobar(barra.b <= height && marco.t >= 0 && parte > (height > 500 ? 0.5 : 0.45),
+        comprobar(barra.b <= height && marco.t >= 0 && parte > (libro ? 0.35 : mesa ? 0.49 : width < 400 ? 0.35 : width < 700 ? 0.4 : height < 500 ? 0.45 : height < 750 ? 0.45 : 0.5) &&
+          (!libro || marco.r <= finA && barra.l >= inicioB) && (!mesa || marco.b <= finA && barra.t >= inicioB),
           `${nombre}: visor con la imagen (${Math.round(parte * 100)} % de la ventana) y los botones sin desplazar`);
+        // el texto que no cabe en su botón se pisa con el de al lado
+        const apretados = await pagina.$$eval('.visor-barra button, .visor-capas button, .visor-acciones .boton', (l) => l.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent));
+        comprobar(!apretados.length, `${nombre}: los botones del visor con su texto entero${apretados.length ? `: ${apretados.join(', ')}` : ''}`);
       }
       if (v === 'editar') {
         // con el último control a la vista, la vista previa sigue entera (y al lado, con paneles)
         await pagina.evaluate(() => document.querySelector('#editar-curvas-controles .deslizador:last-of-type, #editar-curvas-controles .deslizador').scrollIntoView({ block: 'center' }));
+        // en una columna, justo debajo de la tarjeta fija
+        if (!paneles) await pagina.evaluate(() => scrollBy(0, document.querySelector('#editar-curvas-controles .deslizador').getBoundingClientRect().top - document.querySelector('.fija-edicion').getBoundingClientRect().bottom - 20));
+        // a un múltiplo de 16 px: al final de la página la posición baila 1 px de una vez a otra
+        await pagina.evaluate(() => scrollTo(0, Math.round((scrollY - 8) / 16) * 16));
         await fotogramas(pagina);
         const [previa, control, aplicar, deshacer] = [await caja('#editar-previa'), await caja('#editar-curvas-controles .deslizador'), await caja('#editar-aplicar'), await caja('#editar-deshacer')];
-        comprobar(previa.t >= 0 && previa.b <= height && deshacer.b <= height && control.t >= 0 && control.b <= height && (paneles ? control.l > previa.r : control.t > previa.b),
-          `${nombre}: Editar con la vista previa (${Math.round(previa.w)}×${Math.round(previa.h)}) y los controles a la vez, ${paneles ? 'al lado' : 'debajo'}`);
-        if (paneles && height >= 700) comprobar(aplicar.t >= 0 && aplicar.b <= height, `${nombre}: «Aplicar» siempre a la vista`);
+        comprobar(previa.t >= 0 && previa.b <= height && deshacer.b <= height && control.t >= 0 && control.b <= height && (mesa ? previa.b <= finA && deshacer.t >= inicioB && control.t >= inicioB && previa.h > finA * 0.7
+          : paneles ? control.l > previa.r && (!libro || previa.r <= finA && control.l >= inicioB) : control.t > previa.b),
+          `${nombre}: Editar con la vista previa (${Math.round(previa.w)}×${Math.round(previa.h)}) y los controles a la vez, ${mesa ? 'cada uno en su mitad' : paneles ? 'al lado' : 'debajo'}`);
+        if (paneles && !mesa && height >= 700 && (libro || width >= 840)) comprobar(aplicar.t >= 0 && aplicar.b <= height, `${nombre}: «Aplicar» siempre a la vista`);
       }
-      if ((nombre !== 'dex-ventana' && ['editar', 'visor'].includes(v)) || (nombre === 'dex' && ['proyecto', 'procesar', 'ajustes', 'astrometria'].includes(v)) || (nombre === 'dex-ventana' && v === 'editar')) {
-        await capturar(pagina, `${nombre}-${tema}-${v}`, tema, { ...IMAGEN, entera: false });
+      if ((nombre !== 'dex-ventana' && ['editar', 'visor'].includes(v)) || (nombre === 'dex' && ['proyecto', 'procesar', 'ajustes', 'astrometria'].includes(v)) || (nombre === 'dex-ventana' && v === 'editar') || (nombre === 'fold-libro' && ['proyectos', 'proyecto', 'procesar', 'ajustes'].includes(v))) {
+        await capturar(pagina, `${nombre}-${tema}-${v}`, tema, { ...IMAGEN, entera: false, foto });
       }
     }
     comprobar(!seSale.length, `${nombre} (${width}×${height}): nada se sale en las ${Object.keys(listas).length} vistas${seSale.length ? `: ${[...new Set(seSale)].slice(0, 6).join(' | ')}` : ''}`);
+    if (pliegue) {
+      comprobar(!cruzan.length, `${nombre}: nada cruza el pliegue${cruzan.length ? `: ${[...new Set(cruzan)].slice(0, 8).join(' | ')}` : ''}`);
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+    }
   }
+  await cdp.detach();
   await pagina.setViewportSize(antes);
 }
 

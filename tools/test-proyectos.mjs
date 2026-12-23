@@ -73,6 +73,25 @@ if (base) {
       const c = informe(`Chromium · ${titulo}`, await pagina.evaluate(async (a) => (await import(`/pruebas/${a}`)).ejecutar(), archivo));
       if (c !== enNode[k]) { console.log(`  FALLO distinto número de casos de ${nombre} (${c} frente a ${enNode[k]})`); fallos++; }
     }
+    // una escritura que falla no deja un archivo vacío, aunque el navegador lo tenga bloqueado
+    // un instante tras abort() y el primer borrado no pueda ser (H2)
+    const resto = await pagina.evaluate(async () => {
+      const { AlmacenOpfs } = await import('/app/almacen.js');
+      const a = new AlmacenOpfs(await (await navigator.storage.getDirectory()).getDirectoryHandle('prueba-bloqueo', { create: true }));
+      const { write } = FileSystemWritableFileStream.prototype, { removeEntry } = FileSystemDirectoryHandle.prototype;
+      let bloqueos = 2, error = null;
+      FileSystemWritableFileStream.prototype.write = () => Promise.reject(new DOMException('sin espacio', 'QuotaExceededError'));
+      FileSystemDirectoryHandle.prototype.removeEntry = function (...x) {
+        return bloqueos-- > 0 ? Promise.reject(new DOMException('bloqueado', 'NoModificationAllowedError')) : removeEntry.apply(this, x);
+      };
+      try { await a.escribir('lights/a.fit', new Blob(['x'])); } catch (e) { error = e.name; }
+      FileSystemWritableFileStream.prototype.write = write;
+      FileSystemDirectoryHandle.prototype.removeEntry = removeEntry;
+      return [error, (await a.listar('lights')).length];
+    });
+    const limpio = `${resto}` === 'QuotaExceededError,0';
+    console.log(`  ${limpio ? 'OK   ' : 'FALLO'} OPFS: una copia fallida no deja un archivo vacío${limpio ? '' : ` (${resto})`}`);
+    if (!limpio) fallos++;
     if (m !== n) { console.log(`  FALLO distinto número de casos (${m} frente a ${n})`); fallos++; }
     if (errores.length) { console.log(`  FALLO errores en la página: ${errores.join(' | ')}`); fallos++; }
   } finally {

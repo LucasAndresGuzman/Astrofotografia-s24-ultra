@@ -150,7 +150,13 @@ export class AlmacenOpfs {
     } catch (e) {
       await w.abort().catch(() => {});
       // si era nuevo, no se deja vacío (sin espacio, una toma de 0 bytes en el proyecto; E15)
-      if (!existia) await dir.removeEntry(p.at(-1)).catch(() => {});
+      // tras abort() el navegador puede tenerlo bloqueado un instante: se reintenta (H2)
+      for (let i = 0; !existia && i < 20; i++) {
+        try { await dir.removeEntry(p.at(-1)); break; } catch (err) {
+          if (err.name !== 'NoModificationAllowedError') break;
+          await new Promise((r) => setTimeout(r, 10 + 10 * i));
+        }
+      }
       throw e;
     }
   }
