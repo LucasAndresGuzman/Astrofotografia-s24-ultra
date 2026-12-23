@@ -48,6 +48,10 @@ control ni texto cruza el pliegue en ninguna de las 9; en mesa, tampoco en el vi
 (sin contar los controles que se desplazan); imagen y controles, cada uno en su mitad; y los
 botones del visor, con su texto entero. Son 18 capturas nuevas: 310 en total.
 
+El primer CI falló con razón: con la letra de aquel equipo, más ancha, la cabecera y los botones del
+visor se salían en 344 px. Cada teléfono trae su letra, así que ahora se mira dos veces en cada
+tamaño que nada se salga ni cruce el pliegue: con la letra del equipo y con una más ancha.
+
 La captura de Editar variaba 1 px de desplazamiento de una vez a otra; ahora se fija la posición.
 
 **Hecho cuando: capturas simuladas de Z Fold.** Cumplido.
@@ -59,6 +63,11 @@ crear, pero a veces el navegador todavía lo tenía bloqueado y el borrado falla
 quedaba una toma de 0 bytes en el proyecto. Apareció una vez en las capturas; repitiendo 1600
 copias fallidas en Chromium pasó en 197. Ahora se reintenta (`AlmacenOpfs.escribir`): 0 de 1600.
 `test-proyectos.sh` lo prueba siempre con un bloqueo simulado.
+
+Ese reintento usa `setTimeout`, y en `capturas-web.mjs` los temporizadores no se disparaban: la hora
+fija de Playwright no avanza si `performance.now` ya vale 0. La importación se quedaba en «0 de 3»
+en una de cada seis corridas. Era la prueba, no la app; se arregló cambiando el orden (16 de 16 bien).
+Además, si las capturas se cortan, ahora muestran qué había en la página y guardan una imagen.
 
 ## Pendiente
 

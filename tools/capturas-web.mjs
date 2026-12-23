@@ -1574,27 +1574,37 @@ async function flujoTamanos(pagina, tema) {
       if (pliegue) await plegar();
       await lista();
       await fotogramas(pagina);
-      // nada se sale de la ventana por la derecha, ni de su tarjeta
-      seSale.push(...await pagina.evaluate((x) => {
-        const mal = document.documentElement.scrollWidth > innerWidth ? [`${x}: la página mide ${document.documentElement.scrollWidth}`] : [];
-        for (const tarjeta of document.querySelectorAll('.vista:not([hidden]) .tarjeta')) {
-          const borde = tarjeta.getBoundingClientRect().right;
-          for (const e of tarjeta.querySelectorAll('button, a, input, h2, p, label, output, li')) {
-            if (!e.checkVisibility() || e.closest('.zona, pre, details:not([open])')) continue;
-            if (e.getBoundingClientRect().right > borde + 1) mal.push(`${x}: ${e.id || e.textContent.trim().slice(0, 30)}`);
+      // nada se sale de la ventana por la derecha, ni de su tarjeta. Se mira dos veces: con la letra
+      // de este equipo y con una más ancha, porque cada teléfono trae la suya
+      for (const ancha of [true, false]) {
+        const fuera = [], cruce = [];
+        const estilo = ancha && await pagina.addStyleTag({ content: '* { letter-spacing: .06em !important; }' });
+        if (ancha) await fotogramas(pagina);
+        fuera.push(...await pagina.evaluate((x) => {
+          const mal = document.documentElement.scrollWidth > innerWidth ? [`${x}: la página mide ${document.documentElement.scrollWidth}: ${
+            [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > innerWidth + 0.5).slice(0, 5).map((e) => e.id || `${e.tagName}.${e.className}`).join(', ')}`] : [];
+          for (const tarjeta of document.querySelectorAll('.vista:not([hidden]) .tarjeta')) {
+            const borde = tarjeta.getBoundingClientRect().right;
+            for (const e of tarjeta.querySelectorAll('button, a, input, h2, p, label, output, li')) {
+              if (!e.checkVisibility() || e.closest('.zona, pre, details:not([open])')) continue;
+              if (e.getBoundingClientRect().right > borde + 1) mal.push(`${x}: ${e.id || e.textContent.trim().slice(0, 30)}`);
+            }
           }
+          return mal;
+        }, v));
+        // en libro, ningún control ni texto cruza el pliegue en ninguna pantalla; en mesa, en Editar y el visor
+        if (libro || (mesa && ['editar', 'visor'].includes(v))) {
+          cruce.push(...await pagina.evaluate(([x, vertical, a, b]) => [...document.querySelectorAll('.cabecera :is(h1, a, button, .chip), .vista:not([hidden]) :is(button, a, input, output, label, p, li, img, h2, h3, svg, #visor-marco, dt, dd)')]
+            .filter((e) => {
+              if (!e.checkVisibility() || e.closest('details:not([open])') || (e.closest('#visor-marco') && e.id !== 'visor-marco')) return false;
+              const r = e.getBoundingClientRect();
+              if (!r.width || (!vertical && e.closest('.panel-edicion'))) return false;   // el panel tiene su desplazamiento
+              return vertical ? r.left < a - 0.5 && r.right > a + 0.5 || r.left < b - 0.5 && r.right > b + 0.5 : r.top < a - 0.5 && r.bottom > a + 0.5 || r.top < b - 0.5 && r.bottom > b + 0.5;
+            }).map((e) => `${x}: ${e.id || `${e.tagName} ${e.textContent.trim().slice(0, 30)}`}`), [v, libro, finA, inicioB]));
         }
-        return mal;
-      }, v));
-      // en libro, ningún control ni texto cruza el pliegue en ninguna pantalla; en mesa, en Editar y el visor
-      if (libro || (mesa && ['editar', 'visor'].includes(v))) {
-        cruzan.push(...await pagina.evaluate(([x, vertical, a, b]) => [...document.querySelectorAll('.cabecera :is(h1, a, button, .chip), .vista:not([hidden]) :is(button, a, input, output, label, p, li, img, h2, h3, svg, #visor-marco, dt, dd)')]
-          .filter((e) => {
-            if (!e.checkVisibility() || e.closest('details:not([open])') || (e.closest('#visor-marco') && e.id !== 'visor-marco')) return false;
-            const r = e.getBoundingClientRect();
-            if (!r.width || (!vertical && e.closest('.panel-edicion'))) return false;   // el panel tiene su desplazamiento
-            return vertical ? r.left < a - 0.5 && r.right > a + 0.5 || r.left < b - 0.5 && r.right > b + 0.5 : r.top < a - 0.5 && r.bottom > a + 0.5 || r.top < b - 0.5 && r.bottom > b + 0.5;
-          }).map((e) => `${x}: ${e.id || `${e.tagName} ${e.textContent.trim().slice(0, 30)}`}`), [v, libro, finA, inicioB]));
+        if (estilo) { await estilo.evaluate((e) => e.remove()); await fotogramas(pagina); }
+        seSale.push(...fuera.map((x) => (ancha ? `${x} (letra ancha)` : x)));
+        cruzan.push(...cruce.map((x) => (ancha ? `${x} (letra ancha)` : x)));
       }
       if (v === 'proyecto') {
         const [tomas, importar] = [await caja('#seccion-tomas'), await caja('#zona-importar')];
@@ -1633,7 +1643,7 @@ async function flujoTamanos(pagina, tema) {
         await capturar(pagina, `${nombre}-${tema}-${v}`, tema, { ...IMAGEN, entera: false, foto });
       }
     }
-    comprobar(!seSale.length, `${nombre} (${width}×${height}): nada se sale en las ${Object.keys(listas).length} vistas${seSale.length ? `: ${[...new Set(seSale)].slice(0, 6).join(' | ')}` : ''}`);
+    comprobar(!seSale.length, `${nombre} (${width}×${height}): nada se sale en las ${Object.keys(listas).length} vistas${seSale.length ? `: ${[...new Set(seSale)].slice(0, 12).join(' | ')}` : ''}`);
     if (pliegue) {
       comprobar(!cruzan.length, `${nombre}: nada cruza el pliegue${cruzan.length ? `: ${[...new Set(cruzan)].slice(0, 8).join(' | ')}` : ''}`);
       await cdp.send('Emulation.clearDeviceMetricsOverride');
@@ -1653,13 +1663,14 @@ try {
         permissions: ['clipboard-read', 'clipboard-write'],   // «Copiar datos para un informe» (E16)
         timezoneId: 'Europe/Madrid', colorScheme: 'dark', reducedMotion: 'reduce' });
       await ctx.addInitScript(simulado);
+      // fecha fija (la de los proyectos creados en la prueba); los temporizadores siguen, pero solo si
+      // va antes que performance.now = 0: al revés, setTimeout no se dispara nunca (H2)
+      await ctx.clock.setFixedTime(new Date('2026-12-14T21:30:00+01:00'));
       // reloj parado: el tiempo del apilado sale siempre "0.0 s" en las capturas
       await ctx.addInitScript(() => { performance.now = () => 0; });
       await ctx.addInitScript((t) => localStorage.setItem('siril-tema', t), tema);
       // RAM del dispositivo fija (E14: límite automático de memoria del motor = 2048 MB)
       await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 8 }));
-      // fecha fija (la de los proyectos creados en la prueba); los temporizadores siguen
-      await ctx.clock.setFixedTime(new Date('2026-12-14T21:30:00+01:00'));
       const pagina = await ctx.newPage();
       errores = [];
       pagina.on('pageerror', (e) => errores.push(process.env.PILA ? e.stack : e.message));
@@ -1753,6 +1764,12 @@ try {
 } catch (e) {
   console.log(`FALLO ${e.stack ?? e}`);
   if (errores.length) console.log(`  errores de JavaScript: ${errores.join(' | ')}`);
+  // cómo estaba la página al cortarse: lo que se leía y una captura
+  for (const p of navegador.contexts().flatMap((c) => c.pages())) {
+    const png = path.join(salida, '..', `corte-${process.env.SOLO ?? 'todas'}.png`);
+    await p.screenshot({ path: png, timeout: 5000 }).catch(() => {});
+    console.log(`  la página al cortarse (${png}): ${await p.evaluate(() => `${location.hash} · ${document.querySelector('.vista:not([hidden])')?.innerText.replace(/\s+/g, ' ').slice(0, 1500)}`).catch((x) => x.message)}`);
+  }
   fallos++;
 } finally {
   await navegador.close();

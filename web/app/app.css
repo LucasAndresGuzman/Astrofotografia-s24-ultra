@@ -445,7 +445,15 @@ dialog p { margin: 0 0 12px; }
 /* en el móvil, los botones en su propia fila bajo el nombre (con Astrometría ya no caben al lado) */
 @media (max-width: 600px) {
   .visor-cabecera { flex-wrap: wrap; gap: 8px; }
+  .visor-acciones { flex: 0 1 auto; flex-wrap: wrap; }
   .visor-cabecera > div:first-child { flex: 1 1 100%; }
+}
+@media (max-width: 379px) {
+  .visor-acciones { gap: 4px; }
+  .visor-acciones .boton { padding-left: 10px; padding-right: 10px; }
+  /* el nombre de la pantalla se recorta antes que empujar los botones fuera (letras anchas) */
+  .cabecera h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cabecera .acciones { flex: none; }
 }
 
 /* Exportar (E12) */
