@@ -8,7 +8,7 @@
 // - mod (0 < m ≤ 1): mezcla con el original, salida = m·limpia + (1 − m)·original. Es lo que
 //   distingue los preajustes: Suave 0,5, Media 0,8, Fuerte 1 (sin -mod, el valor por defecto).
 // - da3d: una segunda pasada (DA3D) guiada por la primera; conserva más detalle y baja más el
-//   ruido, pero tarda unas 5 veces más. Es la opción «Más detalle».
+//   ruido, pero tarda entre 5 y 10 veces más. Es la opción «Más detalle».
 // - Por defecto Siril hace antes una corrección cosmética (píxeles calientes y fríos sueltos).
 // - vst (para tomas sueltas con muy poca luz), sos e indep no se usan: con imágenes apiladas
 //   no mejoran y tardan más (ver docs/notas/g5-ruido.md).

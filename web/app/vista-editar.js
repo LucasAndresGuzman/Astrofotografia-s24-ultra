@@ -590,7 +590,7 @@ export function iniciarEditar(almacen) {
     const rd = ruido();
     const propio = { que: 'nitidez', fraccion: -1, texto: '' };
     cancelando = false;
-    const ok = await conMotor(async (motor) => {
+    const copia = async (motor) => {
       await ejecutar(motor, `cd ${carpeta()}`);
       const dim = dimensiones(await ejecutar(motor, 'load resultado'));
       const info = pcc ? await medirPcc(motor) : null;
@@ -614,7 +614,8 @@ export function iniciarEditar(almacen) {
         nBases++;
         if (clave === claveBase()) error = null;
       }
-    }).catch((e) => {
+    };
+    const sinCopia = (e) => {
       if (e.codigo === 'cancelado') {
         // cancelada la nitidez o el ruido de la vista previa: se quita y se prepara sin ello
         if (gen === generacion) {
@@ -626,14 +627,16 @@ export function iniciarEditar(almacen) {
           guardar();
           aviso = k === 'ruido' ? t('Reducción de ruido cancelada.') : t('Nitidez cancelada.');
         }
-        return true;
+        return;
       }
       if (gen === generacion) {
         baseFallida = clave;
         error = { titulo: t('No se pudo preparar la vista previa: {error}.', { error: e.message }), detalle: e.detalle ?? '', ...(e.ayuda ? { ayuda: e.ayuda } : {}) };
       }
-      return true;
-    });
+    };
+    // antes de soltar el motor: al quedar libre se prepara lo que falte, y con los ajustes de
+    // antes repetía lo que se acaba de cancelar, o lo que falló
+    const ok = await conMotor((motor) => copia(motor).catch(sinCopia));
     // solo el progreso de esta copia (al soltar el motor puede haber empezado otra cosa)
     if (trabajo === propio) { trabajo = null; cancelando = false; }
     if (gen !== generacion) return;

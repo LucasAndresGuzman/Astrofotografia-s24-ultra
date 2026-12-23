@@ -192,11 +192,18 @@ try {
   ok(media2.estado === 'lista' && queda2 > 50 && queda2 < 90 && media2.comandos.startsWith('makepsf stars -sym\nwiener -alpha=500\ndenoise -mod=0.8\n'),
     'con nitidez Wiener: el ruido va después y quita menos', media2.error ?? `${media2.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
 
-  // «Más detalle» (DA3D, lento): se ve el progreso y se cancela la vista previa → sin ruido
+  // «Más detalle» (DA3D, lento): se ve el progreso y se cancela la vista previa → sin ruido.
+  // Al cancelar no se vuelve a pedir lo mismo (H5: el motor se soltaba antes de quitarlo)
+  await pagina.evaluate(async () => {
+    const { motorActual } = await import('/app/motor-compartido.js');
+    const m = motorActual(), ejecutar = m.ejecutar.bind(m);
+    window.mandados = [];
+    m.ejecutar = (l) => { window.mandados.push(l); return ejecutar(l); };
+  });
   await pagina.check('#editar-ruido-detalle');
   await pagina.waitForFunction(() => !document.getElementById('editar-progreso').hidden &&
     /ruido/.test(document.getElementById('editar-progreso-texto').textContent), null, { timeout: 120_000 });
-  // NL-Bayes tarda un segundo en la copia; DA3D, más de 20: se cancela en DA3D
+  // NL-Bayes tarda un segundo en la copia; DA3D, bastante más: se cancela en DA3D
   await pagina.waitForTimeout(3000);
   const conProgreso = await pagina.textContent('#editar-progreso-texto');
   await pagina.click('#editar-cancelar');
@@ -209,6 +216,8 @@ try {
   }));
   ok(quitada.estado === 'no' && quitada.elegido === 'no' && quitada.nitidez === 'wiener' && quitada.aviso === 'Reducción de ruido cancelada.',
     'cancelar la vista previa: el ruido se quita y la nitidez sigue', `${conProgreso} → ${quitada.aviso}`);
+  const da3d = await pagina.evaluate(() => window.mandados.filter((l) => l.includes('-da3d')).length);
+  ok(da3d === 1, 'lo cancelado no se vuelve a calcular', `${da3d} vez`);
 
   // cancelar «Aplicar» a mitad: Media con más detalle (DA3D en el resultado entero)
   t1 = Date.now();
@@ -218,7 +227,7 @@ try {
   ok(media3.estado === 'lista' && media3.comandos.includes('denoise -mod=0.8 -da3d'), 'Media con más detalle en la vista previa',
     media3.error ?? `${media3.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   await pagina.click('#editar-aplicar');
-  // Wiener y NL-Bayes tardan unos 2,5 s en el resultado entero; DA3D, más de 20: se cancela en DA3D
+  // Wiener y NL-Bayes tardan unos 2,5 s en el resultado entero; DA3D, bastante más: se cancela en DA3D
   await pagina.waitForFunction(() => !document.getElementById('editar-progreso').hidden &&
     document.getElementById('editar-progreso-texto').textContent.startsWith('Aplicando'), null, { timeout: 60_000 });
   await pagina.waitForTimeout(5000);

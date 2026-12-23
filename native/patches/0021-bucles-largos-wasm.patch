@@ -1,0 +1,351 @@
+Asunto: apilado y DA3D: el bucle largo, en llamadas cortas
+
+Los motores de WebAssembly (V8) empiezan con código rápido de compilar y lento, y pasan al optimizado
+la siguiente vez que se llama a la función: una que ya está corriendo no cambia. El apilado (todo el
+bloque de cada hilo) y DA3D (la imagen entera) son un solo bucle dentro de una región paralela, así que
+iban enteros con el código lento. Ahora cada línea del apilado y cada parche de DA3D es una llamada.
+El resultado es el mismo. Necesita que wasm-opt no las vuelva a juntar (tools/build-siril-wasm.sh).
+
+--- a/src/stacking/median_and_mean.c
++++ b/src/stacking/median_and_mean.c
+@@ -1294,6 +1294,140 @@
+ 	return (long)number_of_rows;
+ }
+ 
++/* Stacks one line of the block. It is a function of its own, and never inlined, because
++ * WebAssembly engines only switch to the optimized code when a function is called again: with
++ * these loops inside the parallel region, all the stacking was done by the baseline code. */
++static __attribute__((noinline)) void stack_line(struct stacking_args *args, struct _data_block *data,
++		fits *fit, const regdata *layerparam, const long naxes[3], int nb_frames, data_type itype,
++		int bitpix, gboolean is_mean, gboolean masking, int layer, size_t line_idx, size_t pdata_idx,
++		guint64 brej[2]) {
++	for (long x = 0; x < naxes[0]; ++x) {
++		/* copy all images pixel values in the same row array `stack'
++		 * to optimize caching and improve readability */
++		for (int frame = 0; frame < nb_frames; ++frame) {
++			int pix_idx = line_idx + x;
++			if (layerparam) {
++				int shiftx = 0;
++				double scale = (args->upscale_at_stacking) ? 2. : 1.;
++				double dx, dy;
++				translation_from_H(layerparam[args->image_indices[frame]].H, &dx, &dy);
++				dx -= args->offset[0];
++				shiftx = round_to_int(dx * scale);
++
++
++				if (shiftx && (x - shiftx >= naxes[0] || x - shiftx < 0)) {
++					/* outside bounds, images are black. We could
++					 * also set the background value instead, if available */
++					if (itype == DATA_FLOAT)
++						((float*)data->stack)[frame] = 0.0f;
++					else ((WORD *)data->stack)[frame] = 0;
++					continue;
++				}
++
++				pix_idx -= shiftx;
++			}
++
++			WORD pixel = 0; float fpixel = 0.f;
++			if (itype == DATA_FLOAT)
++				fpixel = ((float*) data->pix[frame])[pix_idx];
++			else
++				pixel = ((WORD*) data->pix[frame])[pix_idx];
++			double tmp;
++			switch (args->normalize) {
++				default:
++				case NO_NORM:
++					// no normalization (scale[frame] = 1, offset[frame] = 0, mul[frame] = 1)
++					if (itype == DATA_FLOAT)
++						((float*)data->stack)[frame] = fpixel;
++					else	((WORD *)data->stack)[frame] = pixel;
++					/* it's faster if we don't convert it to double
++					 * to make identity operations */
++					break;
++				case ADDITIVE:
++					// additive (scale[frame] = 1, mul[frame] = 1)
++				case ADDITIVE_SCALING:
++					// additive + scale (mul[frame] = 1)
++					if (itype == DATA_FLOAT) {
++						if (fpixel != 0.f) { // do not normalize null pixels to detect them later
++							tmp = fpixel * args->coeff.pscale[layer][frame];
++							((float*)data->stack)[frame] = (float)(tmp - args->coeff.poffset[layer][frame]);
++						} else {
++							((float*)data->stack)[frame] = 0.f;
++						}
++					} else {
++						if (pixel > 0) { // do not normalize null pixels to detect them later
++							tmp = (double)pixel * args->coeff.pscale[layer][frame];
++							((WORD *)data->stack)[frame] = round_to_WORD(tmp - args->coeff.poffset[layer][frame]);
++						} else {
++							((WORD *)data->stack)[frame] = 0;
++						}
++					}
++					break;
++				case MULTIPLICATIVE:
++					// multiplicative  (scale[frame] = 1, offset[frame] = 0)
++				case MULTIPLICATIVE_SCALING:
++					// multiplicative + scale (offset[frame] = 0)
++					if (itype == DATA_FLOAT) {
++						tmp = fpixel * args->coeff.pscale[layer][frame];
++						((float *)data->stack)[frame] = (float)(tmp * args->coeff.pmul[layer][frame]);
++					} else {
++						tmp = (double)pixel * args->coeff.pscale[layer][frame];
++						((WORD *)data->stack)[frame] = round_to_WORD(tmp * args->coeff.pmul[layer][frame]);
++					}
++					break;
++			}
++			if (masking) {
++				data->mstack[frame] = data->mask[frame][pix_idx];
++			}
++			if (args->drizzle) {
++				data->dstack[frame] = data->drizz[frame][pix_idx];
++			}
++		}
++
++		double result; // resulting pixel value, either mean or median
++		if (is_mean) {
++			int rej[2] = { 0, 0 };
++			result = mean_and_reject(args, data, nb_frames, itype, rej);
++			brej[0] += rej[0];
++			brej[1] += rej[1];
++			if (args->create_rejmaps) {
++				if (args->merge_lowhigh_rejmaps) {
++					WORD nbrej = truncate_to_WORD(rej[0] + rej[1]);
++					args->rejmap_low->pdata[layer][pdata_idx] = nbrej;
++				}
++				else {
++					args->rejmap_low->pdata[layer][pdata_idx] = truncate_to_WORD(rej[0]);
++					args->rejmap_high->pdata[layer][pdata_idx] = truncate_to_WORD(rej[1]);
++				}
++			}
++		} else {
++			if (itype == DATA_USHORT)
++				result = quickmedian(data->stack, nb_frames);
++			else 	result = quickmedian_float(data->stack, nb_frames);
++		}
++
++		if (args->use_32bit_output) {
++			// if we renormalize afterwards, we keep the data as is
++			// otherwise, we clamp in the [0,1] range
++			if (itype == DATA_USHORT)
++				fit->fpdata[layer][pdata_idx] = (args->output_norm) ?
++															double_ushort_to_float_range(result) :
++															set_float_in_interval(double_ushort_to_float_range(result), 0.f, 1.f);
++			else
++				fit->fpdata[layer][pdata_idx] = (args->output_norm) ?
++															(float)result :
++															set_float_in_interval((float)result, 0.f, 1.f);
++		} else {
++			/* in case of 8bit data we may want to normalize to 16bits */
++			if (args->output_norm) {
++				normalize_to16bit(bitpix, &result);
++			}
++			fit->pdata[layer][pdata_idx] = round_to_WORD(result);
++		}
++		pdata_idx++;
++	} // end of for x
++}
++
+ static int stack_mean_or_median(struct stacking_args *args, gboolean is_mean) {
+ 	int bitpix, i, naxis, cur_nb = 0, retval = ST_OK, pool_size = 1;
+ 	long naxes[3];
+@@ -1601,7 +1735,7 @@
+ 		struct _data_block *data;
+ 		int data_idx = 0;
+ 		guint64 brej[2] = {0, 0}; // rejection counts for the block
+-		long x, y;
++		long y;
+ 
+ 		if (!processing_should_continue()) retval = ST_CANCEL;
+ 		if (retval) continue;
+@@ -1652,131 +1786,8 @@
+ 			if (!(cur_nb % 16))	// every 16 iterations
+ 				gui_iface.set_progress((double)cur_nb/total, NULL);
+ 
+-			for (x = 0; x < naxes[0]; ++x) {
+-				/* copy all images pixel values in the same row array `stack'
+-				 * to optimize caching and improve readability */
+-				for (int frame = 0; frame < nb_frames; ++frame) {
+-					int pix_idx = line_idx + x;
+-					if (layerparam) {
+-						int shiftx = 0;
+-						double scale = (args->upscale_at_stacking) ? 2. : 1.;
+-						double dx, dy;
+-						translation_from_H(layerparam[args->image_indices[frame]].H, &dx, &dy);
+-						dx -= args->offset[0];
+-						shiftx = round_to_int(dx * scale);
+-
+-
+-						if (shiftx && (x - shiftx >= naxes[0] || x - shiftx < 0)) {
+-							/* outside bounds, images are black. We could
+-							 * also set the background value instead, if available */
+-							if (itype == DATA_FLOAT)
+-								((float*)data->stack)[frame] = 0.0f;
+-							else ((WORD *)data->stack)[frame] = 0;
+-							continue;
+-						}
+-
+-						pix_idx -= shiftx;
+-					}
+-
+-					WORD pixel = 0; float fpixel = 0.f;
+-					if (itype == DATA_FLOAT)
+-						fpixel = ((float*) data->pix[frame])[pix_idx];
+-					else
+-						pixel = ((WORD*) data->pix[frame])[pix_idx];
+-					double tmp;
+-					switch (args->normalize) {
+-						default:
+-						case NO_NORM:
+-							// no normalization (scale[frame] = 1, offset[frame] = 0, mul[frame] = 1)
+-							if (itype == DATA_FLOAT)
+-								((float*)data->stack)[frame] = fpixel;
+-							else	((WORD *)data->stack)[frame] = pixel;
+-							/* it's faster if we don't convert it to double
+-							 * to make identity operations */
+-							break;
+-						case ADDITIVE:
+-							// additive (scale[frame] = 1, mul[frame] = 1)
+-						case ADDITIVE_SCALING:
+-							// additive + scale (mul[frame] = 1)
+-							if (itype == DATA_FLOAT) {
+-								if (fpixel != 0.f) { // do not normalize null pixels to detect them later
+-									tmp = fpixel * args->coeff.pscale[layer][frame];
+-									((float*)data->stack)[frame] = (float)(tmp - args->coeff.poffset[layer][frame]);
+-								} else {
+-									((float*)data->stack)[frame] = 0.f;
+-								}
+-							} else {
+-								if (pixel > 0) { // do not normalize null pixels to detect them later
+-									tmp = (double)pixel * args->coeff.pscale[layer][frame];
+-									((WORD *)data->stack)[frame] = round_to_WORD(tmp - args->coeff.poffset[layer][frame]);
+-								} else {
+-									((WORD *)data->stack)[frame] = 0;
+-								}
+-							}
+-							break;
+-						case MULTIPLICATIVE:
+-							// multiplicative  (scale[frame] = 1, offset[frame] = 0)
+-						case MULTIPLICATIVE_SCALING:
+-							// multiplicative + scale (offset[frame] = 0)
+-							if (itype == DATA_FLOAT) {
+-								tmp = fpixel * args->coeff.pscale[layer][frame];
+-								((float *)data->stack)[frame] = (float)(tmp * args->coeff.pmul[layer][frame]);
+-							} else {
+-								tmp = (double)pixel * args->coeff.pscale[layer][frame];
+-								((WORD *)data->stack)[frame] = round_to_WORD(tmp * args->coeff.pmul[layer][frame]);
+-							}
+-							break;
+-					}
+-					if (masking) {
+-						data->mstack[frame] = data->mask[frame][pix_idx];
+-					}
+-					if (args->drizzle) {
+-						data->dstack[frame] = data->drizz[frame][pix_idx];
+-					}
+-				}
+-
+-				double result; // resulting pixel value, either mean or median
+-				if (is_mean) {
+-					int rej[2] = { 0, 0 };
+-					result = mean_and_reject(args, data, nb_frames, itype, rej);
+-					brej[0] += rej[0];
+-					brej[1] += rej[1];
+-					if (args->create_rejmaps) {
+-						if (args->merge_lowhigh_rejmaps) {
+-							WORD nbrej = truncate_to_WORD(rej[0] + rej[1]);
+-							args->rejmap_low->pdata[my_block->channel][pdata_idx] = nbrej;
+-						}
+-						else {
+-							args->rejmap_low->pdata[my_block->channel][pdata_idx] = truncate_to_WORD(rej[0]);
+-							args->rejmap_high->pdata[my_block->channel][pdata_idx] = truncate_to_WORD(rej[1]);
+-						}
+-					}
+-				} else {
+-					if (itype == DATA_USHORT)
+-						result = quickmedian(data->stack, nb_frames);
+-					else 	result = quickmedian_float(data->stack, nb_frames);
+-				}
+-
+-				if (args->use_32bit_output) {
+-					// if we renormalize afterwards, we keep the data as is
+-					// otherwise, we clamp in the [0,1] range
+-					if (itype == DATA_USHORT)
+-						fit.fpdata[my_block->channel][pdata_idx] = (args->output_norm) ?
+-																	double_ushort_to_float_range(result) :
+-																	set_float_in_interval(double_ushort_to_float_range(result), 0.f, 1.f);
+-					else
+-						fit.fpdata[my_block->channel][pdata_idx] = (args->output_norm) ?
+-																	(float)result :
+-																	set_float_in_interval((float)result, 0.f, 1.f);
+-				} else {
+-					/* in case of 8bit data we may want to normalize to 16bits */
+-					if (args->output_norm) {
+-						normalize_to16bit(bitpix, &result);
+-					}
+-					fit.pdata[my_block->channel][pdata_idx] = round_to_WORD(result);
+-				}
+-				pdata_idx++;
+-			} // end of for x
++			stack_line(args, data, &fit, layerparam, naxes, nb_frames, itype, bitpix, is_mean, masking,
++					layer, line_idx, pdata_idx, brej);
+ 		} // end of for y
+ #if defined _OPENMP && defined STACK_DEBUG
+ 		{
+--- a/src/filters/da3d/DA3D.cpp
++++ b/src/filters/da3d/DA3D.cpp
+@@ -194,23 +194,10 @@
+   output.set_value(0.f);
+   weights.set_value(0.f);
+ 
+-  // main loop
+-  while (agg_weights.Minimum() < threshold) {  // line 4
+-    if (!processing_should_continue()) {
+-      retval++;
+-      break;
+-    }
+-    if (thread == 0) {
+-      loop++;
+-      if (loop - lastupdate > (predicted_loops >> 3)) {
+-        lastupdate = loop;
+-        if ((double) loop / (nThreads * predicted_loops) < 1.0)
+-          gui_iface.set_progress((double) loop / (nThreads * predicted_loops), _("DA3D denoising..."));
+-        else
+-          gui_iface.set_progress(PROGRESS_PULSATE, "DA3D denoising...");
+-      }
+-    }
+-
++  // One step of the main loop. It is a function of its own, and never inlined, because
++  // WebAssembly engines only switch to the optimized code when a function is called again:
++  // with the steps inside the loop, the whole image was processed by the baseline code.
++  auto step = [&]() __attribute__((noinline)) {
+     tie(pr, pc) = agg_weights.FindMinimum();  // line 5
+     ExtractPatch(noisy, pr, pc, &y);  // line 6
+     ExtractPatch(guide, pr, pc, &g);  // line 7
+@@ -275,6 +262,26 @@
+       }
+     }
+     agg_weights.IncreaseWeights(k, pr - r, pc - r);  // line 29
++  };
++
++  // main loop
++  while (agg_weights.Minimum() < threshold) {  // line 4
++    if (!processing_should_continue()) {
++      retval++;
++      break;
++    }
++    if (thread == 0) {
++      loop++;
++      if (loop - lastupdate > (predicted_loops >> 3)) {
++        lastupdate = loop;
++        if ((double) loop / (nThreads * predicted_loops) < 1.0)
++          gui_iface.set_progress((double) loop / (nThreads * predicted_loops), _("DA3D denoising..."));
++        else
++          gui_iface.set_progress(PROGRESS_PULSATE, "DA3D denoising...");
++      }
++    }
++
++    step();
+   }
+   return {std::move(output), std::move(weights)};
+ }

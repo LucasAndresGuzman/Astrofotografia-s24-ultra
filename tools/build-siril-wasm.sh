@@ -49,12 +49,15 @@ done
 #  Safari 16.4+). SIMD=0 lo quita, para comparar.
 SIMD_ARG=""; [[ ${SIMD:-1} == 1 ]] && SIMD_ARG="'-msimd128'"
 mkdir -p "$ROOT/build"
+# --one-caller-inline-max-function-size=0 (H5): wasm-opt no mete en su único llamador lo que clang dejó
+# aparte. Un bucle largo dentro de una sola llamada se queda en el código sin optimizar de V8 (parche 0021).
 SIRIL_INI="$ROOT/build/siril-wasm.ini"
 cat > "$SIRIL_INI" <<INI
 [constants]
 siril_link = ['-L' + pfx / 'lib', '-pthread', '-fwasm-exceptions', '-sSUPPORT_LONGJMP=wasm',
   '-O2', '-sALLOW_MEMORY_GROWTH=1', '-sMAXIMUM_MEMORY=4GB', '-sSTACK_SIZE=8MB',
-  '-sDEFAULT_PTHREAD_STACK_SIZE=2MB', '-sNODERAWFS=1', '-sEXIT_RUNTIME=1']
+  '-sDEFAULT_PTHREAD_STACK_SIZE=2MB', '-sNODERAWFS=1', '-sEXIT_RUNTIME=1',
+  '-sBINARYEN_EXTRA_PASSES=--one-caller-inline-max-function-size=0']
 
 siril_c = ['-I' + pfx / 'include', '-pthread', '-sSUPPORT_LONGJMP=wasm'] + [$SIMD_ARG]
 

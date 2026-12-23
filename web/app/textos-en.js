@@ -722,7 +722,7 @@ export const EN = {
   'Suave: quita casi la mitad del ruido': 'Soft: removes almost half of the noise',
   'Media: quita unas dos terceras partes': 'Medium: removes about two thirds',
   'Fuerte: quita casi todo': 'Strong: removes almost all of it',
-  'Más detalle (DA3D: unas 20 veces más lento)': 'More detail (DA3D: about 20 times slower)',
+  'Más detalle (DA3D: 5 a 10 veces más lento)': 'More detail (DA3D: 5 to 10 times slower)',
   'Reducción de ruido {nivel}': 'Noise reduction {nivel}',
   'más detalle': 'more detail',
   'El ruido se deja como está.': 'The noise is left as it is.',

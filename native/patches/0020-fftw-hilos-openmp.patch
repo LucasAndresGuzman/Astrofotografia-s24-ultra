@@ -1,0 +1,113 @@
+Asunto: FFTW y OpenMP comparten los hilos
+
+Con la FFTW de hilos POSIX, meson anuncia «will use OpenMP callback», pero main.c solo declaraba la
+función (dentro de otra función, y con el nombre de la versión doble): nunca se llamaba. siril-cli ni
+siquiera iniciaba los hilos de FFTW. Cada FFT usaba su propio grupo de hilos mientras los de OpenMP
+giraban esperando trabajo: con 8 núcleos, 16 hilos. En wasm, además, los Workers creados al arrancar
+son uno por núcleo. siril_fftw_init_threads() lo hace para las dos interfaces.
+
+Una FFT pedida dentro de una región paralela (DA3D hace las suyas en cada hilo) va en su hilo: con
+regiones anidadas pedía hilos × hilos, y en el navegador se quedaba bloqueada.
+
+--- a/src/filters/fft.c
++++ b/src/filters/fft.c
+@@ -25,6 +25,9 @@
+ #include <string.h>
+ 
+ #include <fftw3.h>
++#ifdef _OPENMP
++#include <omp.h>
++#endif
+ 
+ #include "algos/statistics.h"
+ #include "core/gui_iface.h"
+@@ -53,6 +56,29 @@
+ 
+ static unsigned strategy = 0;
+ 
++#if defined (HAVE_FFTW3F_THREADS) && defined (_OPENMP)
++static void fftw_openmp_loop(void *(*work)(char *), char *jobdata, size_t elsize,
++		int njobs, void *data) {
++	/* Within a parallel region the cores are already busy: a nested one would start njobs threads
++	 * for each of its threads */
++#pragma omp parallel for num_threads(njobs) schedule(static, 1) if (!omp_in_parallel())
++	for (int i = 0; i < njobs; i++)
++		work(jobdata + elsize * i);
++}
++#endif
++
++void siril_fftw_init_threads(void) {
++#ifdef HAVE_FFTW3F_MULTITHREAD
++	fftwf_init_threads();
++#if defined (HAVE_FFTW3F_THREADS) && defined (_OPENMP)
++	/* FFTW built against pthreads while the rest of the program uses OpenMP: run its loops
++	 * on the OpenMP threads, or two pools compete for the same cores.
++	 * See https://www.fftw.org/fftw3_doc/Usage-of-Multi_002dthreaded-FFTW.html */
++	fftwf_threads_set_callback(fftw_openmp_loop, NULL);
++#endif
++#endif
++}
++
+ static void fft_to_spectra(fftwf_complex *frequency_repr, float *as, float *ps,
+ 		float *maxi, size_t nbdata) {
+ 	*maxi = 0.0;
+--- a/src/filters/fft.h
++++ b/src/filters/fft.h
+@@ -13,6 +13,9 @@
+ 	int retval;
+ };
+ 
++/* Start FFTW's threads, sharing the OpenMP pool. Call once, at startup */
++void siril_fftw_init_threads(void);
++
+ /* Core FFT computation used by both the hook and the old thread path */
+ int fft_compute_core(struct fft_data *args, fits *fit);
+ void free_fft_data(void *p);
+--- a/src/main.c
++++ b/src/main.c
+@@ -74,6 +74,7 @@
+ #include "core/siril_log.h"
+ #include "core/siril_networking.h"
+ #include "core/siril_update.h"
++#include "filters/fft.h"
+ #include "git-version.h"
+ #include "gui-gtk4/callbacks.h"
+ #include "gui-gtk4/file_browser.h"
+@@ -341,15 +342,7 @@
+ 	initialize_default_settings();	// com.pref
+ #ifdef HAVE_FFTW3F_MULTITHREAD
+ 	fprintf(stdout, _("Initializing FFTW multithreading support...\n"));
+-	fftwf_init_threads(); // Should really only be called once so do it at startup
+-#endif
+-#if defined (HAVE_FFTW3F_THREADS) && (_OPENMP)
+-	// If we are using FFTW built against pthreads but are using OpenMP for other aspects of the
+-	// program, replace the parallel loop to avoid competing threads.
+-	// See https://www.fftw.org/fftw3_doc/Usage-of-Multi_002dthreaded-FFTW.html
+-	void fftw_threads_set_callback(
+-		void (*parallel_loop)(void *(*work)(char *), char *jobdata, size_t elsize, int njobs,
+-		void *data), void *data);
++	siril_fftw_init_threads(); // Should really only be called once so do it at startup
+ #endif
+ 
+ #ifdef _OPENMP
+--- a/src/main-cli.c
++++ b/src/main-cli.c
+@@ -62,6 +62,7 @@
+ #include "core/siril_log.h"
+ #include "core/siril_networking.h"
+ #include "core/siril_update.h"
++#include "filters/fft.h"
+ #include "git-version.h"
+ #include "io/conversion.h"
+ #include "io/sequence.h"
+@@ -141,8 +142,8 @@
+ 	siril_log_debug("Initializing processing thread...\n");
+ 	processing_system_init();
+ 
+-#ifdef HAVE_FFTW3F_OMP
+-	fftwf_init_threads(); // Should really only be called once so do it at startup
++#ifdef HAVE_FFTW3F_MULTITHREAD
++	siril_fftw_init_threads(); // Should really only be called once so do it at startup
+ #endif
+ #ifdef _OPENMP
+ 	omp_set_max_active_levels(2);

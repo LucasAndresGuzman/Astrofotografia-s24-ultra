@@ -239,7 +239,7 @@ export const NITIDECES = {
 };
 
 /** Reducción de ruido (G5): preajustes de denoise (NL-Bayes), y «Más detalle» (DA3D). */
-const MAS_DETALLE = { detalle: { etiqueta: t('Más detalle (DA3D: unas 20 veces más lento)'), defecto: false } };
+const MAS_DETALLE = { detalle: { etiqueta: t('Más detalle (DA3D: 5 a 10 veces más lento)'), defecto: false } };
 export const RUIDOS = {
   no: { nombre: t('No'), parametros: {}, opciones: {} },
   suave: { nombre: t('Suave'), parametros: {}, opciones: MAS_DETALLE },

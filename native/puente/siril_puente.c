@@ -36,6 +36,7 @@
 #include "core/siril_language.h"
 #include "core/siril_log.h"
 #include "core/siril_networking.h"
+#include "filters/fft.h"
 #include "io/conversion.h"
 #include "io/sequence.h"
 
@@ -164,6 +165,7 @@ static void arrancar_siril(void) {
 	memset(com.layers_hist, 0, sizeof(com.layers_hist));
 	initialize_default_settings();
 	processing_system_init();
+	siril_fftw_init_threads();   /* parche 0020 */
 
 	initialize_sequence(&com.seq, TRUE);
 	if (checkinitfile())

@@ -1389,7 +1389,7 @@ async function flujoEdicion(pagina, pref, tema) {
     await pagina.$$eval('#editar-ruido-controles label', (l) => l.map((x) => x.textContent)),
     (await pagina.textContent('#editar-comandos')).split('\n')[0], await pagina.isHidden('#editar-progreso')],
   [[cd, 'load resultado', 'resample -maxdim=1024', 'bgnoise', 'denoise -mod=0.8', 'bgnoise', 'save edicion-base-4'],
-    'Queda el 31 % del ruido del fondo; 0,0 s en la vista previa.', ['Más detalle (DA3D: unas 20 veces más lento)'],
+    'Queda el 31 % del ruido del fondo; 0,0 s en la vista previa.', ['Más detalle (DA3D: 5 a 10 veces más lento)'],
     'denoise -mod=0.8', true], 'ruido: preajuste Media en la copia reducida, con el ruido que queda');
   await capturar(pagina, `${pref}-editar-ruido`, tema);
   await pagina.check('#editar-ruido-detalle');

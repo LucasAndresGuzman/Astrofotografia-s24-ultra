@@ -149,5 +149,5 @@ Capturas: `*-editar-ruido` en los 4 modos, con el motor simulado, que escribe lo
 ruido del motor wasm es igual que la de siril-cli, sola (G5a) y desde Editar (G5b).
 
 ## Pendiente
-- Ver por qué DA3D va 6 veces más lento en wasm (¿FFTW sin SIMD, planes por parche?). En una
-  foto de 12 MP, «Más detalle» puede pasar de 5 minutos.
+- ~~Ver por qué DA3D va 6 veces más lento en wasm.~~ Resuelto en H5: ver `h5-rendimiento.md`. Los
+  tiempos de DA3D de esta nota son los de antes.
