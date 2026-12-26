@@ -900,7 +900,7 @@ async function flujoAjustes(pagina, pref, tema) {
   const informe = await pagina.isVisible('#informe-texto') ? await pagina.textContent('#informe-texto')
     : await pagina.evaluate(() => navigator.clipboard.readText());
   const filas = informe.split('\n');
-  comprobar(filas[0] === 'COPILADOR · informe' && filas.some((l) => l.startsWith('Siril: ') && l.includes('1.5.0-simulado · motor: simulado')) &&
+  comprobar(filas[0] === 'ASTRO · informe' && filas.some((l) => l.startsWith('Siril: ') && l.includes('1.5.0-simulado · motor: simulado')) &&
     filas.some((l) => l.startsWith('Ajustes: 6 hilos · 90 % de memoria')) &&
     filas.some((l) => l.startsWith('Velocidad: ') && l.endsWith('· recomendado 6 de 8')) && filas.some((l) => l.startsWith('Último fallo')) &&
     !/Pléyades|M42_/.test(informe), `ajustes: datos para un informe (${filas.length} líneas, sin nombres de proyectos ni de fotos)`);

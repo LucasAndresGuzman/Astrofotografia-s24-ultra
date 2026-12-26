@@ -34,9 +34,9 @@ emcc -O2 -Wall -Wextra -Werror -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web \
 cat > "$S/index.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">
-<title>COPILADOR · apilado</title>
+<title>ASTRO · apilado</title>
 <meta http-equiv="refresh" content="0; url=app/">
-<a href="app/">COPILADOR · apilado</a>
+<a href="app/">ASTRO · apilado</a>
 HTML
 "$ROOT/tools/catalogos-web.sh" "$S/catalogos" > /dev/null
 touch "$S/.nojekyll"

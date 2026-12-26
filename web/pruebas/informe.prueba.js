@@ -17,7 +17,7 @@ const DATOS = {
 const casos = {
   'el texto, sin fallos y sin datos'() {
     const t = textoInforme({ ...DATOS, fallo: null }).split('\n');
-    igual([t.length, t[0], t[1], t[5], t.at(-1)], [10, 'COPILADOR · informe', 'Página: b57dbbb', 'RAM: 8 GB · núcleos: 8', 'Último fallo: ninguno'], 'con datos');
+    igual([t.length, t[0], t[1], t[5], t.at(-1)], [10, 'ASTRO · informe', 'Página: b57dbbb', 'RAM: 8 GB · núcleos: 8', 'Último fallo: ninguno'], 'con datos');
     const v = textoInforme({}).split('\n');
     igual([v[1], v[2], v[5]], ['Página: sin versión (no es el sitio publicado)', 'Siril: — · motor: sin arrancar · archivos: —',
       'RAM: el navegador no la dice · núcleos: —'], 'sin datos');
