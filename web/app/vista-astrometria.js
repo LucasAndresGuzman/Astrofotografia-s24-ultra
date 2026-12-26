@@ -11,6 +11,7 @@
 // leído del FITS que guarda Siril) queda en astrometria.json del proyecto, para las anotaciones
 // de G2c. El FITS resuelto (los mismos píxeles más el WCS en la cabecera) reemplaza a
 // resultado.fit, como hace Siril en el escritorio: así Editar puede correr pcc (G3b).
+import { APP } from './nombre.js';
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { CAMARAS, planResolver, pasoFinal, leerSolucion, leerWcs, textoCoordenadas } from './astrometria.js';
@@ -290,7 +291,7 @@ export function iniciarAstrometria(almacen) {
       return;
     }
     $('astrometria-nombre').textContent = ficha.nombre;
-    document.title = `Siril · ${t('astrometría')} ${ficha.nombre}`;
+    document.title = `${APP} · ${t('astrometría')} ${ficha.nombre}`;
     const resultado = await almacen.archivo(`proyectos/${id}/resultado.fit`).catch(() => null);
     if (gen !== generacion) return;
     if (!resultado) {

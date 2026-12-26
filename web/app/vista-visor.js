@@ -12,6 +12,7 @@
 // Con la astrometría resuelta (astrometria.json, G2b) dibuja encima, en un canvas del tamaño del
 // marco, las constelaciones, los objetos y las estrellas con nombre (anotaciones.js, G2c): las
 // líneas y las letras no cambian de grosor con el zoom y las etiquetas que se tapan no salen.
+import { APP } from './nombre.js';
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { cabeceraFits } from './clasificar.js';
@@ -314,7 +315,7 @@ export function iniciarVisor(almacen) {
       return;
     }
     $('visor-nombre').textContent = ficha.nombre;
-    document.title = `Siril · ${ficha.nombre}`;
+    document.title = `${APP} · ${ficha.nombre}`;
     const c = `proyectos/${nuevo}`;
     const jpg = await almacen.archivo(`${c}/vista.jpg`).catch(() => null);
     if (n !== generacion) return;

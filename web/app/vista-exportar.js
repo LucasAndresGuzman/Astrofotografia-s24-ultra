@@ -9,6 +9,7 @@
 //     toque, y preparar un TIFF de 50 MP tarda.
 //   - Si se cambia una opción, el archivo preparado deja de valer y se vuelve a preparar.
 //   - La galería del sistema llegará con la app (etapa D).
+import { APP } from './nombre.js';
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { FORMATOS, TAMANOS, exportacionPorDefecto, comandosExportar, origenReal, seEstira, tamanoSalida,
@@ -235,7 +236,7 @@ export function iniciarExportar(almacen) {
       return;
     }
     $('exportar-nombre').textContent = ficha.nombre;
-    document.title = `Siril · ${t('exportar')} ${ficha.nombre}`;
+    document.title = `${APP} · ${t('exportar')} ${ficha.nombre}`;
     const c = `proyectos/${id}`;
     const [lineal, editado] = await Promise.all([medidas(`${c}/resultado.fit`), almacen.existe(`${c}/editado.fit`)]);
     let ed = null;

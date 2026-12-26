@@ -6,6 +6,7 @@
 // y el botón Atrás del navegador o de Android vuelve a la anterior). Las vistas de los bloques
 // siguientes (proyectos, visor, edición…) solo tienen que añadir su <div> y, si necesitan
 // preparar algo al abrirse, registrarse con alAbrir().
+import { APP } from './nombre.js';
 import { t } from './idioma.js';
 
 const TITULOS = { proyectos: t('proyectos'), proyecto: t('proyecto'), procesar: t('procesado'), visor: t('visor'),
@@ -40,7 +41,7 @@ function mostrar() {
     else a.removeAttribute('aria-current');
   }
   document.getElementById('titulo-vista').textContent = TITULOS[actual] ?? actual;
-  document.title = `Siril · ${TITULOS[actual] ?? actual}`;
+  document.title = `${APP} · ${TITULOS[actual] ?? actual}`;
   document.documentElement.dataset.vista = actual;
   alAbrirVista.get(actual)?.();
 }

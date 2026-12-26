@@ -79,7 +79,16 @@ body { padding-bottom: calc(var(--nav-alto) + env(safe-area-inset-bottom)); }
 button.icono { min-height: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
 button.icono svg { width: 20px; height: 20px; fill: currentColor; }
 button.icono[aria-pressed="true"] { color: var(--acento); border-color: var(--acento); }
-h1 span { color: var(--tenue); font-weight: 400; }
+#titulo-vista { color: var(--tenue); font-weight: 400; }
+.cabecera h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cabecera .acciones { flex: none; }
+/* pantallas estrechas: el nombre de la app, pequeño, encima del de la sección (no cabe al lado) */
+@media (max-width: 839px) {
+  .cabecera h1 { font-size: 1.2rem; line-height: 1.2; }
+  .cabecera h1 > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .nombre-app { font-size: .68rem; line-height: 1.3; letter-spacing: .12em; color: var(--tenue); }
+  #titulo-vista { color: var(--texto); font-weight: 600; }
+}
 h2 { font-size: 1.05rem; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
 .paso {
   display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
@@ -514,9 +523,6 @@ dialog p { margin: 0 0 12px; }
 @media (max-width: 379px) {
   .visor-acciones { gap: 4px; }
   .visor-acciones .boton { padding-left: 10px; padding-right: 10px; }
-  /* el nombre de la pantalla se recorta antes que empujar los botones fuera (letras anchas) */
-  .cabecera h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cabecera .acciones { flex: none; }
 }
 
 /* Exportar (E12) */
@@ -717,7 +723,8 @@ div.aviso pre { white-space: pre-wrap; }
   .cabecera { display: grid; grid-template-columns: var(--mitades); gap: 0 var(--hueco); }
   .cabecera h1, .cabecera .acciones { grid-row: 1; grid-column: 1; }
   .cabecera .acciones { justify-self: end; }
-  #titulo-vista { display: none; }
+  .cabecera h1 > #titulo-vista { display: none; }
+  .nombre-app { font-size: inherit; letter-spacing: inherit; color: inherit; }
   .navegacion { grid-row: 1; grid-column: 2; margin-left: 0; }
   .navegacion a { padding-left: 8px; padding-right: 8px; }
   .vista:is([data-vista="proyecto"], [data-vista="procesar"], [data-vista="apilar"], [data-vista="astrometria"], [data-vista="consola"], [data-vista="editar"]) { max-width: none; margin: 0; column-gap: var(--hueco); }

@@ -35,6 +35,7 @@
 // anteriores (PilaAjustes de historial.js): cada cambio terminado es un paso. Para que deshacer un
 // cambio lento (nitidez, ruido, PCC) no lo recalcule, las copias reducidas ya preparadas se
 // guardan (las MAX_COPIAS últimas, edicion-base.fit, edicion-base-2.fit…) con su clave.
+import { APP } from './nombre.js';
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { PASOS, pasoPorDefecto, comandosEdicion, comandosCalibracion, comandosNitidez, comandosLimpieza, puntosNecesarios, ajustarGht, resumirEdicion, puntosCurva, splineCurva, aValor, aPosicion } from './edicion.js';
@@ -981,7 +982,7 @@ export function iniciarEditar(almacen) {
       return;
     }
     $('editar-nombre').textContent = ficha.nombre;
-    document.title = `Siril · ${t('editar')} ${ficha.nombre}`;
+    document.title = `${APP} · ${t('editar')} ${ficha.nombre}`;
     const hay = await almacen.existe(`proyectos/${id}/resultado.fit`);
     let guardado = null;
     try { guardado = JSON.parse(await almacen.leerTexto(`proyectos/${id}/edicion.json`)); } catch { /* sin edición */ }

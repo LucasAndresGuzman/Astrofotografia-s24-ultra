@@ -8,6 +8,7 @@
 // JavaScript sin capturar). Sin datos personales: ni nombres de proyectos ni de archivos.
 // textoInforme() no usa el DOM, para probarlo en Node.
 import { leerAjustes, resumirAjustes, describirLimite, limiteEfectivo } from './ajustes.js';
+import { APP } from './nombre.js';
 import { idioma } from './idioma.js';
 import { leerMedida, textoMedida } from './velocidad.js';
 
@@ -32,7 +33,7 @@ const hora = (d) => d.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 /** El texto del informe, de los datos ya reunidos. */
 export function textoInforme(d) {
   const l = [
-    'Siril web · informe',
+    `${APP} · informe`,
     `Página: ${d.pagina ?? 'sin versión (no es el sitio publicado)'}`,
     `Siril: ${d.siril ?? '—'} · motor: ${d.motor ?? 'sin arrancar'} · archivos: ${d.almacenamiento ?? '—'}`,
     `Navegador: ${d.navegador ?? '—'}`,

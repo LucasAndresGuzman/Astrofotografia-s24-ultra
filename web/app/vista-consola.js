@@ -10,6 +10,7 @@
 //   - Los scripts guardados están en scripts/ (OPFS); lo que se escribe, en localStorage.
 //   - Si un script deja resultado.fit, se prepara vista.jpg: el visor y Editar lo ven como si
 //     viniera de «Procesar».
+import { APP } from './nombre.js';
 import { Proyectos } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual, ir } from './vistas.js';
 import { leerScript, revisarScript, problema, partirLinea, buscarComando, completar, prefijoComun, Historial, leerAjustesSiril,
@@ -593,7 +594,7 @@ export function iniciarConsola(almacen) {
     $('consola-volver').href = id ? `#/proyecto/${encodeURIComponent(id)}` : '#/proyectos';
     $('consola-volver').textContent = id ? t('‹ Proyecto') : t('‹ Proyectos');
     if (pedido && !p) escribir(t('Ese proyecto ya no existe.'), 'red');
-    if (id) document.title = `Siril · ${nombreProyecto}`;
+    if (id) document.title = `${APP} · ${nombreProyecto}`;
     await Promise.all([pintarAbrir(), mirarArchivos()]);
     pintarAyuda($('consola-ayuda'), lineaDelCursor());
     sugerir();

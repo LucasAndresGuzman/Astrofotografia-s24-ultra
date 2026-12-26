@@ -11,6 +11,7 @@
 //   1. elegir o soltar fotos (o carpetas: se entra en ellas); cada tanda se suma a la revisión
 //   2. revisión: cada foto con el tipo que propone clasificar.js y por qué; se puede cambiar
 //   3. copiar al proyecto con progreso y Cancelar; las que ya estaban se saltan
+import { APP } from './nombre.js';
 import { Proyectos, TIPOS, EXTENSIONES } from './proyectos.js';
 import { clasificar, archivosSoltados, rutaDe } from './clasificar.js';
 import { alAbrir, vistaActual, parametroVista } from './vistas.js';
@@ -79,7 +80,7 @@ export function iniciarProyecto(almacen) {
       Object.assign($('ir-exportar'), { href: `#/exportar/${encodeURIComponent(id)}`, hidden: !hayResultado });
       Object.assign($('ir-astrometria'), { href: `#/astrometria/${encodeURIComponent(id)}`, hidden: !hayResultado });
       Object.assign($('ir-consola'), { href: `#/consola/${encodeURIComponent(id)}`, hidden: false });
-      document.title = `Siril · ${p.nombre}`;
+      document.title = `${APP} · ${p.nombre}`;
       pintarTomas(p, listas);
     } catch (e) {
       if (gen !== generacion) return;

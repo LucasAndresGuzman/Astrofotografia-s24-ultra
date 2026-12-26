@@ -11,6 +11,7 @@
 // En el proyecto quedan resultado.fit (lineal, 32 o 16 bits), vista.jpg (estirada) y masters/;
 // los intermedios (process/) se borran al terminar bien, salvo que los ajustes digan otra cosa.
 // Los ajustes (E13: hilos, memoria, resolución, bits) entran en el paso «Preparar» del script.
+import { APP } from './nombre.js';
 import { Proyectos, TIPOS } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { generarScript } from './script-siril.js';
@@ -212,7 +213,7 @@ export function iniciarProcesar(almacen) {
       $('procesar-nombre').textContent = f.nombre;
       const bytes = (await Promise.all(TIPOS.map((t) => repo.tomas(id, t.clave)))).flat().reduce((s, x) => s + x.tamaño, 0);
       $('procesar-tomas').textContent = `${TIPOS.map((t) => `${f.recuento[t.clave]} ${PLURAL[t.clave]}`).join(' · ')} · ${tamañoLegible(bytes)}`;
-      document.title = `Siril · ${tr('procesar')} ${f.nombre}`;
+      document.title = `${APP} · ${tr('procesar')} ${f.nombre}`;
       if (trabajo?.id === id && trabajo.estado === 'en-curso') {
         // en curso: se ve tal cual (plan y cámara son los del trabajo)
         ({ camara, plan, deducida, ajustes } = trabajo);
