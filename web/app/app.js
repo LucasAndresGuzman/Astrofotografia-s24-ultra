@@ -17,6 +17,7 @@ import { iniciarVisor } from './vista-visor.js';
 import { iniciarEditar } from './vista-editar.js';
 import { iniciarExportar } from './vista-exportar.js';
 import { iniciarAjustes } from './vista-ajustes.js';
+import { iniciarVelocidad } from './vista-velocidad.js';
 import { iniciarCatalogos } from './vista-catalogos.js';
 import { iniciarAstrometria } from './vista-astrometria.js';
 import { iniciarConsola } from './vista-consola.js';
@@ -340,8 +341,9 @@ async function arrancar() {
   iniciarVistas();
   // alAbrir guarda una función por vista: la tarjeta de procesado (E13) y los datos del motor
   const abrirAjustes = iniciarAjustes();
+  const abrirVelocidad = iniciarVelocidad();   // tarjeta «Velocidad» (H5b)
   let abrirCatalogos = null;   // tarjeta de catálogos (G1b): necesita el almacén
-  alAbrir('ajustes', () => { abrirAjustes(); datosMotor(); abrirCatalogos?.(); });
+  alAbrir('ajustes', () => { abrirAjustes(); abrirVelocidad(); datosMotor(); abrirCatalogos?.(); });
   enlazar();
   actualizarBotones();
   // en GitHub Pages, el service worker pone el aislamiento que necesitan los hilos (W12);

@@ -2,8 +2,8 @@
 
 **Hecho cuando:** tiempos antes y después documentados.
 - **H5a, el motor:** ✅ apilar y «Más detalle» van varias veces más rápido en el navegador.
-- **H5b, los hilos en el teléfono:** pendiente 👤. Cuántos hilos conviene usar en el Galaxy solo se
-  puede medir en el Galaxy.
+- **H5b, los hilos en el teléfono:** la herramienta para medirlo está hecha (Ajustes → Velocidad).
+  Falta la medida en el Galaxy 👤.
 
 ## Antes y después
 
@@ -66,6 +66,40 @@ El resultado apilado es idéntico, bit a bit, al de antes. Y sigue siendo igual 
 El texto de la casilla pasa de «unas 20 veces más lento» a «5 a 10 veces»: casi 12 la primera vez, 6 en
 la vista previa y 5 con el motor ya en marcha.
 
+## H5b: Ajustes → Velocidad (2026-12-26)
+
+El navegador no deja elegir en qué núcleo corre cada hilo; lo único que se puede ajustar es cuántos
+hay. El S24 Ultra tiene 6 núcleos grandes y 2 pequeños, y un bucle repartido entre todos espera al
+hilo que cayó en un núcleo pequeño: puede que 6 hilos vayan mejor que 8. Solo se sabe midiendo ahí.
+
+La tarjeta alinea y apila 10 de las tomas de ejemplo (1200×800, color), con el script de siempre:
+- **Qué prueba:** con 8 núcleos, 8, 7, 6, 4 y 2 hilos.
+- **Orden:** una vuelta de calentamiento que no cuenta; después, de más a menos hilos y de menos a
+  más. El teléfono se calienta y va frenando; así el freno se reparte entre todos.
+- **De cero cada vez:** borra `process/`, porque Siril guarda ahí las estrellas ya detectadas.
+- **Recomendación:** el más rápido. Si otro con menos hilos queda a menos del 5 %, ese: tarda igual
+  y trabaja menos.
+- **«Usar N hilos»** cambia el ajuste. No se cambia nada solo.
+- Pide que la pantalla siga encendida. Si aun así la página se oculta, para y lo dice: Android
+  frena lo que está en segundo plano y la medida no valdría.
+
+En la máquina de la nube (4 núcleos), dos medidas seguidas, en segundos:
+
+| hilos | primera | segunda |
+|---|---|---|
+| 4 | 1,67 | 1,58 |
+| 3 | 1,75 | 1,82 |
+| 2 | 2,15 | 1,98 |
+| 1 | 3,78 | 3,29 |
+
+La primera recomendó 3 hilos y la segunda, 4: entre los dos casi no hay diferencia y el margen del
+5 % cae a un lado o al otro. Con diferencias así da igual cuál se elija.
+
+Límites: las tomas son pequeñas; con fotos de 12 MP o más pesa más la memoria y el número ideal
+podría ser otro. Solo mide alinear y apilar, no Editar.
+
+`test-velocidad-web.sh` lo prueba con el motor real en el sitio publicable; está en CI.
+
 ## Lo que se probó y no sirvió
 
 | idea | resultado |
@@ -77,10 +111,10 @@ la vista previa y 5 con el motor ya en marcha.
 
 ## Pendiente
 
-- **H5b** 👤: un botón en Ajustes que mida la velocidad con varios números de hilos, usando las tomas
-  de ejemplo, y proponga el mejor. El navegador no deja elegir en qué núcleos corre cada hilo; lo
-  único que se puede ajustar es cuántos hay. El S24 Ultra tiene 6 núcleos grandes y 2 pequeños:
-  quizá 6 hilos vayan mejor que 8.
+- 👤 **Medir en el Galaxy** y anotar aquí el resultado (Ajustes → Velocidad → Medir, y luego
+  Motor → Copiar datos para un informe).
+- Editar usa los hilos que tenga el motor: todos al abrir la página, o los del último procesado.
+  Si en el Galaxy la diferencia es clara, aplicar el ajuste también ahí.
 - `rl` (Richardson-Lucy) apenas mejora con más hilos: se va en repartir FFT muy cortas.
 - Fotos grandes: el límite de la prueba fue el disco que Chromium da a una ventana privada (con 6
   JPEG de 12 MP ya se llena), no la memoria.

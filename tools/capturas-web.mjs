@@ -893,6 +893,7 @@ async function flujoAjustes(pagina, pref, tema) {
   await pagina.click('#ajustes-defecto');
   igualTexto([await pagina.textContent('#ajustes-resumen'), await pagina.isChecked('#ajustes-borrar')],
     ['Próximo procesado: 8 hilos · 90 % de memoria · resolución completa · 32 bits.', true], 'ajustes: valores por defecto');
+  await flujoVelocidad(pagina, pref, tema);
   // datos para un informe (E16): al portapapeles o, sin permiso, a la vista
   await pagina.click('#copiar-informe');
   await pagina.waitForSelector('#informe-estado:not([hidden])');
@@ -900,8 +901,46 @@ async function flujoAjustes(pagina, pref, tema) {
     : await pagina.evaluate(() => navigator.clipboard.readText());
   const filas = informe.split('\n');
   comprobar(filas[0] === 'Siril web · informe' && filas.some((l) => l.startsWith('Siril: ') && l.includes('1.5.0-simulado · motor: simulado')) &&
-    filas.some((l) => l.startsWith('Ajustes: 8 hilos · 90 % de memoria')) && filas.some((l) => l.startsWith('Último fallo')) &&
+    filas.some((l) => l.startsWith('Ajustes: 6 hilos · 90 % de memoria')) &&
+    filas.some((l) => l.startsWith('Velocidad: ') && l.endsWith('· recomendado 6 de 8')) && filas.some((l) => l.startsWith('Último fallo')) &&
     !/Pléyades|M42_/.test(informe), `ajustes: datos para un informe (${filas.length} líneas, sin nombres de proyectos ni de fotos)`);
+  // como al principio, para lo que sigue
+  await pagina.evaluate(() => localStorage.removeItem('siril-velocidad'));
+  await pagina.click('#ajustes-defecto');
+  comprobar(await pagina.isHidden('#velocidad-resultado'), 'velocidad: sin la medida guardada no hay resultado');
+}
+
+// ── Velocidad (H5b): medir los hilos. El generador de tomas de ejemplo solo está en el sitio
+// publicado: aquí, uno falso (con el motor real, en tools/test-velocidad-web.sh) ─────────
+async function flujoVelocidad(pagina, pref, tema) {
+  await pagina.route('**/ejemplo/escena.txt', (r) => r.fulfill({ contentType: 'text/plain', body: `4 4 0 1\n0\n0\n20\n${'0 0 0\n'.repeat(20)}` }));
+  await pagina.route('**/ejemplo/generar-tomas.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export default async () => {
+    let n = 0;
+    return { callMain: () => 0, FS: { writeFile: (_, t) => { n = Number(t.trim().split('\\n')[3]); }, mkdir() {}, unlink() {}, readFile: () => new Uint8Array(8),
+      readdir: () => ['.', '..', ...Array.from({ length: n }, (_, i) => 'light_' + String(i + 1).padStart(3, '0') + '.fits')] } };
+  };` }));
+  igualTexto([await pagina.textContent('#velocidad-medir'), await pagina.isDisabled('#velocidad-medir'), await pagina.isHidden('#velocidad-resultado')],
+    ['Medir', false, true], 'velocidad: sin medir');
+  // a mitad: progreso; y cancelar lo deja como estaba
+  await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; window.frenado = SirilSimulado.pausarEn(/^setcpu 7/); });
+  await pagina.click('#velocidad-medir');
+  await pagina.evaluate(() => window.frenado);
+  igualTexto([await pagina.textContent('#velocidad-texto'), await pagina.isHidden('#velocidad-medir')], ['Midiendo con 7 hilos: 2 de 10', true], 'velocidad: midiendo');
+  await capturar(pagina, `${pref}-ajustes-velocidad-midiendo`, tema);
+  await pagina.click('#velocidad-cancelar');
+  await pagina.waitForSelector('#velocidad-medir:not([hidden]):not([disabled])');
+  igualTexto([await pagina.textContent('#velocidad-aviso'), await pagina.isHidden('#velocidad-resultado'), await pagina.evaluate(() => SirilSimulado.lineas.at(-1))],
+    ['Medida cancelada.', true, 'setcpu 8'], 'velocidad: cancelada');
+  // entera: 6 hilos
+  await pagina.click('#velocidad-medir');
+  await pagina.waitForSelector('#velocidad-resultado:not([hidden])');
+  igualTexto([await pagina.$$eval('#velocidad-filas tr', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ').trim())), await pagina.textContent('#velocidad-conclusion'),
+    await pagina.textContent('#velocidad-usar')],
+  [['8 hilos 3,7 s', '7 hilos 3,4 s', '6 hilos 3,0 s', '4 hilos 3,9 s', '2 hilos 6,7 s'], 'Lo mejor: 6 hilos, 3,0 s. Con todos (8) tarda 3,7 s.', 'Usar 6 hilos'], 'velocidad: medida');
+  await capturar(pagina, `${pref}-ajustes-velocidad`, tema);
+  await pagina.click('#velocidad-usar');
+  igualTexto([await pagina.textContent('#ajustes-hilos-valor'), await pagina.isHidden('#velocidad-usar'), await pagina.isVisible('#velocidad-puesto')],
+    ['6', true, true], 'velocidad: usar 6 hilos cambia el ajuste');
 }
 
 // ── Catálogos de estrellas (G1b): la tarjeta de Ajustes con los catálogos falsos de

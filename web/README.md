@@ -55,6 +55,10 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     los convierte en opciones del script: `setcpu`, `setmem`, `set16bits`/`set32bits` en el paso
     «Preparar» y `seqresample` antes de alinear. La pantalla de procesado los resume con un
     enlace para cambiarlos.
+  - Velocidad (H5b): tarjeta **Ajustes → Velocidad** (`vista-velocidad.js`). `velocidad.js` (sin
+    DOM) alinea y apila 10 tomas de ejemplo con varios números de hilos, dos veces cada uno (de
+    más a menos y de menos a más), y recomienda el más rápido; si otro con menos hilos queda a
+    menos del 5 %, ese. La última medida queda en `localStorage` y va en el informe.
   - Memoria (E14): límite de memoria del motor (automático, la cuarta parte de la RAM que dice
     `navigator.deviceMemory`, o 1, 2 o 3 GB) en la misma tarjeta. `app.js` lo pasa al motor
     (`motor.limitarMemoria`) al arrancar y al cambiar los ajustes, y antes de cada procesado le

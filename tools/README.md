@@ -131,6 +131,12 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   después (hilos, `get core.mem_ratio`, `get core.force_16bit`), el FITS (240×160, 16 bits) y
   que `process/` sigue en OPFS. Contraprueba con los valores por defecto (todos los hilos, 0,9,
   480×320 a 32 bits, sin `process/`). Resultados en `build/prueba-ajustes/`.
+- `test-velocidad-web.sh` + `test-velocidad-web.mjs` (H5b): la tarjeta «Velocidad» de Ajustes con
+  el motor wasm real, en el sitio tal como se publica (de ahí salen las tomas de ejemplo). Mide y
+  comprueba el orden de los `setcpu`, una fila por número de hilos y que con el mínimo tarda más
+  que con todos; que «Usar…» cambia el ajuste, que la medida sigue al recargar y va en el
+  informe; y que cancelar u ocultar la página a mitad lo deja todo como estaba. Unos 70 s;
+  resultados en `build/prueba-velocidad/`.
 - `test-beta-web.sh` + `test-beta-web.mjs` (E16): prueba integral de la beta. Recorre, en el
   sitio tal como se publica (`montar-web.sh`, en subcarpeta y sin cabeceras) y con el motor
   real, lo que hará el usuario con fotos de móvil: crear el proyecto, importar, procesar con

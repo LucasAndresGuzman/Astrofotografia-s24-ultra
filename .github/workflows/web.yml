@@ -160,6 +160,9 @@ jobs:
       - name: Ajustes de procesado con el motor real; los valores llegan a Siril (E13)
         run: tools/test-ajustes-web.sh
 
+      - name: Medir los hilos en Ajustes con el motor real, en el sitio publicable (H5b)
+        run: tools/test-velocidad-web.sh
+
       - name: Liberar disco para la prueba de memoria (unos 7 GB)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup

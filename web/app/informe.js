@@ -3,12 +3,13 @@
 //
 // «Copiar datos para un informe» (Ajustes → Motor) copia en el portapapeles un texto corto con
 // lo que hace falta para reproducir un fallo: la versión de la página (el commit que pone
-// tools/montar-web.sh en el sitio publicado) y de Siril, el navegador, la pantalla, la RAM, el disco del navegador, los ajustes
-// y el último fallo que vio la persona (lo anotan pintarFallo, los avisos y los errores de
+// tools/montar-web.sh en el sitio publicado) y de Siril, el navegador, la pantalla, la RAM, el disco del navegador, los ajustes,
+// la última medida de velocidad (H5b) y el último fallo que vio la persona (lo anotan pintarFallo, los avisos y los errores de
 // JavaScript sin capturar). Sin datos personales: ni nombres de proyectos ni de archivos.
 // textoInforme() no usa el DOM, para probarlo en Node.
 import { leerAjustes, resumirAjustes, describirLimite, limiteEfectivo } from './ajustes.js';
 import { idioma } from './idioma.js';
+import { leerMedida, textoMedida } from './velocidad.js';
 
 let ultimo = null;
 
@@ -39,6 +40,7 @@ export function textoInforme(d) {
     `RAM: ${d.ram ? `${d.ram} GB` : 'el navegador no la dice'} · núcleos: ${d.nucleos ?? '—'}`,
     `Disco del navegador: ${d.disco ?? '—'}`,
     `Ajustes: ${d.ajustes ?? '—'}`,
+    ...(d.velocidad ? [`Velocidad: ${d.velocidad}`] : []),
     `Vista: ${d.vista ?? '—'}`,
   ];
   if (!d.fallo) l.push('Último fallo: ninguno');
@@ -59,6 +61,7 @@ export async function reunirInforme({ motor = null, doc = globalThis.document } 
     disco = `${MB(e.usage)} usados de ${MB(e.quota)}`;
   } catch { /* sin estimación */ }
   const a = leerAjustes();
+  const medida = leerMedida(motor?.hilosMaximos ?? null);
   // la vista, sin el identificador del proyecto
   const vista = (globalThis.location?.hash || '#/').split('/').slice(0, 2).join('/');
   return {
@@ -73,6 +76,7 @@ export async function reunirInforme({ motor = null, doc = globalThis.document } 
     nucleos: nav.hardwareConcurrency,
     disco,
     ajustes: `${resumirAjustes(a, motor?.hilosMaximos ?? null)} · límite ${describirLimite(limiteEfectivo(a))}`,
+    velocidad: medida ? textoMedida(medida) : null,
     vista,
     fallo: ultimo,
   };

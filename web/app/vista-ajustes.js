@@ -4,7 +4,7 @@
 // iniciarAjustes() devuelve la función que app.js llama al abrir la vista.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { AJUSTES_DEFECTO, MEMORIA, guardarAjustes, leerAjustes, resumirAjustes, pintarResumen, limiteEfectivo,
-  describirLimite } from './ajustes.js';
+  describirLimite, alCambiarAjustes } from './ajustes.js';
 import { vistaActual } from './vistas.js';
 import { t, idiomaElegido, guardarIdioma } from './idioma.js';
 import { motorActual, alCambiar } from './motor-compartido.js';
@@ -63,6 +63,8 @@ export function iniciarAjustes() {
     });
   }
   alCambiar(() => { if (vistaActual() === 'ajustes') pintar(); });
+  // los hilos también los cambia la tarjeta «Velocidad» (H5b)
+  alCambiarAjustes((o) => { a = o; pintar(); });
   pintar();
   // app.js la llama al abrir la vista (junto con los datos del motor)
   return () => { a = leerAjustes(); pintar(); };

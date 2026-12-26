@@ -544,6 +544,16 @@ dialog p { margin: 0 0 12px; }
 .resumen-ajustes { margin-top: 16px; color: var(--texto); }
 .sin-corte { white-space: nowrap; }
 #procesar-ir-ajustes { color: var(--acento); }
+/* Velocidad (H5b): una fila por número de hilos, con barra */
+.velocidad { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: .9rem; }
+.velocidad th { width: 1%; font-weight: 400; text-align: left; white-space: nowrap; }
+.velocidad :is(th, td) { padding: 6px 0; }
+.velocidad .medida { padding: 0 12px; }
+.velocidad .medida > div { height: 10px; border-radius: 99px; background: var(--tenue); }
+.velocidad .cifra { width: 1%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.velocidad .mejor { color: var(--texto); font-weight: 600; }
+.velocidad .mejor th { font-weight: 600; }
+.velocidad .mejor .medida > div { background: var(--acento); }
 
 /* Fallos explicados (E15): qué pasó y qué hacer, entre el título y el detalle de Siril. Los
    avisos con partes (div) no respetan los saltos del HTML; los de solo texto (p) sí. */

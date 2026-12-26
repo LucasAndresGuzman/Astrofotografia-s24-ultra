@@ -704,7 +704,7 @@
       <input id="ajustes-hilos" type="range" min="1" max="16" step="1" disabled>
     </div>
     <p class="nota">Menos hilos: el móvil se calienta menos y queda libre para otras cosas, pero
-      tarda más.</p>
+      suele tardar más.</p>
     <div class="deslizador">
       <label for="ajustes-memoria">Memoria para apilar</label><output id="ajustes-memoria-valor" for="ajustes-memoria"></output>
       <input id="ajustes-memoria" type="range" min="0.1" max="0.9" step="0.05">
@@ -751,6 +751,31 @@
     <p id="ajustes-resumen" class="nota resumen-ajustes"></p>
     <div class="botones">
       <button id="ajustes-defecto" type="button">Valores por defecto</button>
+    </div>
+  </section>
+
+  <section id="ajustes-velocidad" class="tarjeta" aria-labelledby="t-velocidad">
+    <h2 id="t-velocidad">Velocidad</h2>
+    <p class="nota">¿Con cuántos hilos va mejor Siril aquí? Alinea y apila unas tomas de ejemplo con
+      distintos hilos y mira cuánto tarda. Dura alrededor de un minuto: cierra otras apps, quita el
+      ahorro de batería y no salgas de esta página.</p>
+    <div id="velocidad-resultado" hidden>
+      <table class="velocidad" aria-label="Tiempo de alinear y apilar según los hilos">
+        <tbody id="velocidad-filas"></tbody>
+      </table>
+      <p id="velocidad-conclusion" class="nota resumen-ajustes"></p>
+      <p id="velocidad-puesto" class="nota">Es lo que tienes elegido.</p>
+      <p class="nota">La medida va también en los datos para un informe (Ajustes → Motor).</p>
+    </div>
+    <div id="velocidad-progreso" class="progreso" role="status" hidden>
+      <div class="barra"><div id="velocidad-barra"></div></div>
+      <span id="velocidad-texto" class="texto-progreso"></span>
+      <div class="botones"><button id="velocidad-cancelar" type="button">Cancelar</button></div>
+    </div>
+    <p id="velocidad-aviso" class="nota aviso-suave" role="status" hidden></p>
+    <div class="botones">
+      <button id="velocidad-usar" class="primario" type="button" hidden></button>
+      <button id="velocidad-medir" type="button" disabled>Medir</button>
     </div>
   </section>
 

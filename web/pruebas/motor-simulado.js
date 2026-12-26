@@ -131,6 +131,7 @@
     alCaido = null;
     #archivos = new Map();   // ruta absoluta → datos
     #fotos = 0;
+    #hilos = 8;    // del último setcpu: de él sale lo que «tardan» register y stack (H5b)
     #dir = this.carpeta;
     #brillo = 1;   // del último estirado desde el último load (E10)
 
@@ -155,6 +156,7 @@
       const reg = [this.#registro(`> ${linea}`, 'green')];
       const [orden, ...args] = linea.split(' ');
       if (orden === 'cd') this.#dir = unir(this.#dir, args[0]);
+      if (orden === 'setcpu') this.#hilos = Number(args[0]);
       if (orden === 'convert') {
         this.#fotos = [...this.#archivos.keys()].filter((k) => k.startsWith(`${this.#dir}/`)).length + await contarOpfs(this.#dir);
       }
@@ -246,7 +248,9 @@
         if (args[0] === 'exportar') await escribirOpfs(r, this.#archivos.get(r));
       }
       this.alProgreso?.({ tipo: 'progreso', fraccion: 1, texto: `${orden}: hecho` });
-      return { estado: 'ok', codigo: 0, registro: reg };
+      // como un móvil con 6 núcleos grandes y 2 pequeños: 6 hilos es lo más rápido
+      const ms = { register: 0.3, stack: 0.7 }[orden] * ({ 8: 3650, 7: 3420, 6: 2980, 4: 3890, 2: 6700 }[this.#hilos] ?? 5000) || 1;
+      return { estado: 'ok', codigo: 0, ms, registro: reg };
     }
 
     async script(texto) {
