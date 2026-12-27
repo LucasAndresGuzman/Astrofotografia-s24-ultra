@@ -12,6 +12,7 @@
   // tema antes de pintar (E1), para que el modo rojo no deje ver un destello del oscuro
   try { const t = localStorage.getItem('siril-tema'); if (t === 'rojo') document.documentElement.dataset.tema = t; } catch {}
 </script>
+<link rel="icon" type="image/svg+xml" href="icono.svg">
 <link rel="stylesheet" href="app.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -863,6 +864,15 @@
       <a id="acerca-cambios" class="boton" href="https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra/tree/main/native/patches" target="_blank" rel="noopener">Cambios sobre Siril</a>
     </div>
     <p class="nota">Si usas los resultados en un trabajo científico, cita a Siril: <a href="https://doi.org/10.21105/joss.07242" target="_blank" rel="noopener" translate="no">doi.org/10.21105/joss.07242</a></p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-acerca-privacidad">
+    <h2 id="t-acerca-privacidad">Privacidad</h2>
+    <p>Tus fotos no salen de este dispositivo: se guardan y se procesan en el navegador. Sin cuentas, sin
+      publicidad y sin seguimiento.</p>
+    <div class="botones">
+      <a class="boton" href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>
+    </div>
   </section>
 
   <section class="tarjeta" aria-labelledby="t-acerca-licencias">

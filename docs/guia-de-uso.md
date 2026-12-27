@@ -17,8 +17,8 @@ Está pensada para Chrome en el Galaxy S24 Ultra, y también va en tabletas y or
 
 ## Probarla sin fotos
 
-En la pestaña **Apilar**, pulsa **Probar con 20 tomas de ejemplo** (descarga 230 MB: mejor con
-wifi) y después **Apilar**. Esa pestaña sirve para una prueba rápida. Para guardar el trabajo y
+En la pestaña **Apilar**, pulsa **Probar con 20 tomas de ejemplo** (la app
+fabrica esas fotos en el momento: ocupan 230 MB, pero no se descargan) y después **Apilar**. Esa pestaña sirve para una prueba rápida. Para guardar el trabajo y
 editarlo, usa un proyecto.
 
 ## 1. Hacer las fotos

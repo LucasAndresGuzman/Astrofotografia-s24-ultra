@@ -18,4 +18,6 @@ python3 -I "$ROOT/tools/comandos-siril.py" --comprobar
 python3 -I "$ROOT/tools/licencias.py" --comprobar
 # y la guía de uso (I5): botones, capturas y enlaces que existen
 node "$ROOT/tools/comprobar-guia.mjs"
+# y la ficha de tienda y la política de privacidad (I3)
+python3 -I "$ROOT/tools/comprobar-tienda.py"
 node "$ROOT/tools/test-proyectos.mjs" "http://127.0.0.1:$PUERTO"

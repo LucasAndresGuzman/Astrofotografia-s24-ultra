@@ -649,8 +649,8 @@ div.aviso pre { white-space: pre-wrap; }
   .editor-script, .consola .registro pre { height: clamp(180px, calc(100dvh - 430px), 720px); }
 
   /* Acerca de: la app y Siril a la izquierda, las licencias a la derecha */
-  .vista[data-vista="acerca"] { grid-template-columns: var(--mitades, minmax(0, 1fr) minmax(0, 1fr)); grid-template-rows: auto 1fr; max-width: 1280px; margin: 0 auto; }
-  .vista[data-vista="acerca"] > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+  .vista[data-vista="acerca"] { grid-template-columns: var(--mitades, minmax(0, 1fr) minmax(0, 1fr)); grid-template-rows: auto auto 1fr; max-width: 1280px; margin: 0 auto; }
+  .vista[data-vista="acerca"] > :nth-child(4) { grid-column: 2; grid-row: 1 / span 3; }
 
   /* Ajustes: tarjetas en columnas, cada una entera */
   .vista[data-vista="ajustes"] { display: block; columns: 2; column-gap: 14px; }

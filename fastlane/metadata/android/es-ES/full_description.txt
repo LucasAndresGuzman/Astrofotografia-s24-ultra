@@ -1,0 +1,33 @@
+Una sola foto del cielo nocturno sale con mucho ruido. ASTRO alinea varias por las estrellas y las junta en una: el ruido baja y aparece lo que antes no se veía.
+
+Todo ocurre en tu dispositivo. Las fotos no se suben a ningún sitio.
+
+APILAR
+• Fotos JPEG y RAW (DNG) del móvil, y FITS o TIFF de cámaras de astronomía.
+• Tomas de calibración opcionales: oscuras, planas y bias.
+• Pensada para el Galaxy S24 Ultra: puedes reducir las fotos de 50 y 200 MP y limitar la memoria.
+
+EDITAR
+• Quitar el resplandor de la ciudad y de la Luna.
+• Reducir el ruido y afinar las estrellas.
+• Estirado, color y curvas, con vista previa y deshacer.
+• Ajustar solo la zona que pintes, con el dedo o el S Pen.
+
+RECONOCER EL CIELO
+• Averigua qué parte del cielo es y escribe encima constelaciones, objetos y estrellas.
+• Corrige el color comparando tus estrellas con un catálogo.
+• Los catálogos se descargan una vez (39 MB) y después no hace falta conexión para usarlos.
+
+EXPORTAR
+• JPG para compartir; PNG, TIFF o FITS para seguir en otro programa.
+
+EN EL CAMPO
+• Modo rojo nocturno, para no perder la adaptación de los ojos a la oscuridad.
+
+QUÉ NECESITAS
+Un trípode y al menos 2 fotos del mismo trozo de cielo; con 15 o 30 se nota mucho más.
+
+SOFTWARE LIBRE
+Licencia GPL-3.0 o posterior, sin anuncios, sin cuentas y sin seguimiento. El procesado lo hace Siril, del equipo free-astro. ASTRO es una adaptación independiente, no una versión oficial de Siril, y no tiene relación con Samsung.
+
+Código: https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra

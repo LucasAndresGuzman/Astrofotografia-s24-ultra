@@ -36,6 +36,7 @@ En desarrollo, por bloques de 30 minutos. Ver [PROGRESO.md](PROGRESO.md) y el
 | `android/` | Proyecto Gradle de la app (módulos `app` y `core`) |
 | `tools/` | Scripts auxiliares: datos de prueba, prueba en el teléfono vía `adb` |
 | `data/` | Datos de prueba pequeños y resultados de referencia |
+| `fastlane/` | Ficha de tienda: textos, icono y capturas (ver [docs/tienda.md](docs/tienda.md)) |
 | `docs/` | Guía de uso, plan, decisiones de arquitectura (`adr/`) y notas técnicas |
 
 El código de Siril no se modifica dentro del submódulo: todos los cambios viven en

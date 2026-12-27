@@ -1,0 +1,16 @@
+<!-- Icono de ASTRO (I3): varias tomas apiladas y la estrella que sale de juntarlas.
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0e14"/><stop offset="1" stop-color="#18233b"/></linearGradient>
+    <linearGradient id="toma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17233d"/><stop offset="1" stop-color="#26406f"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#cielo)"/>
+  <g stroke-width="10" stroke-linejoin="round">
+    <rect x="182" y="104" width="226" height="226" rx="26" fill="#101826" stroke="#2f4a7c"/>
+    <rect x="143" y="143" width="226" height="226" rx="26" fill="#131d30" stroke="#426bb4"/>
+    <rect x="104" y="182" width="226" height="226" rx="26" fill="url(#toma)" stroke="#5b9cff"/>
+  </g>
+  <path d="M217 205 Q226 286 307 295 Q226 304 217 385 Q208 304 127 295 Q208 286 217 205 Z" fill="#fff"/>
+  <g fill="#cfe0ff"><circle cx="283" cy="228" r="7"/><circle cx="150" cy="361" r="6"/><circle cx="288" cy="364" r="5"/></g>
+</svg>

@@ -47,7 +47,7 @@ const CASOS = {
   // E11: fondo, color y curvas (deslizadores de cada paso: #editar-<paso>-<parámetro>)
   'fondo-auto': {
     pasos: [['fondo', 'auto'], ['deslizador', 'fondo-escala', 556], ['metodo', 'auto'], ['restablecer']],
-    comando: 'subsky -auto -scale=6\nautostretch -linked -2.8 0.25',
+    comando: 'subsky -auto -scale=6 -simplified -degree=2\nautostretch -linked -2.8 0.25',
   },
   // H3: puntos puestos a mano sobre la vista previa, con el lápiz (320×200: fracciones exactas)
   'fondo-mano': {
@@ -71,7 +71,7 @@ const CASOS = {
   todo: {
     pasos: [['fondo', 'auto'], ['metodo', 'ght'], ['deslizador', 'color-saturacion', 650],
       ['boton', '#editar-curvas-controles [data-valor="luminancia"]']],
-    comando: 'subsky -auto -scale=6\nght -D=4 -B=3 -SP=0.03 -LP=0.005 -HP=0.9 -human\nsatu 0.3 0.5\n' +
+    comando: 'subsky -auto -scale=6 -simplified -degree=2\nght -D=4 -B=3 -SP=0.03 -LP=0.005 -HP=0.9 -human\nsatu 0.3 0.5\n' +
       'curves -channel=l 0,0 0.25,0.2 0.5,0.6 0.75,0.8 1,1',
   },
 };

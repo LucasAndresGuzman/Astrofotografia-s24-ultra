@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- Política de privacidad de ASTRO (I3), en español e inglés. Es la dirección que piden las tiendas:
+     se lee sin JavaScript y sin arrancar la app. Si la app cambia lo que guarda o a qué se conecta,
+     se cambian aquí las dos versiones y la fecha (tools/comprobar-tienda.py mira parte de ello).
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="es" data-tema="oscuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0e14">
+<title>ASTRO · Política de privacidad · Privacy policy</title>
+<script>
+  // el modo rojo nocturno de la app también vale aquí
+  try { if (localStorage.getItem('siril-tema') === 'rojo') document.documentElement.dataset.tema = 'rojo'; } catch {}
+</script>
+<link rel="icon" type="image/svg+xml" href="icono.svg">
+<link rel="stylesheet" href="app.css">
+<style>
+  .privacidad { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; line-height: 1.55; }
+  .privacidad h1 { font-size: 1.6rem; line-height: 1.2; margin: 1.5rem 0 .25rem; }
+  .privacidad h2 { font-size: 1.1rem; margin: 1.75rem 0 .4rem; }
+  .privacidad p, .privacidad ul { margin: 0 0 .75rem; }
+  .privacidad ul { padding-left: 1.2rem; }
+  .privacidad li { margin-bottom: .4rem; }
+  .privacidad article + article { border-top: 1px solid var(--borde); margin-top: 3rem; }
+  .privacidad .fecha { color: var(--tenue); }
+  h1 { white-space: normal; overflow-wrap: anywhere; }
+  a { color: var(--acento); }
+</style>
+</head>
+<body>
+<main class="privacidad">
+<nav><a href="#es">Español</a> · <a href="#en" lang="en">English</a> · <a href="./">ASTRO</a></nav>
+
+<article id="es">
+<h1>Política de privacidad de ASTRO</h1>
+<p class="fecha">En vigor desde el <time datetime="2026-12-27">27 de diciembre de 2026</time></p>
+
+<p>ASTRO procesa tus fotos en tu propio dispositivo. No las sube a ningún sitio. No tiene cuentas,
+publicidad, estadísticas de uso ni cookies.</p>
+
+<h2>Qué se guarda en tu dispositivo</h2>
+<p>En el almacenamiento del navegador, solo para esta página:</p>
+<ul>
+  <li>las copias de las fotos que importas, tus proyectos y sus resultados. Las copias son idénticas a los
+    originales, así que conservan sus datos: fecha, cámara y, si tu cámara la guarda, la ubicación;</li>
+  <li>tus ajustes, los scripts y el historial de la consola, la última medida de velocidad y, si los
+    descargas, los catálogos de estrellas.</li>
+</ul>
+<p>Nada de esto nos llega. Se borra al eliminar un proyecto o al borrar los datos del sitio en el navegador.</p>
+
+<h2>Qué sale de tu dispositivo</h2>
+<p>Solo lo que tú decides sacar:</p>
+<ul>
+  <li><strong>Exportar o compartir una foto.</strong> El archivo va a donde tú elijas, y desde ahí rigen las
+    normas de esa aplicación. ASTRO no pasa la ubicación guardada en las fotos del móvil a los archivos que
+    exporta. En FITS y TIFF sí queda la fecha de la toma, y en FITS también el nombre de la primera foto.
+    Si importas FITS de una cámara de astronomía que ya llevan coordenadas u otros datos, el FITS exportado
+    los conserva; los JPG, PNG y TIFF, no.</li>
+  <li><strong>Copiar datos para un informe.</strong> Prepara un texto con la versión de la app, el navegador,
+    el modelo del móvil si el navegador lo dice, la pantalla, la memoria, los ajustes y el último error, y lo
+    deja en el portapapeles. No se envía solo. Quita los nombres de las fotos, pero si el fallo fue en la
+    consola puede citar lo que escribiste: léelo antes de pegarlo en un sitio público.</li>
+</ul>
+
+<h2>A qué se conecta</h2>
+<p>La página, el motor y los catálogos de estrellas se descargan de GitHub Pages, que aloja la app. Como
+cualquier servidor web, GitHub recibe tu dirección IP y la registra por seguridad, según
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">su
+propia política</a>. Nosotros no tenemos acceso a esos registros. ASTRO no se conecta a ningún otro sitio
+mientras la usas; los enlaces a otras páginas solo se abren si los tocas.</p>
+
+<h2>Permisos</h2>
+<p>ASTRO no pide acceso a la ubicación, la cámara, el micrófono ni los contactos. Solo ve las fotos que tú
+eliges.</p>
+
+<h2>Menores</h2>
+<p>La app es para todas las edades y no recoge datos de nadie, tampoco de menores.</p>
+
+<h2>Cambios y contacto</h2>
+<p>Si esta política cambia, se publicará aquí con su nueva fecha; las versiones anteriores quedan en
+<a href="https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra/commits/main/web/app/privacidad.html" rel="noopener">el
+historial público</a>. Para preguntas, abre una
+<a href="https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra/issues" rel="noopener">incidencia en
+GitHub</a>. Las incidencias son públicas: no escribas en ellas datos personales.</p>
+</article>
+
+<article id="en" lang="en">
+<h1>ASTRO privacy policy</h1>
+<p class="fecha">Effective <time datetime="2026-12-27">27 December 2026</time></p>
+
+<p>ASTRO processes your photos on your own device. It does not upload them anywhere. It has no accounts,
+ads, usage statistics or cookies.</p>
+
+<h2>What is stored on your device</h2>
+<p>In the browser's storage, for this page only:</p>
+<ul>
+  <li>copies of the photos you import, your projects and their results. The copies are identical to the
+    originals, so they keep their data: date, camera and, if your camera saves it, location;</li>
+  <li>your settings, console scripts and history, the last speed measurement and, if you download them, the
+    star catalogues.</li>
+</ul>
+<p>None of this reaches us. It is deleted when you delete a project or clear the site's data in the browser.</p>
+
+<h2>What leaves your device</h2>
+<p>Only what you choose to take out:</p>
+<ul>
+  <li><strong>Exporting or sharing a photo.</strong> The file goes where you choose, and that app's own rules
+    apply from there. ASTRO does not pass the location stored in phone photos on to the files it exports.
+    FITS and TIFF files do keep the date the photo was taken, and FITS files also keep the name of the first
+    photo. If you import FITS files from an astronomy camera that already hold coordinates or other data, the
+    exported FITS keeps them; JPG, PNG and TIFF files do not.</li>
+  <li><strong>Copying data for a report.</strong> This prepares a text with the app version, the browser, the
+    phone model if the browser gives it, the screen, the memory, the settings and the last error, and puts it
+    on the clipboard. It is not sent anywhere. Photo names are removed, but if the error was in the console
+    it may quote what you typed: read it before pasting it in a public place.</li>
+</ul>
+
+<h2>What it connects to</h2>
+<p>The page, the engine and the star catalogues are downloaded from GitHub Pages, which hosts the app. Like
+any web server, GitHub receives your IP address and logs it for security, under
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">its
+own policy</a>. We have no access to those logs. ASTRO does not connect to any other site while you use it;
+links to other pages open only if you tap them.</p>
+
+<h2>Permissions</h2>
+<p>ASTRO does not ask for access to your location, camera, microphone or contacts. It only sees the photos
+you choose.</p>
+
+<h2>Children</h2>
+<p>The app is suitable for all ages and collects no data from anyone, children included.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, the new version will be published here with its date; earlier versions stay in
+<a href="https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra/commits/main/web/app/privacidad.html" rel="noopener">the
+public history</a>. For questions, open an
+<a href="https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra/issues" rel="noopener">issue on
+GitHub</a>. Issues are public: do not include personal data in them.</p>
+</article>
+</main>
+</body>
+</html>

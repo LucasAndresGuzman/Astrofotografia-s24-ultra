@@ -1,7 +1,7 @@
 // informe.prueba.js — pruebas del texto de «Copiar datos para un informe» (E16).
 // tools/test-proyectos.mjs las corre en Node y en Chromium. ejecutar() → [{nombre, ok, error?}].
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { anotarFallo, ultimoFallo, textoInforme, reunirInforme } from '../app/informe.js';
+import { anotarFallo, ultimoFallo, textoInforme, reunirInforme, sinNombres } from '../app/informe.js';
 
 function igual(a, b, que) {
   const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
@@ -32,6 +32,24 @@ const casos = {
     igual([t[9], t[10], t.length], ['Último fallo (procesar, 2026-12-18 01:02:03 UTC): Falló el paso «Alinear».', '  línea 9', 22], 'en el texto');
     anotarFallo('exportar', 'Otro');
     igual([ultimoFallo().titulo, ultimoFallo().detalle], ['Otro', ''], 'el siguiente lo sustituye');
+  },
+
+  'sin los nombres de las fotos, que Siril escribe en su registro (I3)'() {
+    const casos = [
+      ['Reading JPG: file Casa de Ana 2.jpg, 3 layer(s), 2000x1500 pixels', 'Reading JPG: file ‹foto›.jpg, 3 layer(s), 2000x1500 pixels'],
+      ['log: Reading FITS: file my file no.x 3.FIT, 1 layer(s)', 'log: Reading FITS: file ‹foto›.FIT, 1 layer(s)'],
+      ['Error opening image Ana\'s luna.v2.dng: file not found', 'Error opening image ‹foto›.dng: file not found'],
+      ['No se pudo leer «Año Nuevo.jpeg» ni /opfs/proyectos/x/lights/Ñandú 1.CR3', 'No se pudo leer «‹foto›.jpeg» ni /opfs/proyectos/x/lights/‹foto›.CR3'],
+      ['a.jpg, b c.jpg', '‹foto›.jpg, ‹foto›.jpg'],
+      // lo que crean Siril y la app se queda
+      ['Saving FITS: file ../process/r_pp_light_00001.fit, 3 layer(s)', 'Saving FITS: file ../process/r_pp_light_00001.fit, 3 layer(s)'],
+      ['Reading FITS: file resultado.fit y masters/dark_stacked.fit', 'Reading FITS: file resultado.fit y masters/dark_stacked.fit'],
+      ['Falló el paso «Alinear por estrellas»: 3 hilos, 4.5 px', 'Falló el paso «Alinear por estrellas»: 3 hilos, 4.5 px'],
+    ];
+    for (const [a, b] of casos) igual(sinNombres(a), b, a);
+    const f = { donde: 'procesar', titulo: 'No se pudo leer Boda.jpg', detalle: 'uno\nReading JPG: file Boda 2.jpg, x', cuando: new Date(0) };
+    const t = textoInforme({ ...DATOS, fallo: f });
+    igual([/Boda/.test(t), t.split('\n').slice(-2)], [false, ['  uno', '  Reading JPG: file ‹foto›.jpg, x']], 'en el informe');
   },
 
   async 'reunir los datos: versión de la página y vista sin el proyecto'() {

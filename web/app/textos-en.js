@@ -837,6 +837,10 @@ export const EN = {
   'Hecho con Siril': 'Made with Siril',
   'Siril es un programa libre para procesar imágenes astronómicas. Lo empezó François Meyer y lo mantienen Vincent Hourdin, Cyril Richard y Cécile Melis, con la ayuda de muchas personas más.':
     'Siril is a free program for processing astronomical images. It was started by François Meyer and is maintained by Vincent Hourdin, Cyril Richard and Cécile Melis, with the help of many more people.',
+  'Privacidad': 'Privacy',
+  'Tus fotos no salen de este dispositivo: se guardan y se procesan en el navegador. Sin cuentas, sin publicidad y sin seguimiento.':
+    'Your photos stay on this device: they are stored and processed in the browser. No accounts, no ads and no tracking.',
+  'Política de privacidad': 'Privacy policy',
   'ASTRO no es una versión oficial de Siril: lleva una copia modificada para que funcione en el navegador y no la hizo su equipo. Si algo falla aquí, no es culpa suya.':
     'ASTRO is not an official version of Siril: it contains a copy modified to run in the browser, and was not made by the Siril team. If something fails here, it is not their fault.',
   'Web de Siril': 'Siril website',

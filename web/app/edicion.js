@@ -7,7 +7,7 @@
 //   autostretch [-linked] sombras fondo     fondo en [0, 1]; sombras en sigmas desde el pico
 //   asinh [-human] fuerza [negro]           fuerza ≥ 1; negro en [0, 1)
 //   ght -D= -B= -SP= -LP= -HP= modo         0 < D ≤ 10, 0 ≤ B ≤ 15, 0 ≤ LP ≤ SP ≤ HP ≤ 1
-//   subsky -auto -scale=E                   E en [1, 10]  (modelo automático, sin muestras)
+//   subsky -auto -scale=E -simplified -degree=2   E en [1, 10]  (modelo automático, sin muestras)
 //   subsky grado -samples=N -tolerance=T    grado 1…4, N > 1, T ≥ 0  (polinomio)
 //   subsky -rbf -smooth=S -points=x,y;x,y…  muestras puestas a mano (H3, parche 0017); también con
 //                                           grado en vez de -rbf; x, y en [0, 1] desde arriba a la izquierda
@@ -288,7 +288,9 @@ export function comandosFondo(e) {
   if (v.metodo === 'no') return [];
   if (v.metodo === 'auto') {
     comprobar(v.escala >= 1 && v.escala <= 10, 'escala', 'entre 1 y 10');
-    return [`subsky -auto -scale=${numero(v.escala)}`];
+    // -simplified: quita antes un polinomio rígido. Sin él, un gradiente fuerte pasa por estructura y se
+    // queda, y más en la vista previa (menos ruido) que en la foto entera (I3, docs/notas/i3-tienda.md)
+    return [`subsky -auto -scale=${numero(v.escala)} -simplified -degree=2`];
   }
   if (v.metodo === 'mano') {
     const forma = FONDOS.mano.opciones.forma.valores[v.forma];

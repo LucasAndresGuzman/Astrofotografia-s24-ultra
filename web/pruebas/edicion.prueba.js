@@ -85,8 +85,8 @@ const casos = {
 
   'fondo: no quitar, automático y polinomio'() {
     igual(comandosFondo({ metodo: 'no' }), [], 'no quitar');
-    igual(comandosFondo({ metodo: 'auto' }), ['subsky -auto -scale=5'], 'automático por defecto');
-    igual(comandosFondo({ metodo: 'auto', escala: 7.5 }), ['subsky -auto -scale=7.5'], 'automático');
+    igual(comandosFondo({ metodo: 'auto' }), ['subsky -auto -scale=5 -simplified -degree=2'], 'automático por defecto');
+    igual(comandosFondo({ metodo: 'auto', escala: 7.5 }), ['subsky -auto -scale=7.5 -simplified -degree=2'], 'automático');
     igual(comandosFondo({ metodo: 'poli' }), ['subsky 1 -samples=20 -tolerance=1'], 'polinomio por defecto');
     igual(comandosFondo({ metodo: 'poli', grado: 3, muestras: 12, tolerancia: 2.5 }), ['subsky 3 -samples=12 -tolerance=2.5'], 'polinomio');
     falla({ metodo: 'auto', escala: 11 }, 'valor-no-valido', comandosFondo);
@@ -172,7 +172,7 @@ const casos = {
   'edición E11: orden de los pasos, resumen y lo guardado en E10'() {
     const ed = { fondo: { metodo: 'auto' }, estirado: { metodo: 'ght' }, color: { metodo: 'si', saturacion: 0.3 },
       curvas: { metodo: 'si', medios: 0.6, canal: 'luminancia' } };
-    igual(comandosEdicion(ed), ['subsky -auto -scale=5', 'ght -D=3 -B=5 -SP=0.02 -LP=0 -HP=1 -human', 'satu 0.3 1',
+    igual(comandosEdicion(ed), ['subsky -auto -scale=5 -simplified -degree=2', 'ght -D=3 -B=5 -SP=0.02 -LP=0 -HP=1 -human', 'satu 0.3 1',
       'curves -channel=l 0,0 0.25,0.25 0.5,0.6 0.75,0.75 1,1'], 'fondo, estirado, color y curvas');
     igual(resumirEdicion(ed).corto, 'GHT + fondo + color + curvas', 'resumen corto');
     igual(resumirEdicion(ed).largo.split('; ').map((x) => x.split(' · ')[0]), ['Fondo automático', 'GHT', 'Saturación +0,3', 'Curvas (luminancia)'], 'resumen largo');
@@ -217,7 +217,7 @@ const casos = {
     try { comandosNitidez({ metodo: 'rl', psf: 'gauss', fwhm: 30 }); } catch (e) { fallo = e.codigo; }
     igual(fallo, 'valor-no-valido', 'FWHM fuera de rango');
     const ed = { fondo: { metodo: 'auto' }, nitidez: { metodo: 'rl', iteraciones: 20 }, estirado: { metodo: 'asinh' } };
-    igual(comandosEdicion(ed), ['subsky -auto -scale=5', 'asinh -human 50 0'], 'la nitidez no entra en los comandos de cada vista previa');
+    igual(comandosEdicion(ed), ['subsky -auto -scale=5 -simplified -degree=2', 'asinh -human 50 0'], 'la nitidez no entra en los comandos de cada vista previa');
     igual(resumirEdicion(ed).corto, 'Asinh + fondo + nitidez', 'resumen corto');
     igual(resumirEdicion(ed).largo.split('; ').map((x) => x.split(' · ').slice(0, 2).join(' · ')),
       ['Fondo automático · suavidad 5', 'Nitidez Richardson-Lucy · 20 iteraciones', 'Asinh · fuerza 50'], 'resumen largo: nitidez antes del estirado');

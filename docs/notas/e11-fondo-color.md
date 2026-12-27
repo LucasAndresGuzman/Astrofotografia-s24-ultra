@@ -10,7 +10,7 @@ orden sobre `resultado.fit` (lineal):
 
 | Paso | Controles | Comando de Siril |
 |---|---|---|
-| **Fondo** (antes de estirar) | No quitar (por defecto) · Automático: suavidad del modelo 1…10 (5) · Polinomio: grado 1…4 (1), muestras por línea (20), tolerancia en MAD (1) | `subsky -auto -scale=E` · `subsky grado -samples=N -tolerance=T` |
+| **Fondo** (antes de estirar) | No quitar (por defecto) · Automático: suavidad del modelo 1…10 (5) · Polinomio: grado 1…4 (1), muestras por línea (20), tolerancia en MAD (1) | `subsky -auto -scale=E -simplified -degree=2` (lo de `-simplified`, desde I3) · `subsky grado -samples=N -tolerance=T` |
 | **Estirado** (E10) | Automático, asinh o GHT | `autostretch` · `asinh` · `ght` |
 | **Color** | Saturación −1…1 (0), proteger el fondo 0…2 (1) | `satu cantidad umbral` |
 | **Curvas** | Sombras, medios tonos y luces (y en x = 0,25, 0,5 y 0,75; los extremos 0,0 y 1,1 quedan fijos); canal RGB, luminancia o saturación | `curves [-channel=l\|s] 0,0 0.25,y 0.5,y 0.75,y 1,1` |

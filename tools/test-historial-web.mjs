@@ -23,7 +23,7 @@ const ok = (c, que, detalle = '') => {
 };
 
 // los cinco pasos (los comandos de Editar)
-export const PASOS = ['subsky -auto -scale=5', 'denoise -mod=0.8', 'asinh -human 50 0', 'satu 0.5 1', 'curves 0,0 0.25,0.2 0.5,0.6 0.75,0.8 1,1'];
+export const PASOS = ['subsky -auto -scale=5 -simplified -degree=2', 'denoise -mod=0.8', 'asinh -human 50 0', 'satu 0.5 1', 'curves 0,0 0.25,0.2 0.5,0.6 0.75,0.8 1,1'];
 // el guion: [línea, guardar como, solo en la web (un error esperado)]
 const GUION = [
   ['load ref'], ['save h0'],

@@ -1420,14 +1420,14 @@ async function flujoEdicion(pagina, pref, tema) {
   await pagina.click('#editar-fondo-metodo [data-valor="auto"]');
   await previaLista(8);
   igualTexto([await pagina.$$eval('#editar-fondo-controles output', (l) => l.map((x) => x.textContent)), (await lineas()).slice(2, 4)],
-    [['5,0'], ['subsky -auto -scale=5', ght]], 'fondo: el automático va antes del estirado');
+    [['5,0'], ['subsky -auto -scale=5 -simplified -degree=2', ght]], 'fondo: el automático va antes del estirado');
   await pagina.fill('#editar-color-saturacion', '650');   // −1 + 2 · 0,65 = 0,3
   await previaLista(9);
   await pagina.fill('#editar-curvas-medios', '600');
   await previaLista(10);
   await pagina.click('#editar-curvas-controles [data-valor="luminancia"]');
   await previaLista(11);
-  const e11 = ['subsky -auto -scale=5', ght, 'satu 0.3 1', 'curves -channel=l 0,0 0.25,0.25 0.5,0.6 0.75,0.75 1,1'];
+  const e11 = ['subsky -auto -scale=5 -simplified -degree=2', ght, 'satu 0.3 1', 'curves -channel=l 0,0 0.25,0.25 0.5,0.6 0.75,0.75 1,1'];
   igualTexto([await pagina.textContent('#editar-comandos'), (await lineas()).slice(-6, -2),
     await pagina.$$eval('#editar-color-controles output, #editar-curvas-controles output', (l) => l.map((x) => x.textContent)),
     await pagina.$$eval('#editar-curva-puntos circle', (l) => l.map((c) => c.getAttribute('cy')))],

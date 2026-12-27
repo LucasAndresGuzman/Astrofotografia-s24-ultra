@@ -5,12 +5,14 @@
 // lo que hace falta para reproducir un fallo: la versión de la página (el commit que pone
 // tools/montar-web.sh en el sitio publicado) y de Siril, el navegador, la pantalla, la RAM, el disco del navegador, los ajustes,
 // la última medida de velocidad (H5b) y el último fallo que vio la persona (lo anotan pintarFallo, los avisos y los errores de
-// JavaScript sin capturar). Sin datos personales: ni nombres de proyectos ni de archivos.
+// JavaScript sin capturar). Sin nombres de proyectos ni de fotos: Siril los escribe en su
+// registro y sinNombres() los quita.
 // textoInforme() no usa el DOM, para probarlo en Node.
 import { leerAjustes, resumirAjustes, describirLimite, limiteEfectivo } from './ajustes.js';
 import { APP } from './nombre.js';
 import { idioma } from './idioma.js';
 import { leerMedida, textoMedida } from './velocidad.js';
+import { EXTENSIONES } from './proyectos.js';
 
 let ultimo = null;
 
@@ -25,6 +27,19 @@ export const ultimoFallo = () => ultimo;
 export function escucharFallos(ventana = globalThis) {
   ventana.addEventListener?.('error', (e) => anotarFallo('página', e.message, e.error?.stack));
   ventana.addEventListener?.('unhandledrejection', (e) => anotarFallo('página', e.reason?.message ?? String(e.reason), e.reason?.stack));
+}
+
+// Los archivos que crean Siril y la app: su nombre no dice nada de la persona y sirve para el fallo.
+const PROPIOS = /^(?:[a-z]{1,4}_)*(?:light|dark|flat|bias)(?:_\d{5}|_stacked)?\.\w+$|^(?:resultado|editado|exportar|previa)[\w-]*\.\w+$/;
+const EXT = EXTENSIONES.source.replace(/\$$/, '(?![\\p{L}\\p{N}])');
+// Una foto llega hasta su extensión y empieza tras «/», comillas, «: » o el principio de la línea
+// (los nombres llevan espacios): ante la duda se quita de más.
+const NOMBRE = new RegExp(String.raw`(^|[/\\"«‹\n]|: |(?<=\.\w{2,5}), )((?:(?:file|image|Error opening image|Could not open(?: file)?|Converting) )?)((?:(?!: )[^/\\"«»‹›\n])*?${EXT})`, 'giu');
+
+/** El texto sin los nombres de las fotos: «Reading JPG: file Casa.jpg» → «Reading JPG: file ‹foto›.jpg». */
+export function sinNombres(texto) {
+  return String(texto ?? '').replace(NOMBRE, (todo, antes, verbo, nombre) =>
+    (PROPIOS.test(nombre) ? todo : `${antes}${verbo}‹foto›.${nombre.split('.').pop()}`));
 }
 
 const MB = (b) => `${Math.round(b / 2 ** 20)} MB`;
@@ -46,8 +61,8 @@ export function textoInforme(d) {
   ];
   if (!d.fallo) l.push('Último fallo: ninguno');
   else {
-    l.push(`Último fallo (${d.fallo.donde}, ${hora(d.fallo.cuando)}): ${d.fallo.titulo}`);
-    if (d.fallo.detalle) l.push(...d.fallo.detalle.split('\n').map((x) => `  ${x}`));
+    l.push(`Último fallo (${d.fallo.donde}, ${hora(d.fallo.cuando)}): ${sinNombres(d.fallo.titulo)}`);
+    if (d.fallo.detalle) l.push(...sinNombres(d.fallo.detalle).split('\n').map((x) => `  ${x}`));
   }
   return l.join('\n');
 }
