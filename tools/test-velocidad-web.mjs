@@ -77,6 +77,10 @@ try {
     'una fila por número de hilos, con dos pasadas');
   const menos = m.filas.at(-1), todos = m.filas[0];
   comprobar(menos.total > todos.total * 1.2, `con ${menos.hilos} tarda más que con ${todos.hilos} (×${(menos.total / todos.total).toFixed(2)})`);
+  // Por separado: con hilos dentro de otros hilos (parche 0022), alinear con todos tardaba más que
+  // con 1 y el total lo tapaba.
+  const alinear = (h) => m.filas.find((f) => f.hilos === h).alinear;
+  comprobar(alinear(1) > alinear(maximos) * 1.1, `alinear con 1 tarda más que con ${maximos} (×${(alinear(1) / alinear(maximos)).toFixed(2)})`);
   const r = recomendar(m.filas);
   const dice = await pagina.textContent('#velocidad-conclusion');
   comprobar(await pagina.$$eval('#velocidad-filas tr', (l) => l.length) === m.filas.length &&

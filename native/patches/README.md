@@ -24,6 +24,7 @@ Cuáles siguen haciendo falta en el Siril de hoy, y cuáles se ofrecen a su equi
 | 0017-subsky-puntos | `subsky` solo podía colocar las muestras del fondo en cuadrícula; las puestas a mano eran cosa de la interfaz gráfica o de Python. Nueva opción `-points=x,y;x,y;…` (fracciones de 0 a 1 desde arriba a la izquierda), con `-rbf` o con el grado del polinomio; falla si no hay puntos suficientes. `seqsubsky` no cambia. Candidato a upstream | H3 |
 | 0020-fftw-hilos-openmp | Con la FFTW de hilos POSIX, Siril solo declaraba la función que reparte sus bucles con OpenMP; no la llamaba. FFTW y OpenMP usaban cada uno su grupo de hilos: el doble de hilos que núcleos. Dentro de una región paralela, la FFT va en su hilo (si no, DA3D bloqueaba el motor web). Candidato a upstream | H5 |
 | 0021-bucles-largos-wasm | V8 no pasa al código optimizado una función que ya está corriendo. El apilado y DA3D eran un solo bucle largo y corrían enteros con el código lento; ahora cada línea y cada parche es una llamada. Apilar, 3 veces más rápido; DA3D, 4 | H5 |
+| 0022-secuencias-un-nivel-wasm | Desde `7c761ce`, cada imagen de una secuencia puede abrir más hilos dentro del suyo. En el navegador son «workers» nuevos: con 4 hilos llegaba a haber 28 y alinear tardaba el doble. En la web, un solo nivel, como antes; en Linux no molesta | I4 |
 
 Quitados al pasar de `f33c0b2` a `7c761ce` (I4), porque Siril ya lo hace: 0005 (SPCC sin libcurl), 0010
 (`asinh`), 0011 (`ght`), 0018 (memoria de las máscaras) y 0019 (`boxselect -clear`).

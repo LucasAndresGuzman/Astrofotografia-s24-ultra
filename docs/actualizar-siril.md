@@ -36,7 +36,9 @@ tools/actualizar-siril.sh --aplicar               # escribe los parches y mueve 
 2. **Compilar:** `tools/build-siril-linux.sh`, `tools/build-siril-wasm.sh` y `tools/build-siril-web.sh`.
 3. **Probar:** `tools/run-reference.sh`, `tools/test-proyectos.sh` (también mira las licencias) y las
    `tools/test-*-web.sh`. La integración continua las corre todas antes de publicar.
-4. Poner al día la tabla de [native/patches/README.md](../native/patches/README.md).
+4. **Comparar tiempos, no solo resultados**, con el motor web de antes: `tools/test-velocidad-web.sh`, sola en la
+   máquina, y mirar que alinear y apilar no empeoren. En I4, alinear tardaba el doble y el resultado era idéntico.
+5. Poner al día la tabla de [native/patches/README.md](../native/patches/README.md).
 
 Si algo sale mal ya aplicado: `git checkout -- native/patches && git submodule update siril`.
 

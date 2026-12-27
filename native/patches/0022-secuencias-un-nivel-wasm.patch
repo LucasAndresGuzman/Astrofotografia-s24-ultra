@@ -1,0 +1,22 @@
+Asunto: secuencias en la web: sin hilos dentro de otros hilos
+
+Desde 7c761ce, generic_sequence_worker() deja que cada imagen que se procesa en paralelo abra a su vez
+más hilos. En Linux va bien; en el navegador cada hilo es un «worker» nuevo, caro de crear: con 4
+hilos llegaba a haber 28 y alinear tardaba el doble que antes (y más que con 1 hilo). En la web se
+queda como estaba: un solo nivel. Con una imagen cada vez, esa imagen sigue usando todos los hilos.
+
+--- a/src/core/processing.c
++++ b/src/core/processing.c
+@@ -256,7 +256,12 @@
+ 	else omp_set_schedule(omp_sched_guided, 0);
+ 	// images are processed in parallel, and each can use several threads
+ 	const int max_levels = omp_get_max_active_levels();
++#ifdef __EMSCRIPTEN__
++	// in a browser each of those extra threads is a new worker, which costs more than it gives
++	omp_set_max_active_levels(1);
++#else
+ 	omp_set_max_active_levels(2);
++#endif
+ #ifdef HAVE_FFMS2
+ 	// we don't want to enable parallel processing for films, as ffms2 is not thread-safe
+ #pragma omp parallel for num_threads(args->max_parallel_images) private(input_idx) schedule(runtime) \

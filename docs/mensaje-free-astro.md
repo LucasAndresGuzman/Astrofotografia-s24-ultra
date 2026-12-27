@@ -30,7 +30,7 @@
 > - App: https://lucasandresguzman.github.io/Astrofotografia-s24-ultra/app/
 > - Code: https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra
 >
-> Siril is an unmodified submodule (currently 7c761ce) plus 16 numbered patches in
+> Siril is an unmodified submodule (currently 7c761ce) plus 17 numbered patches in
 > `native/patches/`. The interface is separate and drives the engine with script commands. The app
 > credits Siril and your team, and says that it is not an official version and that its problems
 > are not your fault. The user guide asks people to report problems to us, not to you.
@@ -73,7 +73,7 @@
 > Siril sin interfaz en el navegador, compilado a WebAssembly. Está pensado para quien hace fotos
 > del cielo con el móvil. Todo se procesa en el dispositivo. *(Enlaces a la app y al código.)*
 >
-> Siril va como submódulo sin modificar (ahora 7c761ce), más 16 parches numerados en
+> Siril va como submódulo sin modificar (ahora 7c761ce), más 17 parches numerados en
 > `native/patches/`. La interfaz es aparte y controla el motor con comandos de script. La app da
 > crédito a Siril y a vuestro equipo, y dice que no es una versión oficial y que sus fallos no son
 > culpa vuestra. La guía de uso pide que los problemas se nos cuenten a nosotros, no a vosotros.
