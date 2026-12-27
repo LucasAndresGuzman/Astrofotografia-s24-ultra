@@ -123,7 +123,7 @@ jobs:
       - name: Capturas de la interfaz en móvil, tableta, escritorio y plegables, y puntos con el lápiz (E1, H1–H3)
         run: SIN_COMPARAR=1 tools/capturas-web.sh
 
-      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos, astrometría, objetos del cielo, anotaciones, color, deconvolución, ruido, historial y consola; E2-H4) y licencias al día (I2)
+      - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos, astrometría, objetos del cielo, anotaciones, color, deconvolución, ruido, historial y consola; E2-H4) licencias al día (I2) y guía de uso (I5)
         run: tools/test-proyectos.sh
 
       - name: Catálogos de estrellas; descargados al navegador y usados por Siril sin conexión (G1)

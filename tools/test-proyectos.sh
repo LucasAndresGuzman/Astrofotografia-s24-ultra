@@ -16,4 +16,6 @@ python3 -I "$ROOT/tools/objetos-cielo.py" --comprobar
 python3 -I "$ROOT/tools/comandos-siril.py" --comprobar
 # y las licencias (I2): al día, y nada sin declarar en lo que lleva el motor
 python3 -I "$ROOT/tools/licencias.py" --comprobar
+# y la guía de uso (I5): botones, capturas y enlaces que existen
+node "$ROOT/tools/comprobar-guia.mjs"
 node "$ROOT/tools/test-proyectos.mjs" "http://127.0.0.1:$PUERTO"

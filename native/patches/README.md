@@ -2,6 +2,9 @@ Parches sobre Siril, numerados y aplicados en orden (etapa C).
 
 Formato: `0001-descripcion.patch`, generado con `git format-patch` dentro de `siril/`.
 
+Cuáles siguen haciendo falta en el Siril de hoy, y cuáles se ofrecen a su equipo:
+[docs/notas/i5-contacto.md](../../docs/notas/i5-contacto.md).
+
 | Parche | Motivo | Bloque |
 |---|---|---|
 | 0001-gdk-pixbuf-opcional | gdk-pixbuf solo es obligatoria con GTK, JPEG XL o XISF | C1/C2 |

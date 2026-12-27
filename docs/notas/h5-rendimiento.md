@@ -118,6 +118,6 @@ podría ser otro. Solo mide alinear y apilar, no Editar.
 - `rl` (Richardson-Lucy) apenas mejora con más hilos: se va en repartir FFT muy cortas.
 - Fotos grandes: el límite de la prueba fue el disco que Chromium da a una ventana privada (con 6
   JPEG de 12 MP ya se llena), no la memoria.
-- `siril-cli` de Linux se cierra con `epf` («buffer overflow detected»). La app no lo usa; sin
-  investigar.
+- `siril-cli` de Linux se cierra con `epf` («buffer overflow detected»). La app no lo usa. Con el
+  Siril del 25-12-2026 ya no pasa (visto en I5): se irá al actualizar.
 - App Android: FFTW podría medir sus planes con `--enable-armv8-cntvct-el0`. Para la etapa D.
