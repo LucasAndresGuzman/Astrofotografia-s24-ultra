@@ -111,6 +111,9 @@ podría ser otro. Solo mide alinear y apilar, no Editar.
 
 ## Pendiente
 
+- **Primer dato del Galaxy** (27-12-2026, capturas del registro; web `ba50645`, Siril `f33c0b2`): las 20 tomas
+  de ejemplo, en 5,2 s con 8 hilos: convertir 0,6 s, alinear 1,75 s y apilar 1,46 s; el resto es guardar y la
+  vista. 20 de 20 alineadas. No compara hilos, así que la medida de abajo sigue pendiente.
 - 👤 **Medir en el Galaxy** y anotar aquí el resultado (Ajustes → Velocidad → Medir, y luego
   Motor → Copiar datos para un informe).
 - Editar usa los hilos que tenga el motor: todos al abrir la página, o los del último procesado.
