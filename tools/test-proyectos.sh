@@ -14,4 +14,6 @@ for _ in $(seq 50); do grep -q escuchando "$O/servidor.log" && break; sleep 0.1;
 python3 -I "$ROOT/tools/objetos-cielo.py" --comprobar
 # y la lista de comandos de Siril de la consola (H4), con el código de Siril
 python3 -I "$ROOT/tools/comandos-siril.py" --comprobar
+# y las licencias (I2): al día, y nada sin declarar en lo que lleva el motor
+python3 -I "$ROOT/tools/licencias.py" --comprobar
 node "$ROOT/tools/test-proyectos.mjs" "http://127.0.0.1:$PUERTO"

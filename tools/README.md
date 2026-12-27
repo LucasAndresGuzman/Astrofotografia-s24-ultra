@@ -198,6 +198,9 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   tecleado en el editor da lo mismo que en siril-cli, y los ajustes no pasan a otras pantallas.
 - `comandos-siril.py` (H4): genera `web/app/comandos-siril.js`, los comandos de Siril con su uso, a
   partir del código con parches. `--comprobar` mira que esté al día.
+- `licencias.py` (I2): genera `web/app/licencias/` y `web/app/licencias.js`, las licencias de lo que
+  lleva la app, copiadas de las fuentes. `--comprobar` (lo usa `test-proyectos.sh`) falla si algo no
+  está al día o si el motor lleva algo sin declarar. Ver `docs/notas/i2-licencias.md`.
 - `objetos-cielo.py` (G2b): genera `web/app/objetos-cielo.js`, los objetos para elegir el centro
   aproximado de la astrometría: Messier, estrellas con nombre y constelaciones de los datos de
   anotación de Siril (`siril/data`), con nombres en español, más objetos australes y muy

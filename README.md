@@ -41,4 +41,5 @@ git clone --recurse-submodules https://github.com/LucasAndresGuzman/astrofotogra
 ## Licencia
 
 GPL-3.0 o posterior, igual que Siril (ver [LICENSE](LICENSE)). Siril es © Team free-astro.
-Las licencias de las bibliotecas de terceros se recogen en `siril/3rdparty_licenses/`.
+Las licencias de todo lo que
+lleva la app están en `web/app/licencias/` y se leen en la propia app, en Ajustes → Licencias y créditos.

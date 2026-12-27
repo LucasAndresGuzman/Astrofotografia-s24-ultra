@@ -8,11 +8,11 @@ import { t, tn, idioma, ponerIdioma, normalizar, traducirDom } from '../app/idio
 
 // los módulos de la interfaz con textos (el caso «lista completa» comprueba en Node que no falta ninguno)
 const ARCHIVOS = ['ajustes', 'app', 'clasificar', 'consola', 'edicion', 'ejemplo', 'errores', 'exportar', 'informe', 'proyectos',
-  'script-siril', 'vista-ajustes', 'vista-astrometria', 'vista-catalogos', 'vista-consola', 'vista-editar', 'vista-exportar', 'vista-procesar', 'vista-proyecto',
+  'script-siril', 'vista-acerca', 'vista-ajustes', 'vista-astrometria', 'vista-catalogos', 'vista-consola', 'vista-editar', 'vista-exportar', 'vista-procesar', 'vista-proyecto',
   'vista-proyectos', 'vista-velocidad', 'vista-visor', 'vistas'];
 // textos del HTML que se quedan igual en los dos idiomas
 const IGUALES = new Set(['Siril', 'GPL-3.0-or-later', 'RGB', 'JPG', 'PNG', 'TIFF', 'FITS', 'GHT', 'Asinh', 'Richardson-Lucy', 'Wiener',
-  'MTF', 'OPFS', 'σ', 'Bias', '· GPL-3.0-or-later', 'JPEG/TIFF', 'Mono', 'Zoom', 'Original', 'Flexible', 'Script']);
+  'MTF', 'OPFS', 'σ', 'Bias', 'JPEG/TIFF', 'Mono', 'Zoom', 'Original', 'Flexible', 'Script']);
 // cifras con su unidad: «16 bits», «4096 px», «1 GB»
 const CIFRA = /^[\d\s.,×%–-]+(bits|px|[kMG]B)?$/;
 // claves que solo llegan a t() en una variable (app.js: el tipo y el almacenamiento del motor)

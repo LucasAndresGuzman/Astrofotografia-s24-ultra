@@ -180,6 +180,18 @@ figcaption { color: var(--tenue); font-size: .85rem; margin-top: 8px; }
 
 .pie { color: var(--tenue); font-size: .8rem; padding-bottom: 20px; }
 .pie a { color: inherit; }
+
+/* Acerca de (I2) */
+.vista[data-vista="acerca"] :is(p, .licencia) a { color: var(--acento); font-size: .9rem; overflow-wrap: anywhere; }
+.vista[data-vista="acerca"] .botones { margin-top: 12px; }
+.vista[data-vista="acerca"] h3 { font-size: .95rem; margin: 18px 0 4px; }
+.licencia { border-top: 1px solid var(--borde); }
+.licencia summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0; padding: 10px 0; color: var(--texto); }
+.licencia summary > span { overflow-wrap: anywhere; min-width: 0; }
+.licencia summary .detalle { flex-basis: 100%; color: var(--tenue); font-size: .8rem; }
+.licencia pre { margin: 8px 0 12px; padding: 10px; max-height: 50dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); font-size: .75rem; line-height: 1.4; }
+
 button.peligro { background: var(--error); border-color: var(--error); color: var(--acento-texto); font-weight: 600; }
 
 /* Proyectos (E3) */
@@ -636,6 +648,10 @@ div.aviso pre { white-space: pre-wrap; }
   .vista[data-vista="consola"] > .consola { position: sticky; top: 14px; }
   .editor-script, .consola .registro pre { height: clamp(180px, calc(100dvh - 430px), 720px); }
 
+  /* Acerca de: la app y Siril a la izquierda, las licencias a la derecha */
+  .vista[data-vista="acerca"] { grid-template-columns: var(--mitades, minmax(0, 1fr) minmax(0, 1fr)); grid-template-rows: auto 1fr; max-width: 1280px; margin: 0 auto; }
+  .vista[data-vista="acerca"] > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+
   /* Ajustes: tarjetas en columnas, cada una entera */
   .vista[data-vista="ajustes"] { display: block; columns: 2; column-gap: 14px; }
   .vista[data-vista="ajustes"] > .tarjeta { break-inside: avoid; margin-bottom: 14px; }
@@ -719,7 +735,7 @@ div.aviso pre { white-space: pre-wrap; }
   #titulo-vista { display: none; }
   .navegacion { grid-row: 1; grid-column: 2; margin-left: 0; }
   .navegacion a { padding-left: 8px; padding-right: 8px; }
-  .vista:is([data-vista="proyecto"], [data-vista="procesar"], [data-vista="apilar"], [data-vista="astrometria"], [data-vista="consola"], [data-vista="editar"]) { max-width: none; margin: 0; column-gap: var(--hueco); }
+  .vista:is([data-vista="proyecto"], [data-vista="procesar"], [data-vista="apilar"], [data-vista="astrometria"], [data-vista="consola"], [data-vista="editar"], [data-vista="acerca"]) { max-width: none; margin: 0; column-gap: var(--hueco); }
   .vista[data-vista="exportar"], .vista[data-sin-resultado], .visor:not(:has(#visor-marco:not([hidden]))) { max-width: calc(var(--izq) - 24px); margin: 0; }
   .vista[data-vista="apilar"] > .registro { grid-column: 2; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :first-child { grid-column: 1; }

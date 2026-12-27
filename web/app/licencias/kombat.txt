@@ -1,0 +1,13 @@
+===== src/opencv/kombat/kombat.h =====
+
+KOMBAT: Kind of Minimal/Basic Alignment Tool
+https://discuss.pixls.us/t/alignment-over-planetary-captures/30103
+
+Author:  Frédéric Trouche
+e-mail: fred@linuxtribe.org
+
+Copyright (2022): Frédéric Trouche
+
+
+El texto completo de la GPL versión 3 está en la entrada de Siril.
+The full text of the GPL version 3 is in the Siril entry.

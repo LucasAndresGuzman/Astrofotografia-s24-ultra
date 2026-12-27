@@ -124,6 +124,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     después, o el fallo, y el ruido del fondo de `bgnoise`.
     En Editar (G5b), la tarjeta «Ruido» (No / Suave / Media / Fuerte, «Más detalle») limpia la
     copia de la vista previa una vez, dice cuánto ruido queda, y limpia el resultado al aplicar.
+  - Acerca de (I2): `vista-acerca.js` (`#/acerca`), créditos y licencias. La lista (`licencias.js`) y los
+    textos (`licencias/`) los genera `tools/licencias.py` (no editar a mano).
   - Consola y scripts (H4): `vista-consola.js` (`#/consola/<id>`), con la lógica en `consola.js`. Los
     comandos de Siril están en `comandos-siril.js`, que genera `tools/comandos-siril.py` (no editar a
     mano; volver a generarlo si cambia Siril o un parche toca sus comandos), y sus resúmenes en

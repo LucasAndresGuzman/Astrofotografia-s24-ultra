@@ -822,4 +822,33 @@ export const EN = {
   'La medida se paró al salir de la página o apagarse la pantalla: así no vale. Vuelve a medir y espera aquí.': 'The measurement stopped because you left the page or the screen turned off, so it is not valid. Measure again and wait here.',
   'Medida cancelada.': 'Measurement cancelled.',
   'No se pudo medir: {error}.': 'Could not measure: {error}.',
+  // ── acerca de (I2) ───────────────────────────────────────────────────────────
+  'acerca de': 'about',
+  'Acerca de': 'About',
+  'Quién hizo el motor, las licencias de todo lo que lleva la app y dónde está el código.': 'Who made the engine, the licences of everything in the app and where the code is.',
+  'Licencias y créditos': 'Licences and credits',
+  '‹ Ajustes': '‹ Settings',
+  'Apila y procesa fotos del cielo en el teléfono o en el navegador, con el motor de Siril.': 'Stacks and processes photos of the sky on your phone or in the browser, with the Siril engine.',
+  'Versión': 'Version',
+  'Licencia': 'Licence',
+  'Es software libre: puedes usarlo, estudiarlo, compartirlo y cambiarlo según la licencia GPL, versión 3 o posterior. Se entrega sin ninguna garantía.':
+    'It is free software: you can use, study, share and change it under the GPL, version 3 or later. It comes with no warranty.',
+  'Código fuente': 'Source code',
+  'Hecho con Siril': 'Made with Siril',
+  'Siril es un programa libre para procesar imágenes astronómicas. Lo empezó François Meyer y lo mantienen Vincent Hourdin, Cyril Richard y Cécile Melis, con la ayuda de muchas personas más.':
+    'Siril is a free program for processing astronomical images. It was started by François Meyer and is maintained by Vincent Hourdin, Cyril Richard and Cécile Melis, with the help of many more people.',
+  'ASTRO no es una versión oficial de Siril: lleva una copia modificada para que funcione en el navegador y no la hizo su equipo. Si algo falla aquí, no es culpa suya.':
+    'ASTRO is not an official version of Siril: it contains a copy modified to run in the browser, and was not made by the Siril team. If something fails here, it is not their fault.',
+  'Web de Siril': 'Siril website',
+  'Cambios sobre Siril': 'Changes to Siril',
+  'Si usas los resultados en un trabajo científico, cita a Siril:': 'If you use the results in scientific work, please cite Siril:',
+  'Licencias': 'Licences',
+  'Todo lo que lleva la app. Toca un nombre para leer su licencia, en el idioma original.': 'Everything in the app. Tap a name to read its licence, in the original language.',
+  'Siril y lo que incluye': 'Siril and what it includes',
+  'Bibliotecas': 'Libraries',
+  'Para funcionar en el navegador': 'To run in the browser',
+  'Datos': 'Data',
+  'Página web': 'Website',
+  'Cargando…': 'Loading…',
+  'No se pudo cargar el texto. Comprueba la conexión y vuelve a desplegarlo.': 'The text could not be loaded. Check your connection and open it again.',
 };

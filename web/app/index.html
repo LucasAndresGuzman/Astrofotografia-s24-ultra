@@ -825,6 +825,51 @@
     <p id="informe-estado" class="nota" role="status" hidden></p>
     <div class="registro"><pre id="informe-texto" translate="no" hidden></pre></div>
   </section>
+
+  <section class="tarjeta" aria-labelledby="t-ir-acerca">
+    <h2 id="t-ir-acerca">Acerca de</h2>
+    <p class="nota">Quién hizo el motor, las licencias de todo lo que lleva la app y dónde está el código.</p>
+    <div class="botones">
+      <a id="ajustes-acerca" class="boton" href="#/acerca">Licencias y créditos</a>
+    </div>
+  </section>
+  </div>
+
+  <!-- ── Acerca de: licencias y créditos (I2) ─────────────────────────────────────── -->
+  <div class="vista" data-vista="acerca" hidden>
+  <section class="tarjeta" aria-labelledby="t-acerca">
+    <a class="volver" href="#/ajustes">‹ Ajustes</a>
+    <h2 id="t-acerca" translate="no">ASTRO</h2>
+    <p>Apila y procesa fotos del cielo en el teléfono o en el navegador, con el motor de Siril.</p>
+    <dl class="datos">
+      <dt>Versión</dt><dd id="acerca-version" translate="no">—</dd>
+      <dt>Licencia</dt><dd>GPL-3.0-or-later</dd>
+    </dl>
+    <p class="nota">Es software libre: puedes usarlo, estudiarlo, compartirlo y cambiarlo según la licencia GPL,
+      versión 3 o posterior. Se entrega sin ninguna garantía.</p>
+    <div class="botones">
+      <a id="acerca-codigo" class="boton" href="https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra" target="_blank" rel="noopener">Código fuente</a>
+    </div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-acerca-siril">
+    <h2 id="t-acerca-siril">Hecho con Siril</h2>
+    <p>Siril es un programa libre para procesar imágenes astronómicas. Lo empezó François Meyer y lo mantienen
+      Vincent Hourdin, Cyril Richard y Cécile Melis, con la ayuda de muchas personas más.</p>
+    <p class="nota">ASTRO no es una versión oficial de Siril: lleva una copia modificada para que funcione en el
+      navegador y no la hizo su equipo. Si algo falla aquí, no es culpa suya.</p>
+    <div class="botones">
+      <a class="boton" href="https://siril.org" target="_blank" rel="noopener">Web de Siril</a>
+      <a id="acerca-cambios" class="boton" href="https://github.com/LucasAndresGuzman/Astrofotografia-s24-ultra/tree/main/native/patches" target="_blank" rel="noopener">Cambios sobre Siril</a>
+    </div>
+    <p class="nota">Si usas los resultados en un trabajo científico, cita a Siril: <a href="https://doi.org/10.21105/joss.07242" target="_blank" rel="noopener" translate="no">doi.org/10.21105/joss.07242</a></p>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-acerca-licencias">
+    <h2 id="t-acerca-licencias">Licencias</h2>
+    <p class="nota">Todo lo que lleva la app. Toca un nombre para leer su licencia, en el idioma original.</p>
+    <div id="acerca-lista"></div>
+  </section>
   </div>
 </main>
 
@@ -871,7 +916,7 @@
 </dialog>
 
 <footer class="pie">
-  <span id="version" translate="no"></span><a href="https://siril.org">Siril</a> · GPL-3.0-or-later
+  <span id="version" translate="no"></span><a href="https://siril.org">Siril</a> · <a href="#/acerca">GPL-3.0-or-later</a>
 </footer>
 </body>
 </html>

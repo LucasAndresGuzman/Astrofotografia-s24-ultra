@@ -780,6 +780,8 @@ async function flujoIngles(pagina, pref, tema) {
   'inglés: English recarga la página en inglés');
   await pagina.waitForFunction(() => document.querySelector('[data-dato="hilos"]').textContent !== '—');
   await revisar('ajustes');
+  await vista('#/acerca', 'acerca', () => pagina.waitForSelector('.licencia'));
+  await revisar('acerca');
 
   await vista('#/proyectos', 'proyectos', () => listaLista(pagina));
   await revisar('proyectos');
@@ -842,6 +844,44 @@ async function flujoIngles(pagina, pref, tema) {
 }
 
 // ── Ajustes de procesado (E13) ───────────────────────────────────────────────
+/** Acerca de (I2): se llega desde Ajustes y desde el pie; cada licencia se pide al desplegarla. */
+async function flujoAcerca(pagina, pref, tema) {
+  await pagina.click('.navegacion a[data-vista="ajustes"]');
+  await pagina.click('#ajustes-acerca');
+  const lista = () => pagina.waitForSelector('[data-vista="acerca"]:not([hidden]) .licencia');
+  await lista();
+  comprobar(await pagina.textContent('#titulo-vista') === 'acerca de' && await pagina.getAttribute('.navegacion a[data-vista="ajustes"]', 'aria-current') === 'page',
+    'acerca de: se abre desde Ajustes');
+  await capturar(pagina, `${pref}-acerca`, tema, { entera: false });
+  // todas las licencias de la lista tienen su texto, y no es una página de error
+  const [n, mal] = await pagina.evaluate(async () => {
+    const ids = [...document.querySelectorAll('.licencia')].map((d) => d.dataset.id);
+    const textos = await Promise.all(ids.map(async (id) => { const r = await fetch(`licencias/${id}.txt`); return r.ok ? r.text() : ''; }));
+    return [ids.length, ids.filter((id, i) => textos[i].length < 100 || /<html/i.test(textos[i]))];
+  });
+  comprobar(n > 40 && !mal.length, `acerca de: ${n} componentes, todos con su licencia${mal.length ? `; sin texto: ${mal.join(', ')}` : ''}`);
+  // sin conexión: lo dice, y al volver a desplegar la trae
+  const zlib = '.licencia[data-id="zlib"]';
+  await pagina.route('**/licencias/zlib.txt', (r) => r.abort());
+  await pagina.click(`${zlib} summary`);
+  await pagina.waitForFunction((x) => document.querySelector(`${x} .nota`).textContent.startsWith('No se pudo cargar'), zlib);
+  await pagina.unroute('**/licencias/zlib.txt');
+  errores = errores.filter((e) => !e.includes('net::ERR_FAILED'));   // el fallo de red es a propósito
+  await pagina.click(`${zlib} summary`);
+  await pagina.click(`${zlib} summary`);
+  await pagina.waitForSelector(`${zlib} pre:not([hidden])`);
+  comprobar((await pagina.textContent(`${zlib} pre`)).includes('Jean-loup Gailly') && await pagina.isHidden(`${zlib} .nota`), 'acerca de: el texto de una licencia, también tras un fallo de red');
+  await pagina.evaluate((x) => { const e = document.querySelector(x); scrollTo(0, Math.round((e.getBoundingClientRect().top + scrollY - 100) / 16) * 16); }, zlib);
+  await capturar(pagina, `${pref}-acerca-licencia`, tema, { entera: false });
+  // directamente por su dirección, y desde el pie
+  await pagina.reload();
+  await lista();
+  await pagina.goto(`${url}#/ajustes`);
+  await pagina.click('.pie a[href="#/acerca"]');
+  await lista();
+  comprobar(true, 'acerca de: se abre por su dirección y desde el pie');
+}
+
 async function flujoAjustes(pagina, pref, tema) {
   await pagina.click('.navegacion a[data-vista="ajustes"]');
   await pagina.waitForSelector('.vista[data-vista="ajustes"]:not([hidden])');
@@ -1978,6 +2018,7 @@ async function flujoTamanos(pagina, tema) {
     astrometria: () => pagina.waitForFunction(() => document.getElementById('astrometria-nombre').textContent === 'Pléyades'),
     exportar: () => pagina.waitForFunction(() => document.getElementById('exportar-nombre').textContent === 'Pléyades'),
     consola: () => pagina.waitForSelector('[data-vista="consola"][data-listo="si"]:not([hidden])'),
+    acerca: () => pagina.waitForSelector('.vista:not([hidden]) .licencia'),
     apilar: async () => {}, ajustes: () => pagina.waitForFunction(() => !document.querySelector('.vista:not([hidden]) [data-mirando]')),
   };
   // rectángulo de un elemento en la ventana
@@ -2001,7 +2042,7 @@ async function flujoTamanos(pagina, tema) {
     const cruzan = [];
     const seSale = [];
     for (const [v, lista] of Object.entries(listas)) {
-      await pagina.goto(`${url}#/${v}${['proyectos', 'apilar', 'ajustes'].includes(v) ? '' : `/${id}`}`);
+      await pagina.goto(`${url}#/${v}${['proyectos', 'apilar', 'ajustes', 'acerca'].includes(v) ? '' : `/${id}`}`);
       await pagina.waitForSelector(`.vista[data-vista="${v}"]:not([hidden])`, { state: 'attached' });   // en mesa mide 0: su contenido es fijo
       if (pliegue) await plegar();
       await lista();
@@ -2071,7 +2112,7 @@ async function flujoTamanos(pagina, tema) {
           `${nombre}: Editar con la vista previa (${Math.round(previa.w)}×${Math.round(previa.h)}) y los controles a la vez, ${mesa ? 'cada uno en su mitad' : paneles ? 'al lado' : 'debajo'}`);
         if (paneles && !mesa && height >= 700 && (libro || width >= 840)) comprobar(aplicar.t >= 0 && aplicar.b <= height, `${nombre}: «Aplicar» siempre a la vista`);
       }
-      if ((nombre !== 'dex-ventana' && ['editar', 'visor'].includes(v)) || (nombre === 'dex' && ['proyecto', 'procesar', 'ajustes', 'astrometria', 'consola'].includes(v)) || (nombre === 'dex-ventana' && v === 'editar') || (nombre === 'fold-libro' && ['proyectos', 'proyecto', 'procesar', 'ajustes'].includes(v))) {
+      if ((nombre !== 'dex-ventana' && ['editar', 'visor'].includes(v)) || (nombre === 'dex' && ['proyecto', 'procesar', 'ajustes', 'astrometria', 'consola', 'acerca'].includes(v)) || (nombre === 'dex-ventana' && v === 'editar') || (nombre === 'fold-libro' && ['proyectos', 'proyecto', 'procesar', 'ajustes'].includes(v))) {
         await capturar(pagina, `${nombre}-${tema}-${v}`, tema, { ...IMAGEN, entera: false, foto });
       }
     }
@@ -2165,6 +2206,7 @@ try {
       await flujoEdicion(pagina, pref, tema);
       await flujoExportar(pagina, pref, tema);
       await flujoAjustes(pagina, pref, tema);
+      await flujoAcerca(pagina, pref, tema);
       await flujoCatalogos(pagina, pref, tema);
       await flujoAstrometria(pagina, pref, tema);
       // antes que los estados: «motor detenido» deja Pléyades sin resultado
