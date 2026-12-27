@@ -36,4 +36,5 @@ fallos; después, con 0006, 0014 y 0015 puestos a la vez. Nuestra base es `f33c0
 
 ## Pendiente
 
-- 👤 Decidir si se envía el mensaje, y con qué nombre.
+- Nada. El usuario decidió el 2026-12-27 no enviar el mensaje por el momento. Si cambia de idea,
+  antes hay que repetir los fallos con el Siril de ese día.

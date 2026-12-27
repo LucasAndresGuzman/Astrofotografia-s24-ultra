@@ -1,6 +1,7 @@
 # Mensaje al equipo de Siril (borrador)
 
-> **Sin enviar.** Lo envías tú, si quieres y cuando quieras.
+> **Sin enviar.** Decidido el 2026-12-27: por el momento no se manda. Queda guardado por si más
+> adelante quieres enviarlo tú.
 
 ## Antes de enviarlo
 

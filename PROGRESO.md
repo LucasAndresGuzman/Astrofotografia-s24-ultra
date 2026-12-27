@@ -119,7 +119,7 @@ D), la etapa G se hace antes, en la web, con el motor wasm (ver `docs/plan.md`).
 | Bloque | Estado | Fecha | Notas |
 |---|---|---|---|
 | I2 Licencias y créditos | 🔄 | 2026-12-27 | **Web ✅: pantalla «Acerca de»** con los créditos de Siril, el enlace al código exacto y la licencia de 48 componentes, copiada de sus fuentes por `tools/licencias.py`. Las pruebas fallan si el motor pasa a llevar una dependencia o código ajeno sin declarar. Todas las licencias son compatibles con la GPL-3. Falta: metadatos de F-Droid, que necesitan el APK (I1, en pausa). [Notas](docs/notas/i2-licencias.md) |
-| I5 Documentación y contacto | ✅ | 2026-12-27 | **[Guía de uso](docs/guia-de-uso.md)** y **[borrador del mensaje al equipo de Siril](docs/mensaje-free-astro.md)**, en inglés y español, con tres tickets de fallos. Los fallos se repitieron con el Siril del 25-12-2026: quedan tres; otros que íbamos a ofrecer ya los habían corregido. Las pruebas avisan si la guía nombra un botón que ya no existe. 👤 Falta decidir si se envía. [Notas](docs/notas/i5-contacto.md) |
+| I5 Documentación y contacto | ✅ | 2026-12-27 | **[Guía de uso](docs/guia-de-uso.md)** y **[borrador del mensaje al equipo de Siril](docs/mensaje-free-astro.md)**, en inglés y español, con tres tickets de fallos. Los fallos se repitieron con el Siril del 25-12-2026: quedan tres; otros que íbamos a ofrecer ya los habían corregido. Las pruebas avisan si la guía nombra un botón que ya no existe. 👤 Decidido el 2026-12-27: por el momento no se envía. [Notas](docs/notas/i5-contacto.md) |
 
 ## Datos del proyecto
 
