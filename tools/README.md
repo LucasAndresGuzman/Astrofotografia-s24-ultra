@@ -101,7 +101,7 @@ Scripts auxiliares: generación de datos de prueba, prueba en el teléfono vía 
   Node (almacén en memoria) y en Chromium (OPFS real).
 - Las pruebas con navegador abren la página con `locale: 'es-ES'` (E15): miran textos en
   español, y la página elige el idioma del navegador.
-- `test-procesado-web.sh` + `test-procesado-web.mjs` (E8): la pantalla de procesado con el
+- `test-procesado-web.sh` + `test-procesado-web.mjs` (E8 y opciones de apilado, E18a): la pantalla de procesado con el
   motor wasm real en Chromium. Crea un proyecto, importa por la interfaz un proyecto
   sintético de `tomas-calibracion.py` (8 luces, 5 oscuras, 5 planas, 5 bias), lo procesa,
   comprueba pasos, vista previa y OPFS, y mide el FITS descargado (viñeteo corregido).

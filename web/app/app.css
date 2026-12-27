@@ -549,6 +549,13 @@ dialog p { margin: 0 0 12px; }
 /* ── Ajustes de procesado (E13) ─────────────────────────────────────────── */
 #procesar-opciones .etiqueta:not(:first-child) { margin-top: 12px; }
 #procesar-ajustes { margin: 0; }
+/* Opciones de apilado (E18a) */
+.opciones-apilado { margin-top: 12px; }
+.opciones-apilado summary { cursor: pointer; padding: 6px 0; font-size: .9rem; }
+.opciones-apilado .elegir-tipo + .nota:not(.etiqueta) { margin: 6px 0 0; }
+#apilado-fijas { margin-top: 12px; }
+.opciones-apilado .campo { margin-top: 14px; }
+.opciones-apilado > button { margin-top: 14px; }
 #ajustes-procesado .deslizador { margin-top: 14px; }
 #ajustes-procesado .deslizador + .nota { margin-top: 4px; }
 #ajustes-procesado .opcion-edicion { margin-top: 18px; }

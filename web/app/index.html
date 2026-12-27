@@ -148,6 +148,39 @@
         <button type="button" data-valor="rgb" aria-pressed="false" title="Color ya revelado (JPEG, TIFF, PNG)">JPEG/TIFF</button>
         <button type="button" data-valor="mono" aria-pressed="false" title="Cámara monocromo">Mono</button>
       </div>
+      <details id="procesar-apilado" class="opciones-apilado">
+        <summary>Opciones de apilado <span id="apilado-resumen" class="motivo"></span></summary>
+        <p class="nota etiqueta">Estrellas</p>
+        <div id="apilado-estrellas" class="elegir-tipo dos" role="group" aria-label="Estrellas">
+          <button type="button" data-valor="fijas" aria-pressed="true">Fijas</button>
+          <button type="button" data-valor="trazas" aria-pressed="false">Trazas</button>
+        </div>
+        <p id="apilado-estrellas-nota" class="nota"></p>
+        <div id="apilado-fijas">
+          <p class="nota etiqueta">Fotos que se usan <span id="apilado-usar-nota" class="motivo"></span></p>
+          <div id="apilado-usar" class="elegir-tipo" role="group" aria-label="Fotos que se usan">
+            <button type="button" data-valor="100" aria-pressed="true">Todas</button>
+            <button type="button" data-valor="90" aria-pressed="false">90 %</button>
+            <button type="button" data-valor="75" aria-pressed="false">75 %</button>
+            <button type="button" data-valor="50" aria-pressed="false">50 %</button>
+          </div>
+          <p class="nota etiqueta">Bordes</p>
+          <div id="apilado-bordes" class="elegir-tipo tres" role="group" aria-label="Bordes">
+            <button type="button" data-valor="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-valor="recortar" aria-pressed="false">Recortar</button>
+            <button type="button" data-valor="completo" aria-pressed="false">Completo</button>
+          </div>
+          <p id="apilado-bordes-nota" class="nota"></p>
+          <p class="nota etiqueta">Combinar</p>
+          <div id="apilado-combinar" class="elegir-tipo dos" role="group" aria-label="Combinar">
+            <button type="button" data-valor="promedio" aria-pressed="true">Promedio</button>
+            <button type="button" data-valor="mediana" aria-pressed="false">Mediana</button>
+          </div>
+          <label id="apilado-rechazo-campo" class="campo"><span>Quitar satélites, aviones y píxeles malos</span>
+            <select id="apilado-rechazo"></select></label>
+        </div>
+        <button id="apilado-restablecer" type="button">Volver a lo normal</button>
+      </details>
       <p class="nota etiqueta">Ajustes <a id="procesar-ir-ajustes" href="#/ajustes" class="motivo">cambiar</a></p>
       <p id="procesar-ajustes" class="nota"></p>
     </div>

@@ -69,6 +69,16 @@ miniaturas y usa **Pasar a**.
 ASTRO calibra las fotos, las alinea por las estrellas y las junta. Al terminar dice cuántas pudo
 alinear. El resultado se ve oscuro o con el fondo anaranjado hasta que lo editas: es normal.
 
+Lo normal sirve casi siempre. Si quieres otra cosa, abre **Opciones de apilado** antes de procesar
+(se guardan en el proyecto):
+
+| Quieres… | Elige |
+|---|---|
+| el recorrido de las estrellas en el cielo | **Estrellas** → **Trazas** (con trípode y sin pausas entre fotos) |
+| descartar las fotos peores: movidas, con nubes | **Fotos que se usan** → 90 % o 75 % |
+| quitar los bordes con más ruido | **Bordes** → **Recortar** |
+| no perder nada de lo que salió en alguna foto | **Bordes** → **Completo** |
+
 ## 4. Ver el resultado
 
 **Ver resultado** abre el visor. Pellizca para acercar, arrastra para moverte y toca dos veces

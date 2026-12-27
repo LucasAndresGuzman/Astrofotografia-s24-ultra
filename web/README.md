@@ -34,6 +34,8 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     paso a paso en la carpeta del proyecto en OPFS, con progreso, registro, cancelar, errores
     explicados, vista previa y descarga del FITS. `motor-compartido.js` reparte el único
     motor entre esta pantalla y la de apilar.
+    Las opciones de apilado (E18a: trazas, mejores fotos, bordes, mediana, rechazo) están en
+    `apilado.js` y se guardan en `procesado.json` del proyecto.
   - Visor (E9): `vista-visor.js` es `#/visor/<id>`: el resultado estirado con zoom y
     desplazamiento por gestos (pellizco, arrastre, doble toque), rueda, botones y teclado.
     La cuenta está en `encuadre.js`, sin DOM.

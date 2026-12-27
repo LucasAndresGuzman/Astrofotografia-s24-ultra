@@ -119,9 +119,9 @@ function comprobar(o) {
 
 /**
  * Genera el script. Devuelve:
- *   { pasos: [{id, titulo, comandos}], texto, comandos, avisos, resultado, rechazo }
+ *   { pasos: [{id, titulo, comandos}], texto, comandos, avisos, resultado, rechazo, luces }
  * pasos: los de arriba que hagan falta, más 'ajustes' (setcpu/setmem/set16bits) y 'resultado'.
- * texto: el .ssf con comentarios. comandos: todas las líneas, en orden.
+ * luces: cuántas se apilarán. texto: el .ssf con comentarios. comandos: todas las líneas, en orden.
  */
 export function generarScript(opciones = {}) {
   const o = { ...OPCIONES_DEFECTO, ...opciones, tomas: { ...OPCIONES_DEFECTO.tomas, ...opciones.tomas } };
@@ -228,7 +228,7 @@ export function generarScript(opciones = {}) {
     filtroEnStack = null;  // las descartadas ya no están en r_
     paso('alinear', tr('Alinear por estrellas (dos pasadas)'), `register ${seq} -2pass`, aplicar.join(' '));
     seq = `r_${seq}`;
-  } else {
+  } else if (o.metodo !== 'max') {   // con el máximo son trazas de estrellas: se quieren sin alinear
     avisos.push(tr('Sin alinear: las tomas tienen que estar ya alineadas (montura con seguimiento y sin derivas).'));
   }
 
@@ -272,5 +272,5 @@ export function generarScript(opciones = {}) {
     '',
     ...pasos.flatMap((p) => [`# ${p.titulo}`, ...p.comandos, '']),
   ].join('\n');
-  return { pasos, comandos, texto, avisos, resultado: `${o.salida}.fit`, rechazo };
+  return { pasos, comandos, texto, avisos, resultado: `${o.salida}.fit`, rechazo, luces };
 }

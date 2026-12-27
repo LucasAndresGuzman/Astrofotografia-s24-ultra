@@ -186,6 +186,8 @@
       if (orden === 'calibrate') reg.push(this.#registro(`Calibration succeeded: ${fotos} images calibrated.`));
       if (orden === 'register') reg.push(this.#registro(`Registration finished. Total: 0 failed, ${this.#fotos} registered.`));
       if (orden === 'stack') {
+        const parte = Number(args.find((a) => a.startsWith('-filter-wfwhm='))?.slice(14, -1) ?? 100);
+        reg.push(this.#registro(`Integration of ${Math.floor((parte * (this.#fotos - 1)) / 100) + 1} images on ${this.#fotos} of the sequence:`));
         reg.push(this.#registro(`Stacking result: ${salida}.fit`, 'green'));
         const r = unir(this.#dir, `${salida}.fit`);
         this.#archivos.set(r, fitsDePrueba(1200, 800));

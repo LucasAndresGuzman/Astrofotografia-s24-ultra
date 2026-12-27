@@ -538,6 +538,30 @@ async function flujoProcesado(pagina, pref, tema) {
     await pagina.textContent('#procesar-motivo') === '— elegida a mano', 'procesar: cambiar la cámara rehace el script');
   await pagina.click('#procesar-camara [data-valor="mono"]');
   await capturar(pagina, `${pref}-procesar-listo`, tema);
+  // opciones de apilado (E18a): cambian el plan, se guardan en el proyecto y se pueden quitar
+  const claves = () => pagina.$eval('#procesar-texto-script', (p) => p.textContent.split('\n').filter((l) => /^(register|seqapplyreg|stack r?_?pp_light)/.test(l)));
+  const resumen = () => pagina.textContent('#apilado-resumen');
+  const normales = await claves();
+  comprobar(await resumen() === '' && await pagina.isHidden('#apilado-restablecer'), 'apilado: por defecto, sin nada que restablecer');
+  await pagina.click('#procesar-apilado summary');
+  await pagina.click('#apilado-usar [data-valor="75"]');
+  await pagina.click('#apilado-bordes [data-valor="recortar"]');
+  igualTexto([await claves(), await resumen(), await pagina.textContent('#apilado-usar-nota'), await pagina.$eval('#apilado-rechazo', (s) => s.selectedOptions[0].textContent)],
+    [['register pp_light -2pass', 'seqapplyreg pp_light -framing=min -filter-wfwhm=75%', 'stack r_pp_light rej w 3 3 -norm=addscale -output_norm -32b -out=../resultado'],
+      '— el 75 % mejor · bordes recortados', '— las 15 mejores de 20', 'Automático (sigma winsorizado)'], 'apilado: las 15 mejores y bordes recortados');
+  await capturar(pagina, `${pref}-procesar-apilado`, tema);
+  await pagina.reload();
+  await pagina.waitForSelector('#procesar-pasos[data-listo="si"]', { state: 'attached' });
+  await pagina.waitForFunction(() => document.getElementById('apilado-resumen').textContent.includes('75 %'));
+  await pagina.click('#procesar-apilado summary');
+  await pagina.click('#apilado-estrellas [data-valor="trazas"]');
+  igualTexto([await claves(), await resumen(), await pagina.isHidden('#apilado-fijas'), await pagina.isHidden('#procesar-avisos')],
+    [['stack pp_light max -32b -out=../resultado'], '— trazas de estrellas', true, true], 'apilado: guardado al recargar; trazas, sin alinear');
+  await pagina.click('#apilado-restablecer');
+  igualTexto([await claves(), await resumen()], [normales, ''], 'apilado: volver a lo normal');
+  await pagina.click('#procesar-apilado summary');
+  await pagina.waitForSelector('#procesar-empezar:not([disabled])');
+  await pagina.evaluate(() => document.activeElement?.blur());
   const plan = await pagina.evaluate(async () => {
     const { generarScript } = await import('./script-siril.js');
     const { leerAjustes, opcionesScript } = await import('./ajustes.js');
@@ -569,7 +593,7 @@ async function flujoProcesado(pagina, pref, tema) {
   igualTexto([await estadosPasos(pagina), await pagina.textContent('#procesar-texto')],
     [[...Array(7).fill('hecha'), 'activa', 'pendiente', 'pendiente'], 'Paso 8 de 10: Apilar 20 luces · stack: imagen 8 de 20 · 74 %'], 'en curso: pasos y progreso');
   comprobar(await pagina.isVisible('#procesar-cancelar') && await pagina.isHidden('#procesar-empezar') &&
-    await pagina.isDisabled('#procesar-camara [data-valor="color"]') && await pagina.isHidden('#procesar-error'), 'en curso: Cancelar y nada más');
+    await pagina.isDisabled('#procesar-camara [data-valor="color"]') && await pagina.isDisabled('#apilado-usar [data-valor="75"]') && await pagina.isHidden('#procesar-error'), 'en curso: Cancelar y nada más');
   comprobar((await pagina.textContent('#procesar-lineas')).startsWith('(') && await pagina.$$eval('#procesar-log span', (l) => l.length) > 20,
     'en curso: el registro se llena');
   await capturar(pagina, `${pref}-procesar-en-curso`, tema);

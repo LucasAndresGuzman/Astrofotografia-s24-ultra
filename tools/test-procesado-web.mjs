@@ -133,6 +133,32 @@ try {
   comprobar(await pagina.getAttribute('#visor-marco', 'data-ajustada') === 'si', 'visor: dos toques separados (600 ms) no hacen zoom');
   await pagina.screenshot({ path: path.join(salida, 'visor.png') });
 
+  // opciones de apilado (E18a): se vuelve a procesar con otras y se guardan el FITS y el script,
+  // que test-procesado-web.sh repite con siril-cli
+  const ruta = await pagina.evaluate(() => location.hash.split('/').pop());
+  await pagina.goto(`${url}#/procesar/${ruta}`);
+  await pagina.waitForSelector('.vista[data-vista="procesar"]:not([hidden]) #procesar-pasos[data-listo="si"]', { state: 'attached' });
+  await pagina.click('#procesar-apilado summary');
+  const APILADOS = [
+    ['mejores-recortadas', ['#apilado-usar [data-valor="75"]', '#apilado-bordes [data-valor="recortar"]'],
+      (w, h, d) => w < 240 && h < 160 && w > 220 && h > 140 && d.includes(`${N.lights} de ${N.lights} luces alineadas · ${Math.floor(0.75 * (N.lights - 1)) + 1} apiladas`)],
+    ['trazas', ['#apilado-estrellas [data-valor="trazas"]'], (w, h, d) => w === 240 && h === 160 && !d.includes('alineadas')],
+  ];
+  for (const [nombre, botones, bien] of APILADOS) {
+    for (const b of botones) await pagina.click(b);
+    // al cambiar una opción, el resultado de antes ya no se enseña
+    await pagina.waitForSelector('#procesar-resultado', { state: 'hidden' });
+    fs.writeFileSync(path.join(salida, `${nombre}.ssf`), await pagina.textContent('#procesar-texto-script'));
+    await pagina.click('#procesar-empezar');
+    await pagina.waitForSelector('#procesar-estado[data-estado="terminado"], #procesar-estado[data-estado="error"]', { state: 'attached', timeout: 600_000 });
+    if (await pagina.getAttribute('#procesar-estado', 'data-estado') === 'error') throw new Error(`FALLO: ${nombre}: ${await pagina.textContent('#procesar-error')}`);
+    const d = await pagina.textContent('#procesar-datos');
+    const [, w, h] = /^(\d+)×(\d+) px/.exec(d) ?? [];
+    comprobar(bien(Number(w), Number(h), d), `apilado ${await pagina.textContent('#apilado-resumen')}: ${d}`);
+    const [bajada] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#procesar-bajar')]);
+    await bajada.saveAs(path.join(salida, `${nombre}.fit`));
+  }
+
   comprobar(errores.length === 0, `sin errores en la consola${errores.length ? `: ${errores.join(' | ')}` : ''}`);
 } catch (e) {
   console.error(e.message);

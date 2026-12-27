@@ -89,7 +89,7 @@ La página de apilar (W10) y la de procesado usan el mismo motor wasm.
 
 ## Pendiente
 
-- Elegir las opciones de procesado (alineado, método de apilado, mejores tomas…) en la
-  pantalla: ahora usa las de por defecto de E6.
+- ~~Elegir las opciones de procesado en la pantalla~~: hecho en
+  [E18a](e18-opciones-apilado.md).
 - Procesar con la pantalla apagada (E7, después de D).
 - Probarlo en el Galaxy con fotos reales (DNG).

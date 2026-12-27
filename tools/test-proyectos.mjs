@@ -28,6 +28,7 @@ const MODULOS = [
   ['clasificador', 'clasificador (E4)', 'clasificar.prueba.js'],
   ['miniaturas', 'miniaturas (E5)', 'miniaturas.prueba.js'],
   ['scripts de Siril', 'scripts de Siril (E6)', 'script-siril.prueba.js'],
+  ['opciones de apilado', 'opciones de apilado (E18a)', 'apilado.prueba.js'],
   ['encuadre', 'encuadre del visor (E9)', 'encuadre.prueba.js'],
   ['edición', 'comandos de edición (E10-E11)', 'edicion.prueba.js'],
   ['puntos del fondo', 'puntos del fondo (H3)', 'puntos-fondo.prueba.js'],

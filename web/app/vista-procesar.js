@@ -10,11 +10,13 @@
 //
 // En el proyecto quedan resultado.fit (lineal, 32 o 16 bits), vista.jpg (estirada) y masters/;
 // los intermedios (process/) se borran al terminar bien, salvo que los ajustes digan otra cosa.
+// Las opciones de apilado (E18a, apilado.js) son de cada proyecto: procesado.json.
 // Los ajustes (E13: hilos, memoria, resolución, bits) entran en el paso «Preparar» del script.
 import { APP } from './nombre.js';
 import { Proyectos, TIPOS } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { generarScript } from './script-siril.js';
+import { APILADO_DEFECTO, VALORES, NOMBRES_RECHAZO, enFrase, limpiarApilado, opcionesApilado, resumirApilado } from './apilado.js';
 import { leerAjustes, opcionesScript, resumirAjustes, pintarResumen, espacioLibre } from './ajustes.js';
 import { cabeceraFits } from './clasificar.js';
 import { AlmacenMemoria } from './almacen.js';
@@ -76,6 +78,7 @@ export function iniciarProcesar(almacen) {
   let ficha = null;         // su ficha con recuento
   let camara = null;        // elegida
   let deducida = null;      // {camara, motivo}
+  let apilado = { ...APILADO_DEFECTO };  // opciones de apilado del proyecto (E18a)
   let plan = null;          // generarScript(...) o {error}
   let ajustes = leerAjustes();  // los del plan (E13)
   let trabajo = null;       // el último procesado (en curso o terminado), de cualquier proyecto
@@ -135,6 +138,38 @@ export function iniciarProcesar(almacen) {
     return s;
   }
 
+  const NOTAS = {
+    fijas: tr('Alinea las fotos por las estrellas y las junta.'),
+    trazas: tr('Sin alinear: queda el recorrido de las estrellas. Con trípode y sin pausas entre fotos.'),
+    normal: tr('El tamaño de una foto. Los bordes que no están en todas tienen más ruido.'),
+    recortar: tr('Solo la parte del cielo que está en todas las fotos.'),
+    completo: tr('Todo lo que sale en alguna foto: más grande y con bordes negros.'),
+  };
+  $('apilado-rechazo').replaceChildren(...VALORES.rechazo.map((v) =>
+    Object.assign(document.createElement('option'), { value: v, textContent: NOMBRES_RECHAZO[v] ?? '' })));
+
+  function pintarApilado(enCurso) {
+    for (const k of ['estrellas', 'usar', 'bordes', 'combinar'])
+      for (const b of $(`apilado-${k}`).querySelectorAll('button')) {
+        b.setAttribute('aria-pressed', String(b.dataset.valor === String(apilado[k])));
+        b.disabled = enCurso || !ficha;
+      }
+    const resumen = resumirApilado(apilado);
+    $('apilado-resumen').textContent = resumen && `— ${resumen}`;
+    $('apilado-estrellas-nota').textContent = NOTAS[apilado.estrellas];
+    $('apilado-bordes-nota').textContent = NOTAS[apilado.bordes];
+    $('apilado-fijas').hidden = apilado.estrellas === 'trazas';
+    const n = ficha?.recuento.lights ?? 0;
+    $('apilado-usar-nota').textContent = apilado.usar < 100 && plan?.luces ? tr('— las {n} mejores de {total}', { n: plan.luces, total: n }) : '';
+    $('apilado-rechazo-campo').hidden = apilado.combinar !== 'promedio';
+    $('apilado-rechazo').value = apilado.rechazo;
+    $('apilado-rechazo').disabled = enCurso || !ficha;
+    const cual = apilado.rechazo === 'auto' && plan?.rechazo;
+    $('apilado-rechazo').options[0].textContent = cual ? tr('Automático ({nombre})', { nombre: enFrase(cual) }) : tr('Automático');
+    $('apilado-restablecer').hidden = !resumen;
+    $('apilado-restablecer').disabled = enCurso;
+  }
+
   function pintar() {
     const t = trabajo?.id === id ? trabajo : null;
     const ocupado = ocupadoPor();
@@ -144,6 +179,7 @@ export function iniciarProcesar(almacen) {
       b.setAttribute('aria-pressed', String(b.dataset.valor === camara));
       b.disabled = enCurso;
     }
+    pintarApilado(enCurso);
     pintarResumen($('procesar-ajustes'), resumirAjustes(ajustes, motor?.hilosMaximos ?? null));
     $('procesar-ir-ajustes').hidden = enCurso;
     $('procesar-motivo').textContent = deducida && camara === deducida.camara ? `— ${deducida.motivo}` : deducida ? tr('— elegida a mano') : '';
@@ -191,7 +227,7 @@ export function iniciarProcesar(almacen) {
   function rehacerPlan() {
     ajustes = leerAjustes();
     try {
-      plan = generarScript({ tomas: ficha.recuento, camara, carpeta: `/opfs/proyectos/${id}`,
+      plan = generarScript({ tomas: ficha.recuento, camara, carpeta: `/opfs/proyectos/${id}`, ...opcionesApilado(apilado),
         ...opcionesScript(ajustes, motorActual()?.hilosMaximos ?? null) });
     } catch (e) {
       plan = { error: e.message };
@@ -216,11 +252,14 @@ export function iniciarProcesar(almacen) {
       document.title = `${APP} · ${tr('procesar')} ${f.nombre}`;
       if (trabajo?.id === id && trabajo.estado === 'en-curso') {
         // en curso: se ve tal cual (plan y cámara son los del trabajo)
-        ({ camara, plan, deducida, ajustes } = trabajo);
+        ({ camara, plan, deducida, ajustes, apilado } = trabajo);
       } else {
         if (cambia || !deducida) {
           deducida = await deducirCamara(repo, id, luces);
           camara = deducida.camara;
+          let guardado = null;
+          try { guardado = JSON.parse(await almacen.leerTexto(`proyectos/${id}/procesado.json`)); } catch { /* por defecto */ }
+          apilado = limpiarApilado(guardado?.apilado);
         }
         rehacerPlan();
       }
@@ -247,7 +286,7 @@ export function iniciarProcesar(almacen) {
     const motor = motorActual();
     if (!plan?.pasos || !motor) return;
     const t = {
-      id, nombre: ficha.nombre, camara, plan, deducida, ajustes, estado: 'en-curso', inicio: performance.now(), fin: null,
+      id, nombre: ficha.nombre, camara, plan, deducida, ajustes, apilado, estado: 'en-curso', inicio: performance.now(), fin: null,
       pasos: pasosDe(null), actual: 0, subpaso: 0, fraccion: 0, texto: '', lineas: [],
       cancelando: false, error: null, resultado: null,
     };
@@ -275,7 +314,7 @@ export function iniciarProcesar(almacen) {
     reloj = setInterval(() => { if (visible(t)) pintarReloj(t); }, 1000);
     pintar();
     const c = `/opfs/proyectos/${t.id}`;
-    let alineadas = null, dim = null;
+    let alineadas = null, apiladas = null, dim = null;
     try {
       // lo de un procesado anterior estorba (secuencias con otro número de tomas)
       for (const r of ['process', 'masters', 'resultado.fit', 'vista.jpg']) await motor.borrar(`${c}/${r}`).catch(() => {});
@@ -307,6 +346,10 @@ export function iniciarProcesar(almacen) {
               const m = r.registro.map((e) => /Total: (\d+) failed, (\d+) registered/.exec(e.texto)).find(Boolean);
               if (m) alineadas = Number(m[2]);
             }
+            if (p.id === 'apilar') {
+              const m = r.registro.map((e) => /Integration of (\d+) images/.exec(e.texto)).find(Boolean);
+              if (m) apiladas = Number(m[1]);
+            }
           }
         }
         p.estado = 'hecha';
@@ -318,6 +361,7 @@ export function iniciarProcesar(almacen) {
       const luces = ficha?.recuento.lights ?? '?';
       t.resultado.datos = [dim ? `${dim[0]}×${dim[1]} px` : null,
         alineadas !== null ? tr('{a} de {n} luces alineadas', { a: alineadas, n: luces }) : tr('{n} luces', { n: luces }),
+        apiladas !== null && apiladas < (alineadas ?? luces) ? tr('{n} apiladas', { n: apiladas }) : null,
         tr('en {tiempo}', { tiempo: duracion(t.fin - t.inicio) })].filter(Boolean).join(' · ');
     } catch (e) {
       const p = t.pasos[t.actual];
@@ -363,15 +407,31 @@ export function iniciarProcesar(almacen) {
   }
 
   // ── enlazar ───────────────────────────────────────────────────────────────
+  /** Tras cambiar la cámara o el apilado. Un trabajo terminado ya no corresponde a lo que se ve. */
+  function cambiado() {
+    rehacerPlan();
+    if (trabajo?.id === id && trabajo.estado !== 'en-curso') trabajo = null;
+    pintar();
+  }
+  function ponerApilado(nuevo) {
+    if (!ficha || (trabajo?.id === id && trabajo.estado === 'en-curso')) return;
+    apilado = limpiarApilado(nuevo);
+    almacen.escribir(`proyectos/${id}/procesado.json`, JSON.stringify({ version: 1, apilado }, null, 1)).catch(() => {});
+    cambiado();
+  }
   $('procesar-camara').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-valor]');
     if (!b || !ficha) return;
     camara = b.dataset.valor;
-    rehacerPlan();
-    // un trabajo terminado de este proyecto ya no corresponde a lo que se ve
-    if (trabajo?.id === id && trabajo.estado !== 'en-curso') trabajo = null;
-    pintar();
+    cambiado();
   });
+  for (const k of ['estrellas', 'usar', 'bordes', 'combinar'])
+    $(`apilado-${k}`).addEventListener('click', (e) => {
+      const v = e.target.closest('button[data-valor]')?.dataset.valor;
+      if (v) ponerApilado({ ...apilado, [k]: k === 'usar' ? Number(v) : v });
+    });
+  $('apilado-rechazo').addEventListener('change', (e) => ponerApilado({ ...apilado, rechazo: e.target.value }));
+  $('apilado-restablecer').addEventListener('click', () => ponerApilado(APILADO_DEFECTO));
   $('procesar-empezar').addEventListener('click', procesar);
   $('procesar-cancelar').addEventListener('click', cancelar);
   $('procesar-bajar').addEventListener('click', bajar);
