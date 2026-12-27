@@ -18,7 +18,7 @@ symmetric kernel
 PSF Estimation (Stars): processing...
 No stars detected. Finding suitable non-saturated stars...
 Findstar: processing for channel 1...
-Found 80 suitably bright, non-saturated stars.
+80 stars with a FWHM of 3.69 px, beta 20.00, elongation 1.00
 Execution time: 0.39 ms
 Deconvolution PSF generated.
 Est. deconv kernel (from stars)
@@ -29,7 +29,7 @@ symmetric kernel
 PSF Estimation (Stars): processing...
 No stars detected. Finding suitable non-saturated stars...
 Findstar: processing for channel 1...
-No suitable stars detectable in this image. Aborting...PSF Estimation (Stars) image processing failed.
+No suitable stars in this image to make a PSF. Use a blind estimate or a manual PSF instead.
 PSF Estimation (Stars) failed.
 Execution time: 24.34 ms`;
 const PSF_MANUAL = `Running command: makepsf
@@ -43,7 +43,7 @@ const RL = `Running command: rl
 Deconvolution: processing...
 fftwf initialized with 4 threads, planning time limit 60.0 seconds
 Execution time: 1.04 s
-Multiplicative Richardson-Lucy deconvolution: alpha=0.000, iters=10, No regularization
+Multiplicative Richardson-Lucy deconvolution: alpha=1000, iters=10, wavelet regularization, stars protected from ringing, independent channels
 Deconvolution succeeded.
 Execution time: 1.06 s`;
 const WIENER = `Running command: wiener
@@ -53,11 +53,11 @@ Deconvolution succeeded.`;
 
 export const casos = {
   'comandos de la PSF y de la deconvolución'() {
-    igual(completar({}), { metodo: 'rl', psf: 'estrellas', alpha: 3000, iteraciones: 10, regularizar: false }, 'por defecto');
+    igual(completar({}), { metodo: 'rl', psf: 'estrellas', iteraciones: 10, regularizar: true }, 'por defecto');
     igual(comandosPsf({}), ['makepsf stars -sym'], 'PSF de las estrellas');
     igual(comandosPsf({ psf: 'gauss', fwhm: 3.25 }), ['makepsf manual -gaussian -fwhm=3.25'], 'PSF gaussiana');
-    igual(comandosDeconvolucion({}), ['rl -mul -iters=10'], 'Richardson-Lucy multiplicativo');
-    igual(comandosDeconvolucion({ iteraciones: 30, regularizar: true, alpha: 1500 }), ['rl -mul -iters=30 -tv -alpha=1500'], 'con regularización');
+    igual(comandosDeconvolucion({}), ['rl -iters=10'], 'Richardson-Lucy');
+    igual(comandosDeconvolucion({ iteraciones: 30, regularizar: false }), ['rl -iters=30 -noreg'], 'sin regularización');
     igual(comandosDeconvolucion({ metodo: 'sb' }), ['sb -iters=1 -alpha=3000'], 'Split Bregman');
     igual(comandosDeconvolucion({ metodo: 'wiener' }), ['wiener -alpha=500'], 'Wiener (el valor por defecto de Siril: 1/500)');
     falla(() => comandosDeconvolucion({ metodo: 'ciega' }), 'metodo-desconocido', 'método desconocido');
@@ -69,7 +69,7 @@ export const casos = {
   'lectura del registro de Siril'() {
     igual(leerPsf(PSF_BUENA.split('\n')), { origen: 'estrellas', estrellas: 80 }, 'PSF de 80 estrellas');
     igual(leerPsf(PSF_MANUAL.split('\n')), { origen: 'manual', estrellas: null }, 'PSF manual');
-    igual(leerPsf(PSF_SIN_ESTRELLAS.split('\n')), { error: 'No suitable stars detectable in this image' }, 'sin estrellas');
+    igual(leerPsf(PSF_SIN_ESTRELLAS.split('\n')), { error: 'No suitable stars in this image' }, 'sin estrellas');
     igual(leerPsf([]), { error: 'Siril no pudo hacer la PSF.' }, 'nada');
     igual(leerAplicada(RL.split('\n')), { metodo: 'rl', iteraciones: 10, cortada: null }, 'Richardson-Lucy');
     igual(leerAplicada(WIENER.split('\n')), { metodo: 'wiener', iteraciones: null, cortada: null }, 'Wiener');

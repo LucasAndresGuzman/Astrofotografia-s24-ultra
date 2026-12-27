@@ -181,15 +181,15 @@ try {
     'aplicado al resultado con el ruido', aplicado.error ?? `${aplicado.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s, ${aplicado.hilos} hilos)`);
   resultados.editar = { comandos: aplicado.ed.aplicado?.comandos ?? [], hilos: aplicado.hilos };
 
-  // con nitidez Wiener: el ruido va después. Wiener triplica el ruido del fondo y le da
-  // estructura (anillos), y NL-Bayes quita menos (siril-cli igual: con Media queda el 72 % en la
-  // copia de 1024 px, frente al 43 % sin nitidez)
+  // con nitidez Wiener: el ruido va después. Wiener casi cuadruplica el ruido del fondo y le
+  // da estructura, y NL-Bayes quita menos (siril-cli igual: con Media queda el 49 % en la copia de
+  // 1024 px, frente al 43 % sin nitidez; con el Siril de antes de I4, el 72 %)
   t1 = Date.now();
   await pagina.click('#editar-nitidez-metodo [data-valor="wiener"]');
   await listo();
   const media2 = await leerTarjeta();
   const queda2 = Number(/Queda el (\d+) %/.exec(media2.texto)?.[1]);
-  ok(media2.estado === 'lista' && queda2 > 50 && queda2 < 90 && media2.comandos.startsWith('makepsf stars -sym\nwiener -alpha=500\ndenoise -mod=0.8\n'),
+  ok(media2.estado === 'lista' && queda2 > queda1 && queda2 < 90 && media2.comandos.startsWith('makepsf stars -sym\nwiener -alpha=500\ndenoise -mod=0.8\n'),
     'con nitidez Wiener: el ruido va después y quita menos', media2.error ?? `${media2.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
 
   // «Más detalle» (DA3D, lento): se ve el progreso y se cancela la vista previa → sin ruido.

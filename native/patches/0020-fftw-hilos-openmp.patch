@@ -21,7 +21,7 @@ regiones anidadas pedía hilos × hilos, y en el navegador se quedaba bloqueada.
  
  #include "algos/statistics.h"
  #include "core/gui_iface.h"
-@@ -53,6 +56,29 @@
+@@ -53,6 +56,29 @@ enum {
  
  static unsigned strategy = 0;
  
@@ -53,7 +53,7 @@ regiones anidadas pedía hilos × hilos, y en el navegador se quedaba bloqueada.
  	*maxi = 0.0;
 --- a/src/filters/fft.h
 +++ b/src/filters/fft.h
-@@ -13,6 +13,9 @@
+@@ -13,6 +13,9 @@ struct fft_data {
  	int retval;
  };
  
@@ -63,6 +63,27 @@ regiones anidadas pedía hilos × hilos, y en el navegador se quedaba bloqueada.
  /* Core FFT computation used by both the hook and the old thread path */
  int fft_compute_core(struct fft_data *args, fits *fit);
  void free_fft_data(void *p);
+--- a/src/main-cli.c
++++ b/src/main-cli.c
+@@ -62,6 +62,7 @@
+ #include "core/siril_log.h"
+ #include "core/siril_networking.h"
+ #include "core/siril_update.h"
++#include "filters/fft.h"
+ #include "git-version.h"
+ #include "io/conversion.h"
+ #include "io/sequence.h"
+@@ -141,8 +142,8 @@ static void global_initialization() {
+ 	siril_log_debug("Initializing processing thread...\n");
+ 	processing_system_init();
+ 
+-#ifdef HAVE_FFTW3F_OMP
+-	fftwf_init_threads(); // Should really only be called once so do it at startup
++#ifdef HAVE_FFTW3F_MULTITHREAD
++	siril_fftw_init_threads(); // Should really only be called once so do it at startup
+ #endif
+ #ifdef _OPENMP
+ 	omp_set_max_active_levels(2);
 --- a/src/main.c
 +++ b/src/main.c
 @@ -74,6 +74,7 @@
@@ -73,7 +94,7 @@ regiones anidadas pedía hilos × hilos, y en el navegador se quedaba bloqueada.
  #include "git-version.h"
  #include "gui-gtk4/callbacks.h"
  #include "gui-gtk4/file_browser.h"
-@@ -341,15 +342,7 @@
+@@ -341,15 +342,7 @@ static void global_initialization() {
  	initialize_default_settings();	// com.pref
  #ifdef HAVE_FFTW3F_MULTITHREAD
  	fprintf(stdout, _("Initializing FFTW multithreading support...\n"));
@@ -90,24 +111,3 @@ regiones anidadas pedía hilos × hilos, y en el navegador se quedaba bloqueada.
  #endif
  
  #ifdef _OPENMP
---- a/src/main-cli.c
-+++ b/src/main-cli.c
-@@ -62,6 +62,7 @@
- #include "core/siril_log.h"
- #include "core/siril_networking.h"
- #include "core/siril_update.h"
-+#include "filters/fft.h"
- #include "git-version.h"
- #include "io/conversion.h"
- #include "io/sequence.h"
-@@ -141,8 +142,8 @@
- 	siril_log_debug("Initializing processing thread...\n");
- 	processing_system_init();
- 
--#ifdef HAVE_FFTW3F_OMP
--	fftwf_init_threads(); // Should really only be called once so do it at startup
-+#ifdef HAVE_FFTW3F_MULTITHREAD
-+	siril_fftw_init_threads(); // Should really only be called once so do it at startup
- #endif
- #ifdef _OPENMP
- 	omp_set_max_active_levels(2);

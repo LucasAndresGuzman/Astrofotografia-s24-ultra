@@ -5,7 +5,7 @@ fallaban con "wave_io_write: error opening file". Encontrado en C4b (qemu-user).
 
 --- a/src/algos/io_wave.c
 +++ b/src/algos/io_wave.c
-@@ -135,18 +135,14 @@
+@@ -135,18 +135,14 @@ size_t wave_io_size_data(int Nl, int Nc, int Nbr_Plan, int Type_Wave_Transform)
  }
  /***************************************************************************/
  
@@ -32,7 +32,7 @@ fallaban con "wave_io_write: error opening file". Encontrado en C4b (qemu-user).
  }
  
  /****************************************************************************/
-@@ -156,13 +152,13 @@
+@@ -156,13 +152,13 @@ int wave_io_read(char *File_Name_In, wave_transf_des *Wave_Trans) {
  	int Nbr, Nl, Nc, Nbr_Plan;
  	size_t Size;
  	char *Ptr;
@@ -48,7 +48,7 @@ fallaban con "wave_io_write: error opening file". Encontrado en C4b (qemu-user).
  	if (File_Des == NULL) {
  		printf("wave_io_read: error opening file: %s\n", File_Name_In);
  		return 1;
-@@ -230,13 +226,13 @@
+@@ -230,13 +226,13 @@ int wave_io_write(char *File_Name_In, wave_transf_des *Wave_Trans) {
  	int Nbr, Nl, Nc, Nbr_Plan;
  	size_t Size;
  	char *Ptr;

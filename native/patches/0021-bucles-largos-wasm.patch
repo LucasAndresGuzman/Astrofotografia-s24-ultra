@@ -6,9 +6,66 @@ bloque de cada hilo) y DA3D (la imagen entera) son un solo bucle dentro de una r
 iban enteros con el código lento. Ahora cada línea del apilado y cada parche de DA3D es una llamada.
 El resultado es el mismo. Necesita que wasm-opt no las vuelva a juntar (tools/build-siril-wasm.sh).
 
+--- a/src/filters/da3d/DA3D.cpp
++++ b/src/filters/da3d/DA3D.cpp
+@@ -194,23 +194,10 @@ pair<img_t<float>, img_t<float>> DA3D_block(int &retval, const img_t<float> &noi
+   output.set_value(0.f);
+   weights.set_value(0.f);
+ 
+-  // main loop
+-  while (agg_weights.Minimum() < threshold) {  // line 4
+-    if (!processing_should_continue()) {
+-      retval++;
+-      break;
+-    }
+-    if (thread == 0) {
+-      loop++;
+-      if (loop - lastupdate > (predicted_loops >> 3)) {
+-        lastupdate = loop;
+-        if ((double) loop / (nThreads * predicted_loops) < 1.0)
+-          gui_iface.set_progress((double) loop / (nThreads * predicted_loops), _("DA3D denoising..."));
+-        else
+-          gui_iface.set_progress(PROGRESS_PULSATE, "DA3D denoising...");
+-      }
+-    }
+-
++  // One step of the main loop. It is a function of its own, and never inlined, because
++  // WebAssembly engines only switch to the optimized code when a function is called again:
++  // with the steps inside the loop, the whole image was processed by the baseline code.
++  auto step = [&]() __attribute__((noinline)) {
+     tie(pr, pc) = agg_weights.FindMinimum();  // line 5
+     ExtractPatch(noisy, pr, pc, &y);  // line 6
+     ExtractPatch(guide, pr, pc, &g);  // line 7
+@@ -275,6 +262,26 @@ pair<img_t<float>, img_t<float>> DA3D_block(int &retval, const img_t<float> &noi
+       }
+     }
+     agg_weights.IncreaseWeights(k, pr - r, pc - r);  // line 29
++  };
++
++  // main loop
++  while (agg_weights.Minimum() < threshold) {  // line 4
++    if (!processing_should_continue()) {
++      retval++;
++      break;
++    }
++    if (thread == 0) {
++      loop++;
++      if (loop - lastupdate > (predicted_loops >> 3)) {
++        lastupdate = loop;
++        if ((double) loop / (nThreads * predicted_loops) < 1.0)
++          gui_iface.set_progress((double) loop / (nThreads * predicted_loops), _("DA3D denoising..."));
++        else
++          gui_iface.set_progress(PROGRESS_PULSATE, "DA3D denoising...");
++      }
++    }
++
++    step();
+   }
+   return {std::move(output), std::move(weights)};
+ }
 --- a/src/stacking/median_and_mean.c
 +++ b/src/stacking/median_and_mean.c
-@@ -1294,6 +1294,140 @@
+@@ -1302,6 +1302,140 @@ static long stack_get_max_number_of_rows(long naxes[3], data_type type, int nb_i
  	return (long)number_of_rows;
  }
  
@@ -149,7 +206,7 @@ El resultado es el mismo. Necesita que wasm-opt no las vuelva a juntar (tools/bu
  static int stack_mean_or_median(struct stacking_args *args, gboolean is_mean) {
  	int bitpix, i, naxis, cur_nb = 0, retval = ST_OK, pool_size = 1;
  	long naxes[3];
-@@ -1601,7 +1735,7 @@
+@@ -1609,7 +1743,7 @@ static int stack_mean_or_median(struct stacking_args *args, gboolean is_mean) {
  		struct _data_block *data;
  		int data_idx = 0;
  		guint64 brej[2] = {0, 0}; // rejection counts for the block
@@ -158,7 +215,7 @@ El resultado es el mismo. Necesita que wasm-opt no las vuelva a juntar (tools/bu
  
  		if (!processing_should_continue()) retval = ST_CANCEL;
  		if (retval) continue;
-@@ -1652,131 +1786,8 @@
+@@ -1664,131 +1798,8 @@ static int stack_mean_or_median(struct stacking_args *args, gboolean is_mean) {
  			if (!(cur_nb % 16))	// every 16 iterations
  				gui_iface.set_progress((double)cur_nb/total, NULL);
  
@@ -292,60 +349,3 @@ El resultado es el mismo. Necesita que wasm-opt no las vuelva a juntar (tools/bu
  		} // end of for y
  #if defined _OPENMP && defined STACK_DEBUG
  		{
---- a/src/filters/da3d/DA3D.cpp
-+++ b/src/filters/da3d/DA3D.cpp
-@@ -194,23 +194,10 @@
-   output.set_value(0.f);
-   weights.set_value(0.f);
- 
--  // main loop
--  while (agg_weights.Minimum() < threshold) {  // line 4
--    if (!processing_should_continue()) {
--      retval++;
--      break;
--    }
--    if (thread == 0) {
--      loop++;
--      if (loop - lastupdate > (predicted_loops >> 3)) {
--        lastupdate = loop;
--        if ((double) loop / (nThreads * predicted_loops) < 1.0)
--          gui_iface.set_progress((double) loop / (nThreads * predicted_loops), _("DA3D denoising..."));
--        else
--          gui_iface.set_progress(PROGRESS_PULSATE, "DA3D denoising...");
--      }
--    }
--
-+  // One step of the main loop. It is a function of its own, and never inlined, because
-+  // WebAssembly engines only switch to the optimized code when a function is called again:
-+  // with the steps inside the loop, the whole image was processed by the baseline code.
-+  auto step = [&]() __attribute__((noinline)) {
-     tie(pr, pc) = agg_weights.FindMinimum();  // line 5
-     ExtractPatch(noisy, pr, pc, &y);  // line 6
-     ExtractPatch(guide, pr, pc, &g);  // line 7
-@@ -275,6 +262,26 @@
-       }
-     }
-     agg_weights.IncreaseWeights(k, pr - r, pc - r);  // line 29
-+  };
-+
-+  // main loop
-+  while (agg_weights.Minimum() < threshold) {  // line 4
-+    if (!processing_should_continue()) {
-+      retval++;
-+      break;
-+    }
-+    if (thread == 0) {
-+      loop++;
-+      if (loop - lastupdate > (predicted_loops >> 3)) {
-+        lastupdate = loop;
-+        if ((double) loop / (nThreads * predicted_loops) < 1.0)
-+          gui_iface.set_progress((double) loop / (nThreads * predicted_loops), _("DA3D denoising..."));
-+        else
-+          gui_iface.set_progress(PROGRESS_PULSATE, "DA3D denoising...");
-+      }
-+    }
-+
-+    step();
-   }
-   return {std::move(output), std::move(weights)};
- }

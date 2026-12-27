@@ -11,7 +11,7 @@ Asunto: backtrace() existe en el NDK solo desde la API 33; la app apunta a la AP
  #include <execinfo.h>
  #endif
  
-@@ -81,7 +81,7 @@
+@@ -82,7 +82,7 @@ static void signal_handled(int s) {
  		}
  
  		free(symbol);

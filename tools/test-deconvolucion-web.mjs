@@ -23,7 +23,7 @@ const ok = (c, que, detalle = '') => {
 // los casos: la PSF de las estrellas con los tres métodos, y una gaussiana a mano
 export const CASOS = {
   rl: { psf: 'estrellas', metodo: 'rl', iteraciones: 10 },
-  'rl-tv': { psf: 'estrellas', metodo: 'rl', iteraciones: 30, regularizar: true, alpha: 3000 },
+  'rl-sin': { psf: 'estrellas', metodo: 'rl', iteraciones: 30, regularizar: false },
   sb: { psf: 'estrellas', metodo: 'sb' },
   wiener: { psf: 'estrellas', metodo: 'wiener' },
   gauss: { psf: 'gauss', fwhm: 3.5, metodo: 'rl', iteraciones: 10 },
@@ -83,7 +83,7 @@ try {
     resultados[nombre] = { comandos, ms: r.ms, fwhm: fwhm?.fwhm ?? null, estrellas: fwhm?.estrellas ?? null, psf, dec, progresos: r.progresos };
   }
   const conProgreso = Object.entries(resultados).filter(([, x]) => x.progresos > 0).map(([n]) => n);
-  ok(conProgreso.includes('rl') && conProgreso.includes('rl-tv'), 'el progreso llega a la página mientras trabaja',
+  ok(conProgreso.includes('rl') && conProgreso.includes('rl-sin'), 'el progreso llega a la página mientras trabaja',
     Object.entries(resultados).map(([n, x]) => `${n}: ${x.progresos}`).join(', '));
 
   // cancelar a mitad: 200 iteraciones (más de 10 s); se cancela al primer progreso
@@ -92,7 +92,7 @@ try {
     await window.correr('makepsf stars -sym');
     window.progresos.length = 0;
     const t0 = performance.now();
-    const marcha = window.correr('rl -mul -iters=200');
+    const marcha = window.correr('rl -iters=200');
     while (!window.progresos.some((p) => p.fraccion > 0.02) && performance.now() - t0 < 30_000) await new Promise((r) => setTimeout(r, 50));
     const tc = performance.now();
     await window.motor.cancelar();
@@ -105,7 +105,7 @@ try {
     // y la siguiente deconvolución trabaja (no queda la marca de cancelar puesta)
     await window.correr('load ref');
     await window.correr('makepsf stars -sym');
-    const otra = await window.correr('rl -mul -iters=10');
+    const otra = await window.correr('rl -iters=10');
     const fs = await window.correr('findstar');
     return { estado: r.estado, registro: r.registro.slice(-3), antes: Math.round(tc - t0), tarda: Math.round(fin - tc), sigue: despues.estado, subida,
       otra: otra.estado, findstar: fs.registro };
@@ -147,7 +147,7 @@ try {
     error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText,
     progreso: !document.getElementById('editar-progreso').hidden,
   }));
-  ok(tarjeta.estado === 'lista' && /en \d+ de ellas/.test(tarjeta.texto) && tarjeta.comandos.startsWith('makepsf stars -sym\nrl -mul -iters=10\n') && !tarjeta.progreso,
+  ok(tarjeta.estado === 'lista' && /en \d+ de ellas/.test(tarjeta.texto) && tarjeta.comandos.startsWith('makepsf stars -sym\nrl -iters=10\n') && !tarjeta.progreso,
     'Richardson-Lucy en la vista previa', tarjeta.error ?? `${tarjeta.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   ok(vioProgreso, 'la barra de progreso se ve mientras afina');
   // aplicar al resultado entero
@@ -163,14 +163,14 @@ try {
     return { ed, fecha: f.lastModified, subida, texto: document.getElementById('editar-resultado').textContent,
       error: document.getElementById('editar-error').hidden ? null : document.getElementById('editar-error').innerText };
   }, idProyecto);
-  ok(!aplicado.error && aplicado.subida && aplicado.ed.aplicado?.comandos?.slice(0, 2).join(' → ') === 'makepsf stars -sym → rl -mul -iters=10',
+  ok(!aplicado.error && aplicado.subida && aplicado.ed.aplicado?.comandos?.slice(0, 2).join(' → ') === 'makepsf stars -sym → rl -iters=10',
     'aplicado al resultado con la nitidez', aplicado.error ?? `${aplicado.texto} (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   resultados.editar = { comandos: aplicado.ed.aplicado?.comandos ?? [] };
 
   // cancelar «Aplicar» a mitad: 50 iteraciones
   await pagina.fill('#editar-nitidez-iteraciones', '1000');
   await listo();
-  ok((await pagina.textContent('#editar-comandos')).includes('rl -mul -iters=50'), '50 iteraciones (la vista previa se rehace al soltar)');
+  ok((await pagina.textContent('#editar-comandos')).includes('rl -iters=50'), '50 iteraciones (la vista previa se rehace al soltar)');
   await pagina.click('#editar-aplicar');
   await pagina.waitForFunction(() => !document.getElementById('editar-progreso').hidden &&
     parseFloat(document.getElementById('editar-barra').style.width) > 5, null, { timeout: 120_000 });
@@ -185,7 +185,7 @@ try {
       aplicados: document.getElementById('editar-resultado').dataset.aplicados, progreso: !document.getElementById('editar-progreso').hidden,
       aplicar: !document.getElementById('editar-aplicar').disabled };
   }, idProyecto);
-  ok(trasCancelar.fecha === aplicado.fecha && trasCancelar.aplicados === '1' && trasCancelar.comandos.includes('rl -mul -iters=10') && !trasCancelar.progreso && trasCancelar.aplicar,
+  ok(trasCancelar.fecha === aplicado.fecha && trasCancelar.aplicados === '1' && trasCancelar.comandos.includes('rl -iters=10') && !trasCancelar.progreso && trasCancelar.aplicar,
     'cancelar «Aplicar»: para y editado.fit no cambia', `en ${((Date.now() - t1) / 1000).toFixed(1)} s`);
   // cancelar la vista previa: la nitidez se quita
   await pagina.fill('#editar-nitidez-iteraciones', '980');

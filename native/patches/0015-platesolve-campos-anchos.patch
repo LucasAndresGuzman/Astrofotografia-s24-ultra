@@ -37,7 +37,7 @@ en escritorio; candidato a upstream.
 
 --- a/src/algos/astrometry_solver.c
 +++ b/src/algos/astrometry_solver.c
-@@ -59,7 +59,9 @@
+@@ -61,7 +61,9 @@
  
  #define DOWNSAMPLE_FACTOR 0.25
  #define CONV_TOLERANCE 1E-2 // convergence tolerance in arcsec from the projection center
@@ -47,7 +47,7 @@ en escritorio; candidato a upstream.
  #define NB_GRID_POINTS 7 // the number of points in one direction to create the X,Y meshgrid for inverse polynomial fiiting
  
  #define CHECK_FOR_CANCELLATION_RET if (!processing_should_continue()) { args->ret = SOLVE_CANCELLED; goto clearup;}
-@@ -255,8 +257,12 @@
+@@ -257,8 +259,12 @@ static gboolean check_affine_TRANS_sanity(TRANS *trans) {
  	double var1 = 0., var2 = 0.;
  	var1 = fabs(trans->x10) - fabs(trans->y01);
  	var2 = fabs(trans->y10) - fabs(trans->x01);
@@ -62,7 +62,7 @@ en escritorio; candidato a upstream.
  }
  
  static gboolean check_affine_TRANS_scale(TRANS *trans, double scalemin, double scalemax) {
-@@ -1189,8 +1195,11 @@
+@@ -1196,8 +1202,11 @@ static void nearsolve_pool_worker(gpointer data, gpointer user_data) {
  static point *get_centers(double fov_deg, double search_radius_deg, double ra0, double dec0, int *nb) {
  	point *centers;
  	int N;
@@ -76,7 +76,7 @@ en escritorio; candidato a upstream.
  	double *d = malloc(n * sizeof(double));
  	int *nl = malloc(n * sizeof(int));
  	N = 0;
-@@ -1253,7 +1262,10 @@
+@@ -1260,7 +1269,10 @@ static int siril_near_platesolve(psf_star **stars, int nb_stars, struct astromet
  	// we just want to have a good enough linear solution to resend a normal solve afterwards
  	siril_catalogue *siril_search_cat = calloc(1, sizeof(siril_catalogue));
  	siril_catalogue_copy(args->ref_stars, siril_search_cat, TRUE);
@@ -90,7 +90,7 @@ en escritorio; candidato a upstream.
  		double mag2 = compute_mag_limit_from_position_and_fov(ra0, dec0, args->used_fov / 60., BRIGHTEST_STARS);
 --- a/src/registration/matching/match.c
 +++ b/src/registration/matching/match.c
-@@ -265,6 +265,10 @@
+@@ -265,6 +265,10 @@ int new_star_match(psf_star **s1, psf_star **s2, int n1, int n2, int nobj_overri
  	 * of stars, each in the same coordinate system
  	 */
  	atApplyTrans(numA, star_list_A, trans);
@@ -101,7 +101,7 @@ en escritorio; candidato a upstream.
  
  	/* now match up the two sets of items, and find four subsets:
  	 *
-@@ -455,7 +459,10 @@
+@@ -455,7 +459,10 @@ int re_star_match(psf_star **s1, psf_star **s2, int n1, int n2,
  	int num_matched_A, num_matched_B;
  	int numA_copy;
  	int max_iter = AT_MATCH_MAXITER;

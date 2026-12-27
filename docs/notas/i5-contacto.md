@@ -13,7 +13,7 @@ Hecho cuando: «Documentos en docs/».
 ## Los parches frente al Siril de hoy
 
 Antes de ofrecer nada se compiló master `7c761ce` (25-12-2026) sin parches y se repitieron los
-fallos; después, con 0006, 0014 y 0015 puestos a la vez. Nuestra base es `f33c0b2` (8-12-2026).
+fallos; después, con 0006, 0014 y 0015 puestos a la vez. Nuestra base era `f33c0b2` (8-12-2026).
 
 | Parche | En `7c761ce` |
 |---|---|
@@ -30,7 +30,7 @@ fallos; después, con 0006, 0014 y 0015 puestos a la vez. Nuestra base es `f33c0
 
 - El cierre de `epf` anotado en [H5](h5-rendimiento.md) (`buffer overflow detected`) sale con nuestro
   `siril-cli` y no con el de `7c761ce`.
-- **Para cuando se actualice Siril (I4):** sobre `7c761ce` no aplican 0005, 0008, 0010, 0012, 0013,
+- **Hecho en [I4](i4-actualizaciones.md).** Lo que se sabía antes: sobre `7c761ce` no aplican 0005, 0008, 0010, 0012, 0013,
   0016, 0018 ni 0019. Sobran 0010, 0018, 0019 y la parte de `satu` de 0012; 0011 aún aplica, pero ya
   no hace falta. Los demás hay que rehacerlos. Comprobado parche a parche, no en cadena.
 

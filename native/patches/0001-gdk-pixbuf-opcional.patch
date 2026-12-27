@@ -2,7 +2,7 @@ Asunto: gdk-pixbuf solo es obligatoria con GTK, JPEG XL o XISF (no se usa en el 
 
 --- a/meson.build
 +++ b/meson.build
-@@ -280,7 +280,9 @@
+@@ -286,7 +286,9 @@ x11_dep = enable_x11_dnd_fallback ? dependency('x11', required : true) : no_dep
  cairo_dep = dependency('cairo', required : true, version: '>= 1.14.0')
  pango_dep = dependency('pango', required : true)
  pangocairo_dep = dependency('pangocairo', required : true)

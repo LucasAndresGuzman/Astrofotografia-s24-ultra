@@ -114,7 +114,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     En Editar (G3b), la tarjeta «Color fotométrico» (No / PCC) corre `pcc` al preparar la vista
     previa y al aplicar. Astrometría deja el FITS resuelto (con el WCS) como `resultado.fit`.
   - Deconvolución (G4): `deconvolucion.js` da los comandos de la PSF (`makepsf`) y de la
-    deconvolución (`rl -mul`, `sb`, `wiener`) y lee lo que escribe Siril: estrellas de la PSF
+    deconvolución (`rl`, `sb`, `wiener`) y lee lo que escribe Siril: estrellas de la PSF
     (o el fallo, que hay que comprobar antes de deconvolucionar) y la FWHM de `findstar`.
     En Editar (G4b), la tarjeta «Nitidez» (No / Richardson-Lucy / Wiener, PSF de las estrellas o
     gaussiana) afina la copia de la vista previa una vez y el resultado al aplicar, con barra de

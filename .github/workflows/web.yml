@@ -1,11 +1,14 @@
 # Versión HTML (bloque W12): compila Siril para WebAssembly, prueba la página como la serviría
 # GitHub Pages y la publica desde main. Pages tiene que estar activado con origen "GitHub
 # Actions" (Settings → Pages → Source); si no, falla el trabajo "publicar".
+# Con una etiqueta v* (I4) hace las mismas pruebas y deja el paquete de esa versión como artefacto
+# "publicacion"; no toca la página publicada, que sale siempre de main.
 name: Web (WebAssembly y GitHub Pages)
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 concurrency:
@@ -178,6 +181,18 @@ jobs:
 
       - name: Sitio publicable
         run: tools/montar-web.sh build/sitio
+
+      - name: Paquete de la versión (solo con una etiqueta v*; I4)
+        if: github.ref_type == 'tag'
+        run: tools/empaquetar-web.sh "$GITHUB_REF_NAME"
+
+      - name: Guardar el paquete de la versión
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: publicacion
+          path: build/publicacion/*
+          if-no-files-found: error
 
       - name: Artefacto de Pages
         uses: actions/upload-pages-artifact@v3

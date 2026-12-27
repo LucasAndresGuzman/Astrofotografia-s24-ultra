@@ -22,8 +22,8 @@ Asunto: Compilar Siril para la web con Emscripten (WebAssembly).
  )
  
  platform_windows = (
-@@ -178,8 +180,11 @@ if enable_arch_native
- endif
+@@ -199,8 +201,11 @@ siril_c_flag += arch_flags
+ siril_cpp_flag += arch_flags
  
  if platform_linux
 -  siril_link_arg += ['-rdynamic']
@@ -92,7 +92,7 @@ Asunto: Compilar Siril para la web con Emscripten (WebAssembly).
  #define fseek64 fseeko  // OS X
 --- a/src/io/siril_pythonmodule.c
 +++ b/src/io/siril_pythonmodule.c
-@@ -3474,6 +3474,11 @@ static gpointer initialize_python_venv(gpointer user_data) {
+@@ -3583,6 +3583,11 @@ static void start_python_init_locked(void) {
  }
  
  void initialize_python_venv_in_thread() {
@@ -103,4 +103,4 @@ Asunto: Compilar Siril para la web con Emscripten (WebAssembly).
 +#endif
  	/* Blocking rather than a trylock: the critical section is a flag check and
  	 * a g_thread_new(), and a caller that lost the trylock used to return
- 	 * having neither started an initialisation nor waited for one.  Holding the
+ 	 * having neither started an initialisation nor waited for one. */

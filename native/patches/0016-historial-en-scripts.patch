@@ -20,7 +20,7 @@ Candidato a upstream.
 
 --- a/src/core/command.c
 +++ b/src/core/command.c
-@@ -4377,6 +4377,66 @@
+@@ -4408,6 +4408,66 @@ int process_asinh(int nb) {
   * Applies the curves of the GUI tool (filters/curve_transform.c) from a script.
   * Each -channel= starts the point list of that channel (rgbk by default); points
   * are x,y pairs in [0, 1] with x strictly increasing, at least 2 per channel. */
@@ -89,7 +89,7 @@ Candidato a upstream.
  	struct curve_params *params = new_curve_params();
 --- a/src/core/command.h
 +++ b/src/core/command.h
-@@ -107,6 +107,7 @@
+@@ -107,6 +107,7 @@ int	process_healpix(int nb);
  int	process_help(int nb);
  int	process_hdr(int nb);
  int	process_histo(int nb);
@@ -97,7 +97,7 @@ Candidato a upstream.
  
  int	process_jsonmetadata(int nb);
  
-@@ -265,6 +266,8 @@
+@@ -265,6 +266,8 @@ int	process_tilt(int nb);
  int	process_trixel(int nb);
  
  int	process_unclip(int nb);
@@ -117,7 +117,7 @@ Candidato a upstream.
  
  #define STR_IADD N_("Adds the image <b>filename</b> to the loaded image.\nResult will be in 32 bits per channel if allowed in the preferences. This command is mask-aware and will obey the mask if and only if the <b>-mask</b> flag is provided")
 @@ -142,6 +143,7 @@
- #define STR_PYSCRIPT N_("Executes a Siril python script\n\nAn optional argument <b>-async</b> may be provided. If it is provided it <b>must</b> be the first argument. This allows the script launched by pyscript to run in the background without blocking a script that calls it. This is expected to be useful for launcher-type scripts. The default is for the script to block until completion if pyscript is run as part of a script, but not to block if run from the GUI command entry (so the -async argument makes no difference when running like that).\n\nThe script name must be provided next (or first, if <b>-async</b> is not provided). If it is not found in the current working directory, the user-defined script paths specified in Preferences and the local siril-scripts repository will be searched. All subsequent arguments will be treated as script arguments and passed to the script as its argument vector. Note that the specific script must incorporate support for reading input from the argument vector")
+ #define STR_PYSCRIPT N_("Executes a Siril python script\n\nAn optional argument <b>-async</b> may be provided. If it is provided it <b>must</b> be the first argument. This allows the script launched by pyscript to run in the background without blocking a script that calls it. This is expected to be useful for launcher-type scripts. The default is for the script to block until completion if pyscript is run as part of a script, but not to block if run from the GUI command entry (so the -async argument makes no difference when running like that). Scripts run synchronously, so <b>-async</b> is an error in a Siril script or in headless mode.\n\nThe script name must be provided next (or first, if <b>-async</b> is not provided). If it is not found in the current working directory, the user-defined script paths specified in Preferences and the local siril-scripts repository will be searched. All subsequent arguments will be treated as script arguments and passed to the script as its argument vector. Note that the specific script must incorporate support for reading input from the argument vector")
  
  #define STR_REBAYER N_("Builds a Bayer masked color image from 4 separate images containing the data from Bayer subchannels CFA0, CFA1, CFA2 and CFA3. (The corresponding command to split the CFA pattern into subchannels is <b>split_cfa</b>.) This function can be used as part of a workflow applying some processing to the individual Bayer subchannels prior to demosaicing. The fifth parameter <b>bayerpattern</b> specifies the Bayer matrix pattern to recreate: <b>bayerpattern</b> should be one of 'RGGB', 'BGGR', 'GRBG' or 'GBRG'")
 +#define STR_REDO N_("Redoes the last <b>steps</b> undone with UNDO (1 by default). See HISTORY")
@@ -134,7 +134,7 @@ Candidato a upstream.
  #define STR_UNSHARP N_("Applies an unsharp mask, actually a Gaussian filtered image  with sigma <b>sigma</b> and a blend with the parameter <b>amount</b> used as such: out = in * (1 + amount) + filtered * (-amount).\n\nSee also GAUSS, the same without blending. This command is mask-aware and will obey the mask if and only if the <b>-mask</b> flag is provided")
 --- a/src/core/command_list.h
 +++ b/src/core/command_list.h
-@@ -88,6 +88,7 @@
+@@ -88,6 +88,7 @@ static command commands[] = {
  	{"hdr", 2, "hdr image1 image2 [image3 ...] [-feather=]", process_hdr, STR_HDR, TRUE, REQ_CMD_NONE},
  	{"help", 0, "help [command]", process_help, STR_HELP, TRUE, REQ_CMD_NONE},
  	{"histo", 1, "histo channel (channel=0, 1, 2 with 0: red, 1: green, 2: blue)", process_histo, STR_HISTO, TRUE, REQ_CMD_SINGLE_IMAGE},
@@ -142,7 +142,7 @@ Candidato a upstream.
  
  	/* commands open filename and current image */
  	{"iadd", 1, "iadd filename [-mask]", process_imoper, STR_IADD, TRUE, REQ_CMD_SINGLE_IMAGE},
-@@ -164,6 +165,7 @@
+@@ -164,6 +165,7 @@ static command commands[] = {
  	{"pwd", 0, "pwd", process_pwd, STR_PWD, TRUE, REQ_CMD_NONE},
  	{"pyscript", 1, "pyscript [-async] scriptname.py [script_argv]", process_pyscript, STR_PYSCRIPT, TRUE, REQ_CMD_NONE},
  
@@ -150,7 +150,7 @@ Candidato a upstream.
  	{"register", 1, "register sequencename [-2pass] [-selected] [-prefix=] [-scale=]\n"
  					"register sequencename ... [-layer=] [-transf=] [-minpairs=] [-maxstars=] [-nostarlist] [-disto=]\n"
  					"register sequencename ... [-interp=] [-noclamp] [-extref=filepath]\n"
-@@ -296,6 +298,7 @@
+@@ -296,6 +298,7 @@ static command commands[] = {
  	{"trixel", 0, "trixel [-p]", process_trixel, STR_TRIXEL, TRUE, REQ_CMD_NONE | REQ_CMD_NO_THREAD},
  
  	{"unclipstars", 0, "unclipstars", process_unclip, STR_SYNTHSTARUNCLIP, TRUE, REQ_CMD_SINGLE_IMAGE},
@@ -160,7 +160,7 @@ Candidato a upstream.
  	{"unsetmag", 0, "unsetmag", process_unset_mag, STR_UNSETMAG, FALSE, REQ_CMD_NONE},
 --- a/src/core/processing.c
 +++ b/src/core/processing.c
-@@ -1731,7 +1731,7 @@
+@@ -1806,7 +1806,7 @@ gpointer generic_image_worker(gpointer p) {
  		history = args->log_hook ? args->log_hook(args->user, DETAILED): g_strdup(args->description);
  		/* Undo only applies on the swap path (argfit == gfit), not
  		 * when previewing or running from a script. */
@@ -169,7 +169,7 @@ Candidato a upstream.
  		if (undo_state)
  			summary = args->log_hook ? args->log_hook(args->user, SUMMARY): g_strdup(args->description);
  	}
-@@ -1847,7 +1847,9 @@
+@@ -1922,7 +1922,9 @@ the_end:;
  		/* On the swap path, `orig` now holds the pre-op image — the
  		 * swap above moved the original gfit content into it.  That's
  		 * exactly what undo_save_state wants to snapshot. */
@@ -180,7 +180,7 @@ Candidato a upstream.
  	}
  	if (verbose) {
  		siril_log_info(_("%s %s.\n"), desc, retval ? _("failed") : _("succeeded"));
-@@ -1918,7 +1920,7 @@
+@@ -1993,7 +1995,7 @@ gpointer generic_mask_worker(gpointer p) {
  	rwlocked = TRUE;
  	if (args->fit == gfit && !args->command) {
  		gchar *undo_msg = args->log_hook ? args->log_hook(args->user, SUMMARY) : g_strdup(args->description);
@@ -191,7 +191,7 @@ Candidato a upstream.
  	// Call the mask processing hook
 --- a/src/core/undo.c
 +++ b/src/core/undo.c
-@@ -605,6 +605,22 @@
+@@ -659,6 +659,18 @@ gboolean redo_in_thread(gpointer user_data) {
  	return FALSE;
  }
  
@@ -203,10 +203,6 @@ Candidato a upstream.
 +		undo_flush();
 +}
 +
-+gboolean undo_script_enabled() {
-+	return script_undo;
-+}
-+
 +gboolean undo_wanted() {
 +	return !com.script || script_undo;
 +}
@@ -216,26 +212,14 @@ Candidato a upstream.
  	com.undo_stack = NULL;
 --- a/src/core/undo.h
 +++ b/src/core/undo.h
-@@ -30,6 +30,11 @@
+@@ -30,6 +30,10 @@ gboolean is_redo_available();
  int undo_display_data(int dir);
  int undo_save_state(fits *fit, const char *message, ...);
  int	undo_flush();
 +/* History in scripts (patch 0016): processing saves undo states in scripts only after
 + * "history on"; in the GUI, always. */
 +void undo_set_script(gboolean on);
-+gboolean undo_script_enabled();
 +gboolean undo_wanted();
  gboolean undo_in_thread(gpointer user_data);
  gboolean redo_in_thread(gpointer user_data);
  
---- a/src/filters/deconvolution.c
-+++ b/src/filters/deconvolution.c
-@@ -750,7 +750,7 @@
- 			siril_log_message(_("No FFT wisdom found to import...\n"));
- 	}
- 	if (args->fit == gfit || args->fit == (fits*)gui_iface.get_roi_fit())
--		if (!com.script && !com.headless && !args->previewing)
-+		if (!args->previewing && ((!com.script && !com.headless) || undo_script_enabled()))
- 			undo_save_state(gfit, _("Deconvolution"));
- 	args->ndata = args->fit->rx * args->fit->ry * args->fit->naxes[2];
- 	args->fdata = malloc(args->ndata * sizeof(float));

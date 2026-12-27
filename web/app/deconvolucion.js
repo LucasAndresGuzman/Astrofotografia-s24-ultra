@@ -6,9 +6,9 @@
 // imagen. Se hace sobre la imagen lineal, antes de estirar. Dos pasos, cada uno su comando:
 //   1. la PSF:   makepsf stars -sym              medida en las estrellas de la foto (lo normal)
 //                makepsf manual -gaussian -fwhm=F  una gaussiana del ancho que se diga, en px
-//   2. aplicar:  rl -mul -iters=N [-tv -alpha=A]  Richardson-Lucy multiplicativo (el de
-//                                                 descenso de gradiente, el de Siril por defecto,
-//                                                 apenas cambia la imagen en pocas iteraciones)
+//   2. aplicar:  rl -iters=N [-noreg]            Richardson-Lucy: sin aumentar el ruido (la
+//                                                 regularización por wavelets de Siril, I4) o,
+//                                                 con -noreg, afinando también el ruido
 //                sb -iters=N -alpha=A              Split Bregman (regularización de variación total)
 //                wiener -alpha=A                   Wiener (un solo paso, el más rápido)
 // Rangos de Siril (parse_deconvolve, command.c): alpha en [0, 1e5] (cuanto más bajo, más
@@ -28,7 +28,7 @@ export class ErrorDeconvolucion extends Error {
 }
 
 export const METODOS = {
-  rl: { nombre: 'Richardson-Lucy', iteraciones: { min: 1, max: 100, defecto: 10 }, alpha: { min: 10, max: 100000, defecto: 3000 } },
+  rl: { nombre: 'Richardson-Lucy', iteraciones: { min: 1, max: 100, defecto: 10 } },
   sb: { nombre: 'Split Bregman', iteraciones: { min: 1, max: 20, defecto: 1 }, alpha: { min: 10, max: 100000, defecto: 3000 } },
   wiener: { nombre: 'Wiener', alpha: { min: 10, max: 100000, defecto: 500 } },
 };
@@ -54,8 +54,8 @@ export function completar(d) {
   if (!m) throw new ErrorDeconvolucion('metodo-desconocido', `Deconvolución: método desconocido ${metodo}`);
   const psf = d?.psf ?? 'estrellas';
   if (!PSFS[psf]) throw new ErrorDeconvolucion('psf-desconocida', `Deconvolución: PSF desconocida ${psf}`);
-  const v = { metodo, psf, alpha: m.alpha.defecto, ...(m.iteraciones ? { iteraciones: m.iteraciones.defecto } : {}),
-    ...(psf === 'gauss' ? { fwhm: PSFS.gauss.fwhm.defecto } : {}), ...(metodo === 'rl' ? { regularizar: false } : {}) };
+  const v = { metodo, psf, ...(m.alpha ? { alpha: m.alpha.defecto } : {}), ...(m.iteraciones ? { iteraciones: m.iteraciones.defecto } : {}),
+    ...(psf === 'gauss' ? { fwhm: PSFS.gauss.fwhm.defecto } : {}), ...(metodo === 'rl' ? { regularizar: true } : {}) };
   for (const [k, x] of Object.entries(d ?? {})) if (x !== undefined && k in v) v[k] = x;
   return v;
 }
@@ -70,9 +70,9 @@ export function comandosPsf(d) {
 export function comandosDeconvolucion(d) {
   const v = completar(d);
   const m = METODOS[v.metodo];
-  comprobar(Number.isFinite(v.alpha) && v.alpha >= 0 && v.alpha <= 100000, 'alpha', 'entre 0 y 100000');
+  if (m.alpha) comprobar(Number.isFinite(v.alpha) && v.alpha >= 0 && v.alpha <= 100000, 'alpha', 'entre 0 y 100000');
   if (m.iteraciones) comprobar(Number.isInteger(v.iteraciones) && v.iteraciones >= 1 && v.iteraciones <= 100000, 'iteraciones', 'entero entre 1 y 100000');
-  if (v.metodo === 'rl') return [['rl -mul', `-iters=${v.iteraciones}`, ...(v.regularizar ? ['-tv', `-alpha=${numero(v.alpha)}`] : [])].join(' ')];
+  if (v.metodo === 'rl') return [`rl -iters=${v.iteraciones}${v.regularizar ? '' : ' -noreg'}`];
   if (v.metodo === 'sb') return [`sb -iters=${v.iteraciones} -alpha=${numero(v.alpha)}`];
   return [`wiener -alpha=${numero(v.alpha)}`];
 }
@@ -80,13 +80,13 @@ export function comandosDeconvolucion(d) {
 /** Lo que escribe makepsf. */
 export function leerPsf(lineas) {
   const texto = lineas.join('\n');
-  if (/No suitable stars detectable|PSF Estimation \(\w+\) (image processing )?failed|Error[^\n]*/.test(texto)) {
-    const e = /(No suitable stars detectable in this image|PSF Estimation \(\w+\) failed|Error[^\n]*)/.exec(texto);
+  if (/No suitable stars in this image|PSF Estimation \(\w+\) (image processing )?failed|Error[^\n]*/.test(texto)) {
+    const e = /(No suitable stars in this image|PSF Estimation \(\w+\) failed|Error[^\n]*)/.exec(texto);
     return { error: e ? e[1].trim() : 'Siril no pudo hacer la PSF.' };
   }
   const ok = /PSF Estimation \((Stars|Manual)\) succeeded/.exec(texto);
   if (!ok) return { error: 'Siril no pudo hacer la PSF.' };
-  const n = /Found (\d+) suitably bright, non-saturated stars/.exec(texto);
+  const n = /(\d+) stars with a FWHM of/.exec(texto);
   return { origen: ok[1] === 'Stars' ? 'estrellas' : 'manual', estrellas: n ? Number(n[1]) : null };
 }
 

@@ -1445,16 +1445,16 @@ async function flujoEdicion(pagina, pref, tema) {
     await pagina.$$eval('#editar-nitidez-controles output', (l) => l.map((x) => x.textContent)),
     await pagina.$$eval('#editar-nitidez-controles .deslizador', (l) => l.map((x) => x.hidden)),
     (await pagina.textContent('#editar-comandos')).split('\n').slice(0, 2), await pagina.isHidden('#editar-progreso')],
-  [[cd, 'load resultado', 'resample -maxdim=1024', 'makepsf stars -sym', 'rl -mul -iters=10', 'save edicion-base-2', 'close'],
+  [[cd, 'load resultado', 'resample -maxdim=1024', 'makepsf stars -sym', 'rl -iters=10', 'save edicion-base-2', 'close'],
     'Siril midió la forma de las estrellas en 80 de ellas y tardó 0,0 s en la vista previa.', ['3,0 px', '10'], [true, false],
-    ['makepsf stars -sym', 'rl -mul -iters=10'], true], 'nitidez: Richardson-Lucy en la copia reducida, sin la FWHM de la gaussiana');
+    ['makepsf stars -sym', 'rl -iters=10'], true], 'nitidez: Richardson-Lucy en la copia reducida, sin la FWHM de la gaussiana');
   await capturar(pagina, `${pref}-editar-nitidez`, tema);
   // gaussiana: la FWHM se ve y va a escala en la copia (1024 / 1200)
   await pagina.click('#editar-nitidez-controles [data-valor="gauss"]');
   await pagina.waitForSelector('#editar-paso-nitidez[data-estado="lista"]', { state: 'attached' });
   await previaLista(13);
   igualTexto([(await lineas()).slice(3, 5), await pagina.$$eval('#editar-nitidez-controles .deslizador', (l) => l.map((x) => x.hidden))],
-    [['makepsf manual -gaussian -fwhm=2.56', 'rl -mul -iters=10'], [false, false]], 'nitidez: PSF gaussiana a la escala de la copia');
+    [['makepsf manual -gaussian -fwhm=2.56', 'rl -iters=10'], [false, false]], 'nitidez: PSF gaussiana a la escala de la copia');
   await pagina.click('#editar-nitidez-metodo [data-valor="no"]');
   await pagina.waitForSelector('#editar-paso-nitidez[data-estado="no"]', { state: 'attached' });
   await previaLista(14);

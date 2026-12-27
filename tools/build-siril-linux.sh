@@ -3,8 +3,8 @@
 # Uso: tools/build-siril-linux.sh [carpeta_build]   (por defecto build/siril-linux en el repositorio)
 # Desde E10 compila la misma fuente que la app: siril/ con native/patches/ aplicados, copiada a
 # build/siril-src-linux (con rsync --checksum: los archivos que no cambian conservan la fecha y
-# ninja solo recompila lo tocado). El parche 0010 arregla un fallo de «asinh» que en Linux
-# paraba los scripts; así la referencia y el motor wasm ejecutan el mismo código.
+# ninja solo recompila lo tocado). Así la referencia y el motor wasm ejecutan
+# el mismo código.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 B="${1:-$ROOT/build/siril-linux}"
@@ -46,6 +46,10 @@ rsync -a --checksum --delete "$TMP"/ "$SRC"/
 # una carpeta de build configurada sobre siril/ (antes de E10) se rehace
 if [ -f "$B/build.ninja" ] && ! grep -q "siril-src-linux" "$B/build.ninja"; then rm -rf "$B"; fi
 
+# y con otra versión de Siril también: ninja reconfiguraría sin GIT_DIR y saldría nuestro commit (I4)
+COMMIT=$(git -C "$ROOT/siril" rev-parse HEAD)
+if [ -f "$B/build.ninja" ] && [ "$(cat "$B/siril-commit" 2>/dev/null)" != "$COMMIT" ]; then rm -rf "$B"; fi
+
 if [ ! -f "$B/build.ninja" ]; then
   # sin GIT_DIR, el "git show" de meson.build daría la versión de este proyecto (ver build-siril-wasm.sh)
   GIT_DIR=$(git -C "$ROOT/siril" rev-parse --absolute-git-dir) \
@@ -57,5 +61,6 @@ else
   # Igual que en Android: datos buscados en $APPDIR/usr/share/siril (C3)
   meson configure "$B" -Drelocatable-bundle=yes
 fi
+echo "$COMMIT" > "$B/siril-commit"
 ninja -C "$B"
 "$B/src/siril-cli" --version

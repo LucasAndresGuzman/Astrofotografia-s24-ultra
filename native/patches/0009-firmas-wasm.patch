@@ -13,7 +13,7 @@ Encontrados con tools/avisos-casts.py + tools/casts-wasm.py y ejecutando en Node
 
 --- a/src/core/preprocess.c
 +++ b/src/core/preprocess.c
-@@ -402,9 +402,15 @@ int prepro_prepare_hook(struct generic_seq_args *args) {
+@@ -401,9 +401,15 @@ int prepro_prepare_hook(struct generic_seq_args *args) {
  	return 0;
  }
  

@@ -229,7 +229,7 @@ export const NITIDECES = {
   rl: {
     nombre: 'Richardson-Lucy',
     parametros: { fwhm: FWHM, iteraciones: { etiqueta: t('Iteraciones'), min: 1, max: 50, paso: 1, defecto: 10 } },
-    opciones: { psf: PSF, suavizar: { etiqueta: t('Suavizar el ruido (regularización)'), defecto: false } },
+    opciones: { psf: PSF, suavizar: { etiqueta: t('Suavizar el ruido (regularización)'), defecto: true } },
   },
   wiener: {
     nombre: 'Wiener',

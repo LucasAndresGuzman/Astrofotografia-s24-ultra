@@ -2,7 +2,7 @@ Asunto: Reconocer Android como Linux en meson.build (sin -lrt, que Android no ti
 
 --- a/meson.build
 +++ b/meson.build
-@@ -111,8 +111,10 @@
+@@ -111,8 +111,10 @@ host_cpu_family = host_machine.cpu_family()
  host_os = host_machine.system().to_lower()
  message('Host os: ' + host_os)
  
@@ -14,7 +14,7 @@ Asunto: Reconocer Android como Linux en meson.build (sin -lrt, que Android no ti
  )
  
  platform_windows = (
-@@ -177,7 +179,9 @@
+@@ -198,7 +200,9 @@ siril_cpp_flag += arch_flags
  
  if platform_linux
    siril_link_arg += ['-rdynamic']

@@ -194,13 +194,13 @@
       // nitidez (G4b): lo que escriben makepsf y la deconvolución
       if (orden === 'makepsf') {
         const lineas = args.includes('manual') ? ['Manual PSF generation:', 'PSF Estimation (Manual): processing...', 'PSF Estimation (Manual) succeeded.']
-          : ['PSF Estimation (Stars): processing...', 'Found 80 suitably bright, non-saturated stars.', 'PSF Estimation (Stars) succeeded.'];
+          : ['PSF Estimation (Stars): processing...', '80 stars with a FWHM of 3.69 px, beta 20.00, elongation 1.00', 'PSF Estimation (Stars) succeeded.'];
         for (const t of lineas) reg.push(this.#registro(t));
       }
       if (orden === 'rl' || orden === 'wiener' || orden === 'sb') {
         const iters = args.find((a) => a.startsWith('-iters='))?.slice(7) ?? '10';
         reg.push(this.#registro(orden === 'wiener' ? 'Wiener deconvolution: alpha=0.002'
-          : `Multiplicative Richardson-Lucy deconvolution: alpha=0.000, iters=${iters}, No regularization`));
+          : `Multiplicative Richardson-Lucy deconvolution: alpha=1000, iters=${iters}, ${args.includes('-noreg') ? 'No' : 'wavelet'} regularization, stars protected from ringing, independent channels`));
         reg.push(this.#registro('Deconvolution succeeded.'));
       }
       // ruido (G5b): lo que escriben denoise y bgnoise (queda el 31 % del ruido, como Media)

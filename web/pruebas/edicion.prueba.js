@@ -208,11 +208,11 @@ const casos = {
   'nitidez: deconvolución en la copia base (G4b)'() {
     igual(PASOS.nitidez.base, true, 'paso de base');
     igual(comandosNitidez(pasoPorDefecto('nitidez')), [], 'por defecto, sin nitidez');
-    igual(comandosNitidez(pasoPorDefecto('nitidez', 'rl')), ['makepsf stars -sym', 'rl -mul -iters=10'], 'Richardson-Lucy por defecto');
-    igual(comandosNitidez({ metodo: 'rl', iteraciones: 25, suavizar: true }), ['makepsf stars -sym', 'rl -mul -iters=25 -tv -alpha=3000'], 'suavizando el ruido');
+    igual(comandosNitidez(pasoPorDefecto('nitidez', 'rl')), ['makepsf stars -sym', 'rl -iters=10'], 'Richardson-Lucy por defecto');
+    igual(comandosNitidez({ metodo: 'rl', iteraciones: 25, suavizar: false }), ['makepsf stars -sym', 'rl -iters=25 -noreg'], 'sin suavizar el ruido');
     igual(comandosNitidez({ metodo: 'wiener', detalle: 800, psf: 'gauss', fwhm: 4 }), ['makepsf manual -gaussian -fwhm=4', 'wiener -alpha=800'], 'Wiener con gaussiana');
     igual(comandosNitidez({ metodo: 'wiener', psf: 'gauss', fwhm: 4 }, 0.5), ['makepsf manual -gaussian -fwhm=2', 'wiener -alpha=500'], 'en la copia reducida, la FWHM a escala');
-    igual(comandosNitidez({ metodo: 'rl' }, 0.5), ['makepsf stars -sym', 'rl -mul -iters=10'], 'la PSF de las estrellas no depende de la escala');
+    igual(comandosNitidez({ metodo: 'rl' }, 0.5), ['makepsf stars -sym', 'rl -iters=10'], 'la PSF de las estrellas no depende de la escala');
     let fallo = null;
     try { comandosNitidez({ metodo: 'rl', psf: 'gauss', fwhm: 30 }); } catch (e) { fallo = e.codigo; }
     igual(fallo, 'valor-no-valido', 'FWHM fuera de rango');
