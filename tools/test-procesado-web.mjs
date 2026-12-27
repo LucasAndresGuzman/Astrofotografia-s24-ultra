@@ -142,7 +142,7 @@ try {
   const APILADOS = [
     ['mejores-recortadas', ['#apilado-usar [data-valor="75"]', '#apilado-bordes [data-valor="recortar"]'],
       (w, h, d) => w < 240 && h < 160 && w > 220 && h > 140 && d.includes(`${N.lights} de ${N.lights} luces alineadas · ${Math.floor(0.75 * (N.lights - 1)) + 1} apiladas`)],
-    ['trazas', ['#apilado-estrellas [data-valor="trazas"]'], (w, h, d) => w === 240 && h === 160 && !d.includes('alineadas')],
+    ['trazas', ['#apilado-restablecer', '#apilado-estrellas [data-valor="trazas"]'], (w, h, d) => w === 240 && h === 160 && !d.includes('alineadas')],
   ];
   for (const [nombre, botones, bien] of APILADOS) {
     for (const b of botones) await pagina.click(b);
@@ -157,6 +157,26 @@ try {
     comprobar(bien(Number(w), Number(h), d), `apilado ${await pagina.textContent('#apilado-resumen')}: ${d}`);
     const [bajada] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#procesar-bajar')]);
     await bajada.saveAs(path.join(salida, `${nombre}.fit`));
+  }
+
+  // fotos fuera (E18b): se añade una movida y otra sin estrellas (nubes), y Siril las aparta
+  await pagina.goto(`${url}#/proyecto/${ruta}`);
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Calibración sintética');
+  await pagina.setInputFiles('#importar', ['light_movida.fit', 'light_nubes.fit'].map((n) => path.join(salida, 'malas', n)));
+  await pagina.waitForFunction(() => document.querySelectorAll('#revision-lista li').length === 2);
+  await pagina.click('#importar-ya');
+  await pagina.waitForSelector('#importar-resultado:not([hidden])', { timeout: 60_000 });
+  await pagina.goto(`${url}#/procesar/${ruta}`);
+  await pagina.waitForFunction((n) => document.getElementById('procesar-tomas').textContent.startsWith(`${n} luz`), N.lights + 2);
+  await pagina.click('#apilado-restablecer');
+  for (const [usar, peores] of [[100, 0], [90, 1]]) {
+    await pagina.click(`#apilado-usar [data-valor="${usar}"]`);
+    await pagina.waitForSelector('#procesar-resultado', { state: 'hidden' });
+    await pagina.click('#procesar-empezar');
+    await pagina.waitForSelector('#procesar-estado[data-estado="terminado"], #procesar-estado[data-estado="error"]', { state: 'attached', timeout: 600_000 });
+    const fuera = await pagina.$$eval('#procesar-fuera-lista li', (l) => l.map((x) => x.textContent));
+    comprobar(await pagina.isVisible('#procesar-fuera') && JSON.stringify(fuera) === JSON.stringify(['light_nubes.fit', 'light_movida.fit'].slice(0, 1 + peores)),
+      `fuera con el ${usar} %: ${fuera.join(', ')} (${await pagina.textContent('#procesar-datos')})`);
   }
 
   comprobar(errores.length === 0, `sin errores en la consola${errores.length ? `: ${errores.join(' | ')}` : ''}`);

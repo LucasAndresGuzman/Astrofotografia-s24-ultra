@@ -11,6 +11,7 @@
 //   cancelarTarde()      la próxima cancelación llega cuando el comando ya acababa: responde ok
 //   fallarEn(/patrón/[, líneas])  el próximo comando que coincida falla con un registro de
 //                        error (por defecto, el de pocas estrellas; o las líneas dadas, E15)
+//   nubes([3, …])        esas tomas de luz no se podrán alinear, en todos los procesados (E18b)
 //   caer(razón)          el motor se detiene como un abort de wasm: avisa con alCaido y ya no
 //                        responde (E15)
 // Antes de cargar la página (sessionStorage, E15): 'simulado-no-arranca' = mensaje hace que
@@ -22,7 +23,7 @@
 // resultado.fit y vista.jpg se escriben también en el OPFS de verdad (visor, E9), igual que lo
 // que se guarda con save (edición, E10). El último estirado (y las curvas, E11) cambia el brillo de los JPEG.
 (() => {
-  const control = { pausa: null, fallo: null, lineasFallo: null, esperando: null, cancelado: false, caido: null };
+  const control = { pausa: null, fallo: null, lineasFallo: null, esperando: null, cancelado: false, caido: null, nubes: [] };
   let limite = 0;   // límite de memoria del motor en MB (E14; 0: sin límite)
   let instancia = null;
   const sinOpfs = sessionStorage.getItem('simulado-sin-opfs') === '1';
@@ -36,6 +37,7 @@
     cancelarTarde() { control.tarde = true; },
     reanudar() { const r = control.esperando; control.esperando = null; r?.(); },
     fallarEn(re, lineas = null) { control.fallo = re; control.lineasFallo = lineas; },
+    nubes(tomas) { control.nubes = tomas; },
     caer(razon) {
       control.caido = `el motor se detuvo (${razon})`;
       instancia?.alCaido?.({ texto: control.caido });
@@ -53,16 +55,16 @@
   }
 
   // archivos de una carpeta del OPFS de la página (/opfs/… es la raíz del OPFS, como en wasm)
-  async function contarOpfs(ruta) {
-    if (!ruta.startsWith('/opfs/')) return 0;
+  async function nombresOpfs(ruta) {
+    if (!ruta.startsWith('/opfs/')) return [];
     try {
       let d = await navigator.storage.getDirectory();
       for (const x of ruta.slice(6).split('/').filter(Boolean)) d = await d.getDirectoryHandle(x);
-      let n = 0;
-      for await (const [, h] of d.entries()) if (h.kind === 'file') n++;
-      return n;
+      const n = [];
+      for await (const [x, h] of d.entries()) if (h.kind === 'file') n.push(x);
+      return n.sort();
     } catch {
-      return 0;
+      return [];
     }
   }
 
@@ -150,6 +152,10 @@
 
     #abs(r) { return unir(this.carpeta, r); }
 
+    #guardarTexto(r, texto) { this.#archivos.set(unir(this.#dir, r), new TextEncoder().encode(texto)); }
+
+    #malas() { return control.nubes.filter((n) => n <= this.#fotos); }
+
     async ejecutar(linea) {
       if (control.caido) throw new Error(control.caido);
       globalThis.SirilSimulado.lineas.push(linea);
@@ -158,7 +164,10 @@
       if (orden === 'cd') this.#dir = unir(this.#dir, args[0]);
       if (orden === 'setcpu') this.#hilos = Number(args[0]);
       if (orden === 'convert') {
-        this.#fotos = [...this.#archivos.keys()].filter((k) => k.startsWith(`${this.#dir}/`)).length + await contarOpfs(this.#dir);
+        const nombres = [...[...this.#archivos.keys()].filter((k) => k.startsWith(`${this.#dir}/`)).map((k) => k.split('/').pop()), ...await nombresOpfs(this.#dir)];
+        this.#fotos = nombres.length;
+        this.#guardarTexto(`../process/${args[0]}_conversion.txt`, nombres.map((x, i) =>
+          `'${this.#dir}/${x}' -> '../process/${args[0]}_${String(i + 1).padStart(5, '0')}.fit'\n`).join(''));
       }
       const fotos = this.#fotos;
       if (control.pausa?.re.test(linea)) {
@@ -184,10 +193,17 @@
       const salida = args.find((a) => a.startsWith('-out='))?.slice(5);
       if (orden === 'convert') reg.push(this.#registro(`Conversion succeeded: ${fotos} images converted.`));
       if (orden === 'calibrate') reg.push(this.#registro(`Calibration succeeded: ${fotos} images calibrated.`));
-      if (orden === 'register') reg.push(this.#registro(`Registration finished. Total: 0 failed, ${this.#fotos} registered.`));
+      if (orden === 'register') {
+        const malas = this.#malas(), n = Array.from({ length: this.#fotos }, (_, i) => i + 1);
+        reg.push(this.#registro(`Registration finished. Total: ${malas.length} failed, ${this.#fotos - malas.length} registered.`));
+        // la secuencia: cuanto más tarde la toma, estrellas un poco peores (E18b)
+        this.#guardarTexto(`${args[0]}_.seq`, [...n.map((i) => `I ${i} ${malas.includes(i) ? 0 : 1}`),
+          ...n.map((i) => (malas.includes(i) ? 'R0 0 0 0' : `R0 3 ${3 + i / 100} 0.9`))].join('\n'));
+      }
       if (orden === 'stack') {
         const parte = Number(args.find((a) => a.startsWith('-filter-wfwhm='))?.slice(14, -1) ?? 100);
-        reg.push(this.#registro(`Integration of ${Math.floor((parte * (this.#fotos - 1)) / 100) + 1} images on ${this.#fotos} of the sequence:`));
+        const buenas = this.#fotos - (/^r_/.test(args[0]) ? this.#malas().length : 0);
+        reg.push(this.#registro(`Integration of ${Math.floor((parte * (buenas - 1)) / 100) + 1} images on ${buenas} of the sequence:`));
         reg.push(this.#registro(`Stacking result: ${salida}.fit`, 'green'));
         const r = unir(this.#dir, `${salida}.fit`);
         this.#archivos.set(r, fitsDePrueba(1200, 800));

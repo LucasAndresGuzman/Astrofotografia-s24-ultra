@@ -67,7 +67,7 @@ miniaturas y usa **Pasar a**.
 3. Pulsa **Procesar** y espera sin salir de la página, con la pantalla encendida.
 
 ASTRO calibra las fotos, las alinea por las estrellas y las junta. Al terminar dice cuántas pudo
-alinear. El resultado se ve oscuro o con el fondo anaranjado hasta que lo editas: es normal.
+alinear y, si alguna se quedó fuera, cuál y por qué. El resultado se ve oscuro o con el fondo anaranjado hasta que lo editas: es normal.
 
 Lo normal sirve casi siempre. Si quieres otra cosa, abre **Opciones de apilado** antes de procesar
 (se guardan en el proyecto):
@@ -162,7 +162,7 @@ En el almacenamiento de Chrome de ese dispositivo. No hay copia en la nube, así
 
 | Qué pasa | Qué probar |
 |---|---|
-| Falla la alineación | Quita las fotos movidas o con nubes. Con pocas estrellas visibles, expón un poco más o sube la ISO. |
+| Falla la alineación o quedan fotos fuera | Quita las fotos movidas o con nubes. Con pocas estrellas visibles, expón un poco más o sube la ISO. |
 | Las estrellas salen alargadas | La exposición fue larga: usa los valores de la [tabla](#1-hacer-las-fotos). |
 | Fondo anaranjado o desigual | **Fondo** → **Automático**; con nebulosas grandes, **A mano**. |
 | No reconoce el cielo | Elige un objeto más cercano al centro y revisa la cámara. |

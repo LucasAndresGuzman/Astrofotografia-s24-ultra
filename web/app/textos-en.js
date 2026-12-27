@@ -888,4 +888,9 @@ export const EN = {
   'campo completo': 'full field',
   'mediana': 'median',
   'rechazo: {nombre}': 'rejection: {nombre}',
+  // Fotos que no entraron en el apilado (E18b)
+  '1 foto se quedó fuera': '1 photo was left out',
+  '{n} fotos se quedaron fuera': '{n} photos were left out',
+  'Siril no pudo alinearlas: pocas estrellas, nubes o mucho movimiento.': 'Siril could not align them: few stars, clouds or too much movement.',
+  'Descartadas por calidad, de peor a mejor. Lo cambias en «Fotos que se usan».': 'Left out for quality, worst first. You can change this in “Photos used”.',
 };

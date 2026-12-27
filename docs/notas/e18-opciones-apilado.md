@@ -69,5 +69,5 @@ apilan y que termina.
 
 ## Pendiente
 
-- Avisar si alguna toma se queda fuera y cuál (Siril lo dice en el registro).
+- ~~Avisar si alguna toma se queda fuera y cuál~~: hecho en [E18b](e18b-fotos-fuera.md).
 - Trazas con fotos reales: sin huecos entre tomas depende de la cámara del móvil (E16).

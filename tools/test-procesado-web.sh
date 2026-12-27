@@ -11,6 +11,19 @@ O="$ROOT/build/prueba-procesado"
 rm -rf "$O"; mkdir -p "$O"
 python3 -I "$ROOT/tools/tomas-calibracion.py" generar "$O/tomas" --luces 8 --oscuras 5 --planas 5 --bias 5
 
+# E18b: dos fotos malas, una movida y otra sin estrellas
+mkdir -p "$O/malas"
+python3 -I - "$ROOT/tools" "$O" <<'PY'
+import sys
+import numpy as np
+sys.path.insert(0, sys.argv[1])
+from importlib import import_module
+T, O = import_module("tomas-calibracion"), sys.argv[2]
+a, _ = T.leer_fits(f"{O}/tomas/lights/light_006.fit")
+T.escribir_fits(f"{O}/malas/light_movida.fit", sum(np.roll(a, k, 1) for k in range(4)) / 4)
+T.escribir_fits(f"{O}/malas/light_nubes.fit", 1700 + np.random.default_rng(1).normal(0, 30, a.shape))
+PY
+
 PUERTO=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 node "$ROOT/tools/servidor-web.mjs" --puerto "$PUERTO" \
   /app/="$ROOT/web/app" /motor/="$ROOT/web/motor:$ROOT/build/siril-web" > "$O/servidor.log" 2>&1 &

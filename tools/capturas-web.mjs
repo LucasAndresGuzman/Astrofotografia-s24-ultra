@@ -618,6 +618,30 @@ async function flujoProcesado(pagina, pref, tema) {
   igualTexto([await estadosPasos(pagina), await pagina.isHidden('#procesar-resultado')],
     [[...Array(7).fill('hecha'), 'cancelada', 'pendiente', 'pendiente'], true], 'cancelar justo al acabar un paso también para');
 
+  // qué fotos se quedaron fuera (E18b): una con nubes y, con el 75 %, las peores del resto
+  await pagina.click('#procesar-apilado summary');
+  await pagina.click('#apilado-usar [data-valor="75"]');
+  await pagina.click('#procesar-apilado summary');
+  await pagina.evaluate(() => SirilSimulado.nubes([3]));
+  await pagina.click('#procesar-empezar');
+  await pagina.waitForSelector('#procesar-resultado:not([hidden])');
+  await pagina.waitForFunction(() => document.getElementById('procesar-vista').complete && document.getElementById('procesar-vista').naturalWidth > 0);
+  await pagina.click('#procesar-fuera summary');
+  const luces = await pagina.evaluate(async () => {
+    let d = await navigator.storage.getDirectory();
+    for (const p of ['proyectos', location.hash.split('/').pop(), 'lights']) d = await d.getDirectoryHandle(p);
+    const n = [];
+    for await (const x of d.keys()) n.push(x);
+    return n.sort();
+  });
+  igualTexto([await pagina.textContent('#procesar-datos'), await pagina.textContent('#procesar-fuera-titulo'), await pagina.$$eval('#procesar-fuera-lista li', (l) => l.map((x) => x.textContent))],
+    ['1200×800 px · 19 de 20 luces alineadas · 14 apiladas · en 0 ms', '6 fotos se quedaron fuera', [luces[2], ...luces.slice(15).reverse()]], 'fuera: cuáles y por qué');
+  await capturar(pagina, `${pref}-procesar-fuera`, tema);
+  await pagina.evaluate(() => SirilSimulado.nubes([]));
+  await pagina.click('#procesar-apilado summary');
+  await pagina.click('#apilado-restablecer');
+  await pagina.click('#procesar-apilado summary');
+
   // terminado
   await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; });
   await pagina.click('#procesar-empezar');
@@ -625,6 +649,7 @@ async function flujoProcesado(pagina, pref, tema) {
   await pagina.waitForFunction(() => document.getElementById('procesar-vista').complete && document.getElementById('procesar-vista').naturalWidth > 0);
   igualTexto([await estadosPasos(pagina), await pagina.textContent('#procesar-datos'), await pagina.textContent('#procesar-estado')],
     [Array(10).fill('hecha'), '1200×800 px · 20 de 20 luces alineadas · en 0 ms', 'Terminado en 0 ms.'], 'terminado: resultado y datos');
+  comprobar(await pagina.isHidden('#procesar-fuera'), 'terminado: con todas dentro, no se habla de fotos fuera');
   igualTexto(await pagina.evaluate(() => SirilSimulado.lineas), [...plan, ...VISTA], 'terminado: se ejecutó el script entero y la vista previa');
   const bajada = pagina.waitForEvent('download');
   await pagina.click('#procesar-bajar');

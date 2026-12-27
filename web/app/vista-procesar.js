@@ -16,6 +16,7 @@ import { APP } from './nombre.js';
 import { Proyectos, TIPOS } from './proyectos.js';
 import { alAbrir, parametroVista, vistaActual } from './vistas.js';
 import { generarScript } from './script-siril.js';
+import { fotosFuera } from './fuera.js';
 import { APILADO_DEFECTO, VALORES, NOMBRES_RECHAZO, enFrase, limpiarApilado, opcionesApilado, resumirApilado } from './apilado.js';
 import { leerAjustes, opcionesScript, resumirAjustes, pintarResumen, espacioLibre } from './ajustes.js';
 import { cabeceraFits } from './clasificar.js';
@@ -23,7 +24,7 @@ import { AlmacenMemoria } from './almacen.js';
 import { motorActual, ocupar, soltar, ocupadoPor, alCambiar } from './motor-compartido.js';
 import { tamañoLegible } from './vista-proyectos.js';
 import { ayudaFallo, pintarFallo } from './errores.js';
-import { t as tr } from './idioma.js';
+import { t as tr, tn } from './idioma.js';
 
 const RAW = /\.(dng|cr[23]|nef|arw|orf|rw2|raf|pef)$/i;
 const RGB = /\.(jpe?g|png|tiff?)$/i;
@@ -218,6 +219,7 @@ export function iniciarProcesar(almacen) {
     $('procesar-resultado').hidden = t?.estado !== 'terminado';
     if (t?.estado === 'terminado') {
       $('procesar-datos').textContent = t.resultado.datos;
+      pintarFuera(t);
       if ($('procesar-vista').src !== t.resultado.url) $('procesar-vista').src = t.resultado.url;
       for (const a of ['procesar-ver', 'procesar-ver-imagen']) $(a).href = `#/visor/${encodeURIComponent(id)}`;
     }
@@ -314,7 +316,7 @@ export function iniciarProcesar(almacen) {
     reloj = setInterval(() => { if (visible(t)) pintarReloj(t); }, 1000);
     pintar();
     const c = `/opfs/proyectos/${t.id}`;
-    let alineadas = null, apiladas = null, dim = null;
+    let alineadas = null, apiladas = null, dim = null, secuencia = null;
     try {
       // lo de un procesado anterior estorba (secuencias con otro número de tomas)
       for (const r of ['process', 'masters', 'resultado.fit', 'vista.jpg']) await motor.borrar(`${c}/${r}`).catch(() => {});
@@ -345,10 +347,12 @@ export function iniciarProcesar(almacen) {
             if (linea.startsWith('register ')) {
               const m = r.registro.map((e) => /Total: (\d+) failed, (\d+) registered/.exec(e.texto)).find(Boolean);
               if (m) alineadas = Number(m[2]);
+              secuencia = linea.split(' ')[1];
             }
             if (p.id === 'apilar') {
               const m = r.registro.map((e) => /Integration of (\d+) images/.exec(e.texto)).find(Boolean);
               if (m) apiladas = Number(m[1]);
+              if (secuencia) t.fuera = await leerFuera(motor, `${c}/process`, secuencia, apiladas);
             }
           }
         }
@@ -386,6 +390,33 @@ export function iniciarProcesar(almacen) {
       soltar(dueño);
       if (visible(t)) pintar();
     }
+  }
+
+  /** Las fotos que no entraron (E18b). Es solo información: si no se puede leer, no se dice. */
+  async function leerFuera(motor, carpeta, secuencia, apiladas) {
+    const texto = async (f) => new TextDecoder().decode(await motor.leer(`${carpeta}/${f}`));
+    try {
+      return fotosFuera(await texto(`${secuencia}_.seq`), await texto('light_conversion.txt'), apiladas);
+    } catch {
+      return null;
+    }
+  }
+
+  function pintarFuera(t) {
+    const { sinAlinear = [], peores = [] } = t?.fuera ?? {};
+    const n = sinAlinear.length + peores.length;
+    $('procesar-fuera').hidden = !n;
+    if (!n) return;
+    $('procesar-fuera-titulo').textContent = tn(n, '1 foto se quedó fuera', '{n} fotos se quedaron fuera');
+    const grupo = (texto, nombres) => {
+      if (!nombres.length) return [];
+      const ul = document.createElement('ul');
+      ul.append(...nombres.map((x) => Object.assign(document.createElement('li'), { textContent: x })));
+      return [Object.assign(document.createElement('p'), { textContent: texto }), ul];
+    };
+    $('procesar-fuera-lista').replaceChildren(
+      ...grupo(tr('Siril no pudo alinearlas: pocas estrellas, nubes o mucho movimiento.'), sinAlinear),
+      ...grupo(tr('Descartadas por calidad, de peor a mejor. Lo cambias en «Fotos que se usan».'), peores));
   }
 
   function cancelar() {

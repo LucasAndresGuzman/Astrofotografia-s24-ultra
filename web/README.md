@@ -36,6 +36,7 @@ Una sola interfaz HTML para la web y la app Android (decisión del 2026-12-12). 
     motor entre esta pantalla y la de apilar.
     Las opciones de apilado (E18a: trazas, mejores fotos, bordes, mediana, rechazo) están en
     `apilado.js` y se guardan en `procesado.json` del proyecto.
+    Al terminar, `fuera.js` (E18b) dice qué fotos no entraron en el apilado y por qué.
   - Visor (E9): `vista-visor.js` es `#/visor/<id>`: el resultado estirado con zoom y
     desplazamiento por gestos (pellizco, arrastre, doble toque), rueda, botones y teclado.
     La cuenta está en `encuadre.js`, sin DOM.
