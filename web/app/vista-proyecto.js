@@ -97,6 +97,8 @@ export function iniciarProyecto(almacen) {
       $('ir-exportar').hidden = true;
       $('ir-astrometria').hidden = true;
       $('ir-consola').hidden = true;
+      $('guardar-copia').hidden = true;
+      $('ir-calibracion').hidden = true;
       $('nota-procesar').hidden = true;
       elegidas.clear();
       pintarSeleccion();
@@ -450,6 +452,10 @@ export function iniciarProyecto(almacen) {
     const f = [...e.target.files];
     e.target.value = '';
     añadirARevision(f);
+  });
+  $('ir-calibracion').addEventListener('click', () => {
+    $('calibracion').scrollIntoView({ block: 'center' });
+    $('calibracion').querySelector('button').focus({ preventScroll: true });
   });
   // fotos de calibración (E18c): el botón ya dice de qué tipo son
   $('calibracion').addEventListener('click', (e) => {

@@ -8,6 +8,7 @@
 //   aplicar, exportar y descargar. Capturas de cada paso en SALIDA/<proyecto>/.
 //   Sale con 1 al primer fallo.
 import { createRequire } from 'module';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -156,6 +157,50 @@ try {
     await descarga.saveAs(path.join(dir, `exportado.${p.formato}`));
     comprobar(fs.statSync(path.join(dir, `exportado.${p.formato}`)).size > 10_000, `descarga: ${descarga.suggestedFilename()}`);
   }
+
+  // copia de seguridad (E18d): guardar el DNG, borrarlo, abrir la copia y seguir donde estaba
+  console.log('== Copia de seguridad');
+  dir = salida;
+  const huella = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  await pagina.goto(`${url}#/proyectos`);
+  await pagina.click('.proyecto a.abrir:has-text("Galaxy DNG")');
+  await pagina.waitForFunction(() => document.getElementById('proyecto-nombre').textContent === 'Galaxy DNG');
+  await pagina.click('#guardar-copia');
+  await pagina.waitForSelector('#dc-aceptar:not([hidden])');
+  const t8 = Date.now();
+  const [bajada] = await Promise.all([pagina.waitForEvent('download', { timeout: 120_000 }), pagina.click('#dc-aceptar')]);
+  const zip = path.join(salida, 'copia.zip');
+  await bajada.saveAs(zip);
+  comprobar(fs.statSync(zip).size > 30e6, `guardar: ${bajada.suggestedFilename()}, ${(fs.statSync(zip).size / 1e6).toFixed(0)} MB en ${segundos(t8)}`);
+  await pagina.click('#dc-cerrar');
+  await pagina.click('.volver');
+  await pagina.click('.proyecto:has-text("Galaxy DNG") [data-accion="borrar"]');
+  await pagina.click('#db-aceptar');
+  await pagina.waitForFunction(() => document.querySelectorAll('.proyecto').length === 1);
+  await pagina.reload();   // como otro día: el motor arranca sin saber nada del proyecto
+  await pagina.waitForSelector('#estado-motor[data-estado="listo"]', { timeout: 120_000 });
+  const t9 = Date.now();
+  await pagina.setInputFiles('#archivo-copia', zip);
+  await pagina.waitForSelector('#dc-aceptar:not([hidden])');
+  await pagina.click('#dc-aceptar');
+  await pagina.waitForSelector('#copia-resultado:not([hidden])', { timeout: 120_000 });
+  comprobar((await pagina.textContent('.proyecto:has-text("Galaxy DNG") .recuento')) === '6 luz · 3 oscuras', `abrir, con el original borrado: en ${segundos(t9)}, con sus fotos`);
+  await pagina.click('.proyecto a.abrir:has-text("Galaxy DNG")');
+  await pagina.waitForSelector('#ir-exportar:not([hidden])');
+  const nuevo = await pagina.evaluate(() => location.hash.split('/').pop());
+  await pagina.goto(`${url}#/exportar/${nuevo}`);
+  await pagina.waitForSelector('.vista[data-vista="exportar"]:not([hidden]) #exportar-cuerpo[data-listo="si"]', { state: 'attached' });
+  await pagina.click('#exportar-formato [data-valor="png"]');
+  await pagina.click('#exportar-preparar');
+  await pagina.waitForSelector('#exportar-listo:not([hidden]), #exportar-error:not([hidden])', { timeout: 300_000 });
+  const [otra] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#exportar-bajar')]);
+  await otra.saveAs(path.join(salida, 'tras-copia.png'));
+  comprobar(huella(path.join(salida, 'tras-copia.png')) === huella(path.join(salida, 'dng', 'exportado.png')), 'exportar el proyecto restaurado da el mismo PNG, byte a byte');
+  await pagina.goto(`${url}#/procesar/${nuevo}`);
+  await pagina.waitForSelector('#procesar-empezar:not([disabled])');
+  await pagina.click('#procesar-empezar');
+  await pagina.waitForSelector('#procesar-estado[data-estado="terminado"], #procesar-estado[data-estado="error"]', { state: 'attached', timeout: 600_000 });
+  comprobar((await pagina.textContent('#procesar-datos')).includes('6 de 6 luces alineadas'), 'procesar otra vez el proyecto restaurado');
 
   // los dos proyectos en la lista, con su recuento
   await pagina.goto(`${url}#/proyectos`);

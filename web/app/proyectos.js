@@ -25,7 +25,7 @@ const CLAVES = TIPOS.map((x) => x.clave);
 export const EXTENSIONES = /\.(fits?|fts|dng|cr[23]|nef|arw|orf|rw2|raf|pef|tiff?|png|jpe?g)$/i;
 export const MAX_NOMBRE = 80;
 const RAIZ = 'proyectos';
-const FORMATO = 1;
+export const FORMATO = 1;
 
 export class ErrorProyecto extends Error {
   constructor(codigo, mensaje) {
@@ -136,6 +136,38 @@ export class Proyectos {
     for (const t of CLAVES) await this.#a.crearCarpeta(`${RAIZ}/${f.id}/${t}`);
     await this.#guardarFicha(f);
     return { ...f, recuento: Object.fromEntries(CLAVES.map((t) => [t, 0])) };
+  }
+
+  /** El nombre que tendrá un proyecto restaurado: si ya está cogido, «… (copia)», «… (copia 2)»… */
+  async nombreDeCopia(nombre) {
+    const base = limpiarNombre(String(nombre).slice(0, MAX_NOMBRE));
+    const usados = new Set((await this.listar()).map((p) => p.nombre.toLocaleLowerCase('es')));
+    let n = base;
+    for (let i = 1; usados.has(n.toLocaleLowerCase('es')); i++) {
+      const cola = i === 1 ? ` (${t('copia')})` : ` (${t('copia')} ${i})`;
+      n = base.slice(0, MAX_NOMBRE - cola.length).trimEnd() + cola;
+    }
+    return n;
+  }
+
+  /**
+   * Proyecto nuevo a partir de la ficha de una copia (E18d, copia.js). llenar(carpeta) escribe sus
+   * archivos; la ficha va al final y, si llenar falla, se borra todo.
+   */
+  async restaurar({ nombre, creado }, llenar) {
+    const id = this.#nuevoId();
+    const ahora = this.#reloj().toISOString();
+    const fecha = new Date(creado);
+    try {
+      for (const t of CLAVES) await this.#a.crearCarpeta(`${RAIZ}/${id}/${t}`);
+      await llenar(this.carpeta(id));
+      await this.#guardarFicha({ formato: FORMATO, id, nombre: await this.nombreDeCopia(nombre),
+        creado: Number.isNaN(fecha.getTime()) ? ahora : fecha.toISOString(), modificado: ahora });
+    } catch (e) {
+      await this.borrar(id).catch(() => {});
+      throw e;
+    }
+    return this.obtener(id);
   }
 
   async obtener(id) {

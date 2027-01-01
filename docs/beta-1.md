@@ -26,8 +26,8 @@ Lo que mejor funciona con el S24 Ultra:
     exposición y temperatura.
   - **10–20 planas**: una pantalla blanca uniforme delante del objetivo, sin que llegue a quemarse.
   - **10–20 bias**: la lente tapada, con la misma ISO y la exposición más corta.
-  - Todas en RAW (DNG) y sin recortar, igual que las de luz. Se importan en el proyecto, en
-    **Fotos de calibración**.
+  - Todas en RAW (DNG) y sin recortar, igual que las de luz. Se importan en el proyecto, con
+    **Añadir darks, flats o bias**.
 
 También vale **cualquier foto nocturna** que ya tengas, en JPEG o en DNG. Y si no tienes ninguna
 a mano, la vista Apilar tiene el botón **«Probar con 20 tomas de ejemplo»**.

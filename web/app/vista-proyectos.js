@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Trabaja solo con el repositorio de proyectos.js y no con el motor, así que funciona
-// mientras el motor todavía carga. Abrir un proyecto (sus tomas) llega en E5.
+// mientras el motor todavía carga. Las copias de seguridad están en vista-copia.js (E18d).
 import { Proyectos, TIPOS, ErrorProyecto } from './proyectos.js';
 import { alAbrir, vistaActual } from './vistas.js';
 import { t, tn, locale } from './idioma.js';
@@ -165,7 +165,13 @@ export function iniciarProyectos(almacen) {
   for (const b of document.querySelectorAll('dialog [data-cerrar]'))
     b.addEventListener('click', () => b.closest('dialog').close('cancelar'));
   $('nuevo-proyecto').addEventListener('click', () => abrirNombre('crear'));
-  alAbrir('proyectos', refrescar);
+  alAbrir('proyectos', () => { $('copia-resultado').hidden = true; return refrescar(); });
   if (vistaActual() === 'proyectos') refrescar();
-  return { repo, refrescar };
+  /** Un proyecto que acaba de salir de una copia (E18d): se ve en la lista, marcado. */
+  async function alRestaurar(p) {
+    await refrescar();
+    document.querySelector(`.proyecto[data-id="${CSS.escape(p.id)}"]`)?.classList.add('recien');
+    Object.assign($('copia-resultado'), { hidden: false, textContent: t('Copia abierta: «{nombre}» ya está en la lista.', { nombre: p.nombre }) });
+  }
+  return { repo, refrescar, alRestaurar };
 }

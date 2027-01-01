@@ -49,6 +49,7 @@ const MODULOS = [
   ['historial', 'historial para deshacer (G6)', 'historial.prueba.js'],
   ['consola', 'consola y scripts (H4)', 'consola.prueba.js'],
   ['velocidad', 'medir los hilos (H5b)', 'velocidad.prueba.js'],
+  ['copia', 'copia de un proyecto (E18d)', 'copia.prueba.js'],
 ];
 const enNode = [];
 for (const [, titulo, archivo] of MODULOS) {

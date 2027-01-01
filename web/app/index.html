@@ -61,6 +61,13 @@
       archivos (¿navegación privada?): los proyectos se perderán al cerrar la página.</p>
     <ul id="lista-proyectos" class="lista-proyectos"></ul>
     <p id="aviso-proyectos" class="aviso" role="alert" hidden></p>
+    <div class="abrir-copia">
+      <p class="nota">Los proyectos se guardan solo en este navegador y se pierden si borras sus datos. Entra en los que
+        te importen y usa «Guardar copia».</p>
+      <button id="abrir-copia" type="button">Abrir una copia</button>
+      <input id="archivo-copia" type="file" accept=".zip,application/zip" hidden>
+      <p id="copia-resultado" class="nota resultado-importar" role="status" hidden></p>
+    </div>
   </section>
   </div>
 
@@ -70,6 +77,7 @@
     <a href="#/proyectos" class="volver">‹ Proyectos</a>
     <h2 id="proyecto-nombre" translate="no"></h2>
     <ul id="proyecto-tipos" class="tipos"></ul>
+    <button id="ir-calibracion" class="enlace" type="button">Añadir darks, flats o bias</button>
     <div class="botones">
       <a id="ir-procesar" class="boton primario" href="#/procesar">Procesar</a>
       <a id="ir-visor" class="boton" href="#/visor" hidden>Ver resultado</a>
@@ -77,6 +85,7 @@
       <a id="ir-exportar" class="boton" href="#/exportar" hidden>Exportar</a>
       <a id="ir-astrometria" class="boton" href="#/astrometria" hidden>Astrometría</a>
       <a id="ir-consola" class="boton" href="#/consola">Consola</a>
+      <button id="guardar-copia" type="button">Guardar copia</button>
     </div>
     <p id="nota-procesar" class="nota" hidden>Para procesar hacen falta al menos 2 tomas de luz.</p>
     <p id="aviso-proyecto" class="aviso" role="alert" hidden></p>
@@ -116,24 +125,30 @@
       bias) se reconoce por la cabecera FITS o por el nombre del archivo o de su carpeta: revísalo
       antes de importar.</p>
 
-    <details id="calibracion" class="calibracion">
-      <summary>Fotos de calibración <span class="motivo">— menos ruido (opcional)</span></summary>
-      <p class="nota">Hazlas con la misma cámara y en RAW (DNG), sin recortar, igual que las del cielo.</p>
-      <h3>Oscuras (darks)</h3>
-      <p class="nota">Quitan los puntos brillantes y el ruido del calor. Tapa la lente y haz de 10 a 20 con la
-        misma ISO y exposición, justo después de las del cielo, para que el móvil esté a la misma temperatura.</p>
-      <button type="button" data-tipo="darks">Añadir oscuras</button>
-      <h3>Planas (flats)</h3>
-      <p class="nota">Quitan las esquinas oscuras y las manchas. Haz de 10 a 20 a algo blanco e iluminado por
-        igual, con la misma lente y el mismo enfoque, sin que llegue a quemarse.</p>
-      <button type="button" data-tipo="flats">Añadir planas</button>
-      <h3>Bias</h3>
-      <p class="nota">Quitan la señal de base del sensor y ayudan a las planas. Tapa la lente y haz de 10 a 20 con la
-        misma ISO y la exposición más corta.</p>
-      <button type="button" data-tipo="biases">Añadir bias</button>
+    <div id="calibracion" class="calibracion" role="group" aria-labelledby="t-calibracion">
+      <h3 id="t-calibracion">Fotos de calibración: darks, flats y bias</h3>
+      <p class="nota">Opcionales: quitan ruido, puntos brillantes y esquinas oscuras.</p>
+      <div class="botones">
+        <button type="button" data-tipo="darks">Añadir oscuras (darks)</button>
+        <button type="button" data-tipo="flats">Añadir planas (flats)</button>
+        <button type="button" data-tipo="biases">Añadir bias</button>
+      </div>
       <input id="importar-tipo" type="file" multiple hidden
              accept=".fit,.fits,.fts,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.tif,.tiff,.png,.jpg,.jpeg">
-    </details>
+      <details>
+        <summary>Cómo hacer cada una</summary>
+        <p class="nota">Hazlas con la misma cámara y en RAW (DNG), sin recortar, igual que las del cielo.</p>
+        <h4>Oscuras (darks)</h4>
+        <p class="nota">Quitan los puntos brillantes y el ruido del calor. Tapa la lente y haz de 10 a 20 con la
+          misma ISO y exposición, justo después de las del cielo, para que el móvil esté a la misma temperatura.</p>
+        <h4>Planas (flats)</h4>
+        <p class="nota">Quitan las esquinas oscuras y las manchas. Haz de 10 a 20 a algo blanco e iluminado por
+          igual, con la misma lente y el mismo enfoque, sin que llegue a quemarse.</p>
+        <h4>Bias</h4>
+        <p class="nota">Quitan la señal de base del sensor y ayudan a las planas. Tapa la lente y haz de 10 a 20 con la
+          misma ISO y la exposición más corta.</p>
+      </details>
+    </div>
 
     <div id="revision" hidden>
       <p id="revision-resumen" class="resumen-importar"></p>
@@ -672,6 +687,11 @@
       <input id="debayer" type="checkbox">
       <span>Revelar color (debayer) <small>— para fotos RAW/DNG en color</small></span>
     </label>
+    <div class="a-proyectos">
+      <p class="nota">Esto es una prueba rápida. Para usar darks, flats y bias, y para guardar y editar el
+        resultado, usa un proyecto.</p>
+      <a class="boton" href="#/proyectos">Ir a Proyectos</a>
+    </div>
   </section>
 
   <section class="tarjeta" aria-labelledby="t-apilar">
@@ -979,6 +999,20 @@
       <button id="dq-aceptar" value="aceptar" class="peligro" type="submit">Quitar</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="dialogo-copia" aria-labelledby="dc-titulo">
+  <h2 id="dc-titulo">Guardar copia</h2>
+  <div id="dc-textos" aria-live="polite"></div>
+  <div id="dc-progreso" class="progreso" hidden>
+    <div class="barra"><div id="dc-barra"></div></div>
+    <p id="dc-texto" class="nota"></p>
+  </div>
+  <p id="dc-error" class="error-campo" role="alert" hidden></p>
+  <div class="botones derecha">
+    <button id="dc-cerrar" type="button" data-cerrar>Cancelar</button>
+    <button id="dc-aceptar" class="primario" type="button">Guardar</button>
+  </div>
 </dialog>
 
 <footer class="pie">

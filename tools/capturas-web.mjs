@@ -284,7 +284,11 @@ async function flujoImportar(pagina, pref, tema) {
   await capturar(pagina, `${pref}-proyecto-vacio`, tema);
 
   // fotos de calibración (E18c): el botón decide el tipo aunque el nombre no dé pistas
+  await pagina.click('#ir-calibracion');
+  comprobar(await pagina.evaluate(() => { const r = document.getElementById('calibracion').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight && document.activeElement?.dataset.tipo === 'darks'; }),
+    'calibración: el enlace de arriba lleva a los botones');
   await pagina.click('#calibracion summary');
+  await pagina.mouse.move(0, 0);
   await capturar(pagina, `${pref}-calibracion`, tema);
   for (const [tipo, resumen] of [['darks', '1 oscura'], ['flats', '1 plana'], ['biases', '1 bias']]) {
     const [selector] = await Promise.all([pagina.waitForEvent('filechooser'), pagina.click(`#calibracion button[data-tipo="${tipo}"]`)]);
@@ -378,10 +382,72 @@ async function flujoImportar(pagina, pref, tema) {
   // (con la fecha fija de la prueba los modificados empatan y la lista va por nombre)
   await pagina.waitForSelector('.proyecto:has-text("Pléyades") .recuento');
   igualTexto(await pagina.textContent('.proyecto:has-text("Pléyades") .recuento'), '20 luz · 10 oscuras · 15 planas · 5 bias', 'lista: recuento tras importar');
+  await flujoCopia(pagina, pref, tema);
   await pagina.goto(`${url}#/proyecto/p-no-existe`);
   await pagina.waitForSelector('#aviso-proyecto:not([hidden])');
   comprobar(await pagina.textContent('#proyecto-nombre') === 'Proyecto no encontrado' &&
-    await pagina.isHidden('#t-importar'), 'proyecto inexistente: se dice y no se puede importar');
+    await pagina.isHidden('#t-importar') && await pagina.isHidden('#guardar-copia'), 'proyecto inexistente: se dice y no se puede importar');
+}
+
+// Copia de un proyecto (E18d): guardar, motor ocupado, abrirla al lado del original, cancelar y
+// archivos que no valen. El ZIP lo comprueban copia.prueba.js y tools/test-copia.sh.
+async function flujoCopia(pagina, pref, tema) {
+  const textos = () => pagina.$$eval('#dc-textos p', (l) => l.map((x) => x.textContent));
+  const cerrado = () => pagina.waitForSelector('#dialogo-copia', { state: 'hidden' });
+  const nProyectos = () => pagina.$$eval('.proyecto', (l) => l.length);
+  const antes = await nProyectos();
+  await pagina.click('.proyecto a.abrir:has-text("Pléyades")');
+  await pagina.waitForSelector('#proyecto-tipos[data-listo="si"] li', { state: 'attached' });
+  await pagina.click('#guardar-copia');
+  await pagina.waitForSelector('#dc-aceptar:not([hidden])');
+  comprobar((await textos())[0] === 'Un archivo con las fotos, el resultado y las ediciones de «Pléyades»: 5 MB.', 'copia: dice qué lleva y cuánto ocupa');
+  await capturar(pagina, `${pref}-copia-guardar`, tema, { entera: false });
+  // con el motor ocupado no se guarda: los archivos podrían estar cambiando
+  await pagina.evaluate(async () => { const m = await import('./motor-compartido.js'); window.otro = { nombre: 'una prueba' }; m.ocupar(window.otro); });
+  await pagina.click('#dc-aceptar');
+  igualTexto(await pagina.textContent('#dc-error'), 'El motor está ocupado: una prueba. Espera a que termine.', 'copia: espera al motor');
+  await pagina.evaluate(async () => (await import('./motor-compartido.js')).soltar(window.otro));
+  const [descarga] = await Promise.all([pagina.waitForEvent('download'), pagina.click('#dc-aceptar')]);
+  igualTexto(descarga.suggestedFilename(), 'Pleyades - ASTRO 2026-12-14.zip', 'copia: nombre del archivo');
+  const zip = { name: descarga.suggestedFilename(), mimeType: 'application/zip', buffer: fs.readFileSync(await descarga.path()) };
+  comprobar(zip.buffer.length > 5_000_000, 'copia: descargada entera');
+  await capturar(pagina, `${pref}-copia-lista`, tema, { entera: false });
+  comprobar(await pagina.evaluate(async () => (await import('./motor-compartido.js')).ocupadoPor() === null), 'copia: el motor queda libre');
+  await pagina.click('#dc-cerrar');
+  await cerrado();
+
+  await pagina.click('.volver');
+  await listaLista(pagina);
+  // algo que no es una copia, y una copia cortada
+  const abrir = (f) => pagina.setInputFiles('#archivo-copia', f);
+  const error = async () => { await pagina.waitForSelector('#dc-error:not([hidden])'); return pagina.textContent('#dc-error'); };
+  await abrir({ ...zip, buffer: Buffer.from('no es un zip') });
+  igualTexto(await error(), 'Este archivo no es una copia de un proyecto de ASTRO.', 'copia: otro archivo');
+  await pagina.click('#dc-cerrar');
+  await cerrado();
+  await abrir({ ...zip, buffer: zip.buffer.subarray(0, 3_000_000) });
+  igualTexto(await error(), 'La copia está dañada o incompleta. Vuelve a copiarla o a descargarla.', 'copia: cortada');
+  await capturar(pagina, `${pref}-copia-danada`, tema);
+  await pagina.keyboard.press('Escape');
+  await cerrado();
+  // abrirla con el original todavía ahí: otro nombre; primero se cancela, después se abre
+  await abrir(zip);
+  await pagina.waitForSelector('#dc-aceptar:not([hidden])');
+  igualTexto([(await textos())[0], (await textos())[2]],
+    ['«Pléyades»: 50 fotos, 5 MB.', 'Ya hay un proyecto con ese nombre: este se llamará «Pléyades (copia)». El otro no se toca.'], 'copia: qué lleva y con qué nombre queda');
+  await capturar(pagina, `${pref}-copia-abrir`, tema);
+  await pagina.keyboard.press('Escape');
+  await cerrado();
+  comprobar(await nProyectos() === antes, 'copia: cancelar no crea nada');
+  await abrir(zip);
+  await pagina.waitForSelector('#dc-aceptar:not([hidden])');
+  await pagina.click('#dc-aceptar');
+  await pagina.waitForSelector('#copia-resultado:not([hidden])');
+  igualTexto([await pagina.textContent('#copia-resultado'), await pagina.textContent('.proyecto:has-text("Pléyades (copia)") .recuento'), await nProyectos()],
+    ['Copia abierta: «Pléyades (copia)» ya está en la lista.', '20 luz · 10 oscuras · 15 planas · 5 bias', antes + 1], 'copia: abierta, con sus 50 fotos');
+  await pagina.click('.proyecto:has-text("Pléyades (copia)") [data-accion="borrar"]');
+  await pagina.click('#db-aceptar');
+  await pagina.waitForFunction((n) => document.querySelectorAll('.proyecto').length === n, antes);
 }
 
 // Miniaturas (E5): un proyecto con fotos de verdad hechas en la página (FITS con estrellas,

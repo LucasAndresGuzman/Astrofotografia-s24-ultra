@@ -13,7 +13,8 @@ const TITULOS = { proyectos: t('proyectos'), proyecto: t('proyecto'), procesar: 
   editar: t('edición'), exportar: t('exportar'), astrometria: t('astrometría'), consola: t('consola'), apilar: t('apilado'), ajustes: t('ajustes'), acerca: t('acerca de') };
 // vistas que cuelgan de otra: su pestaña de la barra se marca como la actual
 const PADRE = { proyecto: 'proyectos', procesar: 'proyectos', visor: 'proyectos', editar: 'proyectos', exportar: 'proyectos', astrometria: 'proyectos', consola: 'proyectos', acerca: 'ajustes' };
-const POR_DEFECTO = 'apilar';
+// la app se abre en Proyectos: Apilar es una prueba rápida, sin calibrar ni editar (E18d)
+const POR_DEFECTO = 'proyectos';
 const alAbrirVista = new Map();
 
 /** Lo que sigue al nombre en #/nombre/parametro (p. ej. el id en #/proyecto/p-123), o ''. */

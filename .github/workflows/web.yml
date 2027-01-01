@@ -129,6 +129,9 @@ jobs:
       - name: Pruebas unitarias de la interfaz (proyectos, clasificador, miniaturas, scripts, visor, edición, exportar, ajustes, errores, textos, informe, catálogos, astrometría, objetos del cielo, anotaciones, color, deconvolución, ruido, historial y consola; E2-H4) licencias al día (I2) y guía de uso (I5)
         run: tools/test-proyectos.sh
 
+      - name: Copia de un proyecto; el ZIP lo abre otro programa (E18d)
+        run: tools/test-copia.sh
+
       - name: Catálogos de estrellas; descargados al navegador y usados por Siril sin conexión (G1)
         run: tools/test-catalogos-web.sh
 

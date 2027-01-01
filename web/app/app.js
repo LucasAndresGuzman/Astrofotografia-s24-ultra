@@ -11,6 +11,7 @@ import { EXTENSIONES, nombreSeguro } from './proyectos.js';
 import { AlmacenOpfs, AlmacenMemoria } from './almacen.js';
 import { iniciarProyectos } from './vista-proyectos.js';
 import { iniciarProyecto } from './vista-proyecto.js';
+import { iniciarCopia } from './vista-copia.js';
 import { generarScript } from './script-siril.js';
 import { iniciarProcesar } from './vista-procesar.js';
 import { iniciarVisor } from './vista-visor.js';
@@ -352,7 +353,8 @@ async function arrancar() {
   await asegurarAislamiento();
   // proyectos (E3): no necesitan el motor, se ven mientras carga. Sin OPFS, en memoria.
   const almacen = await AlmacenOpfs.abrir().catch(() => new AlmacenMemoria());
-  iniciarProyectos(almacen);
+  const { alRestaurar } = iniciarProyectos(almacen);
+  iniciarCopia(almacen, { alRestaurar });
   iniciarProyecto(almacen);
   iniciarProcesar(almacen);
   iniciarVisor(almacen);

@@ -83,7 +83,7 @@ try {
     const captura = (n) => pagina.screenshot({ path: path.join(dir, n), fullPage: true });
 
     const t0 = Date.now();
-    await pagina.goto(url);
+    await pagina.goto(`${url}#/apilar`);
     await pagina.waitForSelector('#estado-motor[data-estado="listo"]', { timeout: 60_000 });
     comprobar(true, `motor listo en ${Date.now() - t0} ms (${await pagina.textContent('#version')})`);
     comprobar(await pagina.evaluate(() => crossOriginIsolated), 'página aislada (crossOriginIsolated)');

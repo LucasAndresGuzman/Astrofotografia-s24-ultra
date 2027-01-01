@@ -60,9 +60,18 @@ a su manera.
 
 <img src="img/guia-proyecto.png" width="300" alt="Un proyecto con sus tomas de luz y oscuras">
 
-Para las oscuras, planas y bias, abre **Fotos de calibración** y usa el botón de cada clase
-(**Añadir oscuras**, **Añadir planas** o **Añadir bias**): así no hay que marcarlas una a una. Al
-procesar, ASTRO las aplica solo.
+Para las fotos de calibración, pulsa **Añadir darks, flats o bias** y usa el botón de cada clase:
+**Añadir oscuras (darks)**, **Añadir planas (flats)** o **Añadir bias**. Así no hay que marcarlas una
+a una. Al procesar, ASTRO las aplica solo. La pestaña **Apilar** no las usa: hace falta un proyecto.
+
+### Guardar una copia
+
+Los proyectos viven solo en el navegador de tu dispositivo: si borras los datos de Chrome, se pierden.
+En el proyecto, pulsa **Guardar copia**: baja a Descargas un archivo .zip con las fotos, el resultado
+y las ediciones. Cópialo también a un ordenador o a la nube.
+
+Para recuperarlo, en **Proyectos** pulsa **Abrir una copia** y elige ese archivo. Si ya tienes un
+proyecto con ese nombre, no se toca: el de la copia se abre aparte.
 
 Las fotos se copian al proyecto y las originales no se tocan. Si te equivocas de tipo, toca las
 miniaturas y usa **Pasar a**.
@@ -174,7 +183,7 @@ En el almacenamiento de Chrome de ese dispositivo. No hay copia en la nube, así
 | Las estrellas salen alargadas | La exposición fue larga: usa los valores de la [tabla](#1-hacer-las-fotos). |
 | Fondo anaranjado o desigual | **Fondo** → **Automático**; con nebulosas grandes, **A mano**. |
 | No reconoce el cielo | Elige un objeto más cercano al centro y revisa la cámara. |
-| No hay espacio | Borra proyectos viejos, después de exportarlos. |
+| No hay espacio | Borra proyectos viejos, después de guardar una copia. |
 | Chrome se cierra | Baja la resolución y el límite de memoria en **Ajustes**. |
 
 **Para avisar de un fallo:** en **Ajustes**, pulsa **Copiar datos para un informe** y pégalo en una

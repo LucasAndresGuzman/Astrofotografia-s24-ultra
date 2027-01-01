@@ -549,11 +549,22 @@ dialog p { margin: 0 0 12px; }
 /* ── Ajustes de procesado (E13) ─────────────────────────────────────────── */
 #procesar-opciones .etiqueta:not(:first-child) { margin-top: 12px; }
 #procesar-ajustes { margin: 0; }
+/* Copia de un proyecto (E18d) */
+.abrir-copia { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--borde); }
+.abrir-copia .nota { margin: 0 0 10px; }
+.abrir-copia .resultado-importar { margin: 10px 0 0; }
+#dialogo-copia p { overflow-wrap: anywhere; }
+#dialogo-copia .progreso { margin: 0 0 14px; }
+#dialogo-copia .progreso p { margin: 6px 0 0; }
 /* Fotos de calibración (E18c) */
-.calibracion { margin: 12px 0; }
-.calibracion summary { cursor: pointer; padding: 6px 0; }
-.calibracion h3 { margin: 16px 0 4px; font-size: .95rem; }
-.calibracion .nota { margin: 0 0 8px; }
+.calibracion { margin: 16px 0; padding-top: 14px; border-top: 1px solid var(--borde); }
+.calibracion h3 { margin: 0 0 4px; font-size: 1rem; }
+.calibracion h4 { margin: 14px 0 2px; font-size: .95rem; }
+.calibracion .nota { margin: 0 0 10px; }
+.calibracion summary { padding: 8px 0; }
+#ir-calibracion { margin-bottom: 6px; }
+.a-proyectos { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--borde); }
+.a-proyectos .nota { margin: 0 0 10px; }
 /* Fotos que no entraron en el apilado (E18b) */
 .fotos-fuera { margin: 12px 0; font-size: .9rem; }
 .fotos-fuera summary { cursor: pointer; padding: 6px 0; color: var(--aviso); }
@@ -758,7 +769,7 @@ div.aviso pre { white-space: pre-wrap; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :first-child { grid-column: 1; }
   .vista[data-vista="astrometria"]:not([data-sin-resultado]) > :nth-child(3) { grid-row: 1; }
   .lista-proyectos { grid-template-columns: calc(var(--izq) - 41px) calc(var(--der) - 41px); column-gap: var(--hueco); }
-  #proyectos-vacio, #proyectos-memoria { max-width: calc(var(--izq) - 41px); }
+  #proyectos-vacio, #proyectos-memoria, .abrir-copia { max-width: calc(var(--izq) - 41px); }
   .vista[data-vista="ajustes"] { columns: 2; column-gap: var(--hueco); }
   .visor:has(#visor-marco:not([hidden])) { padding: 14px; }
   .barra-seleccion { left: env(viewport-segment-left 1 0, 50vw); max-width: none; margin: 0; }
