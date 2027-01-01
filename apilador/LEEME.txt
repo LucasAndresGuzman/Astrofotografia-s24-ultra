@@ -1,0 +1,21 @@
+Copia de seguridad del Apilador de imágenes — 1 de enero de 2027
+
+Apilador_de_imagenes.html
+  La página completa. Funciona sin internet: ábrela con el navegador
+  (Chrome, Edge, Firefox o Safari), en la computadora o en el teléfono.
+  Todo el procesamiento ocurre en el propio dispositivo.
+
+Guia_Apilador_de_imagenes.docx
+  Guía de uso con recomendaciones por situación (Luna, Sol, planetas, video,
+  RAW/DNG y cielo nocturno).
+
+resultados/
+  luna/        Galería de resultados con tus fotos y videos de la Luna.
+  noche/       Series nocturnas: antes y después, y el resultado de cada serie.
+  anteriores/  Comparaciones y pruebas de etapas anteriores.
+
+herramientas/generar_guia.js
+  Programa que arma la guía Word (Node.js con el paquete «docx»).
+  Uso: node generar_guia.js Guia.docx
+
+Versión en línea: https://claude.ai/artifact/YbBXqAncDbAZSASytPN4H4
