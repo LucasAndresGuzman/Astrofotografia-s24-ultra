@@ -83,10 +83,13 @@ try {
     const captura = (n) => pagina.screenshot({ path: path.join(dir, n), fullPage: true });
 
     const t0 = Date.now();
-    await pagina.goto(`${url}#/apilar`);
+    await pagina.goto(url);
     await pagina.waitForSelector('#estado-motor[data-estado="listo"]', { timeout: 60_000 });
     comprobar(true, `motor listo en ${Date.now() - t0} ms (${await pagina.textContent('#version')})`);
     comprobar(await pagina.evaluate(() => crossOriginIsolated), 'página aislada (crossOriginIsolated)');
+    // por el menú: la raíz del sitio redirige a app/ y pierde el #/apilar
+    comprobar(await pagina.isVisible('.vista[data-vista="proyectos"]'), 'se abre en Proyectos');
+    await pagina.click('.navegacion a[data-vista="apilar"]');
     console.log(`  info almacenamiento: ${await almacenamiento(pagina)}`);
     comprobar(await pagina.isDisabled('#apilar'), 'Apilar desactivado sin fotos');
     await captura('1-inicio.png');

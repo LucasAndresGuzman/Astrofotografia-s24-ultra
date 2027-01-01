@@ -45,3 +45,7 @@ nombres en español no se reconocían. Ahora:
 - Apilar dice que es una prueba rápida y lleva a Proyectos.
 - En el proyecto, «Añadir darks, flats o bias» está arriba, y los tres botones, siempre a la vista
   y con el nombre en inglés.
+
+La primera subida no se publicó: `test-pagina-web` con `SITIO=1` entra por la raíz del sitio, que redirige a
+`app/` y pierde el `#/apilar`. Solo se había corrido sin `SITIO=1`. Ahora la prueba comprueba que se abre Proyectos y pasa a
+Apilar por el menú.
