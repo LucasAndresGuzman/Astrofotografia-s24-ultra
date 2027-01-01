@@ -22,9 +22,12 @@ Lo que mejor funciona con el S24 Ultra:
     formatos de imagen.
 - **De 15 a 30 fotos de luz**, todas iguales, del mismo trozo de cielo.
 - Opcional:
-  - **5–10 oscuras**: las mismas fotos con la lente tapada, al terminar, con la misma ISO,
+  - **10–20 oscuras**: las mismas fotos con la lente tapada, al terminar, con la misma ISO,
     exposición y temperatura.
-  - **Planas**: una pantalla blanca uniforme delante del objetivo, con poca exposición.
+  - **10–20 planas**: una pantalla blanca uniforme delante del objetivo, sin que llegue a quemarse.
+  - **10–20 bias**: la lente tapada, con la misma ISO y la exposición más corta.
+  - Todas en RAW (DNG) y sin recortar, igual que las de luz. Se importan en el proyecto, en
+    **Fotos de calibración**.
 
 También vale **cualquier foto nocturna** que ya tengas, en JPEG o en DNG. Y si no tienes ninguna
 a mano, la vista Apilar tiene el botón **«Probar con 20 tomas de ejemplo»**.

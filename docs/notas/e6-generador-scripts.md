@@ -56,7 +56,8 @@ defecto de `stack`) y el nombre del resultado.
 - **Rechazo automático** según el número de tomas que se apilan, siguiendo las
   recomendaciones del manual de Siril: hasta 6, percentil (0,2/0,1); hasta 14, sigma (3/3);
   hasta 49, winsorizado (3/3); desde 50, GESD (0,3/0,05); con 2, sin rechazo. También se
-  puede elegir a mano con sus umbrales. Los valores por defecto son los del comando `stack`
+  puede elegir a mano con sus umbrales. (Cambiado en E18c: percentil hasta 5 y winsorizado de 6 a 49,
+  porque sigma no descartaba nada con pocas tomas.) Los valores por defecto son los del comando `stack`
   y las preferencias de Siril (`settings.c`; ajuste lineal 5/5).
 - **Las mejores N %**: Siril se queda con `floor(N·(n−1)/100) + 1` tomas
   (`sequence_filtering.c`), no con `floor(N·n/100)`. El generador usa la misma cuenta para

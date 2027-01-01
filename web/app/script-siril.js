@@ -73,13 +73,14 @@ export const OPCIONES_DEFECTO = Object.freeze({
 export const ESCALAS = [1, 0.5, 0.25];
 
 /**
- * Rechazo recomendado según cuántas tomas se apilan (reglas del manual de Siril): percentil
- * hasta 6, sigma hasta 14, winsorizado hasta 49 y GESD desde 50. Con 2, sin rechazo.
+ * Rechazo recomendado según cuántas tomas se apilan: percentil hasta 5, winsorizado hasta 49 y
+ * GESD desde 50. Con 2, sin rechazo. El manual de Siril propone sigma de 7 a 14, pero con 3 sigma
+ * y menos de 10 tomas no puede descartar nada (un valor suelto se aparta como mucho √n sigmas del
+ * resto): un satélite se quedaba entero. Medido en docs/notas/e18c-calibracion-y-satelites.md.
  */
 export function rechazoAuto(n) {
   if (n < 3) return 'ninguno';
-  if (n <= 6) return 'percentil';
-  if (n <= 14) return 'sigma';
+  if (n <= 5) return 'percentil';
   if (n < 50) return 'winsorizado';
   return 'gesd';
 }
@@ -260,7 +261,10 @@ export function generarScript(opciones = {}) {
 
   // 7. Resultado
   const fin = ['cd ..'];
-  if (o.voltear) fin.push(`load ${o.salida}`, 'mirrorx -bottomup', `save ${o.salida}`);
+  // Con fotos de 8 bits (JPEG), el máximo y el mínimo salen en 8 bits aunque lleven -32b, y
+  // autostretch los satura: pm los vuelve a leer en 32 bits
+  const ocho = o.bits32 && (o.metodo === 'max' || o.metodo === 'min');
+  if (o.voltear) fin.push(ocho ? `pm "$${o.salida}$"` : `load ${o.salida}`, 'mirrorx -bottomup', `save ${o.salida}`);
   fin.push('close');
   paso('resultado', tr('Guardar el resultado'), ...fin);
 

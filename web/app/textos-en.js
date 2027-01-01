@@ -541,8 +541,8 @@ export const EN = {
     'Use frames with sharp stars: longer exposure, good focus and no clouds. Remove the shaken ones or those with trails. With small photos, process at full resolution.',
   'Las tomas no tienen todas el mismo tamaño, o las de calibración no coinciden con las de luz.':
     'The frames are not all the same size, or the calibration frames do not match the light frames.',
-  'Comprueba que todas son de la misma cámara, con la misma resolución y orientación. Quita las que no cuadren o pásalas a otro tipo.':
-    'Check that they all come from the same camera, with the same resolution and orientation. Remove the ones that do not match or move them to another type.',
+  'Comprueba que todas son de la misma cámara, con la misma resolución y orientación, y sin recortar. Quita las que no cuadren o pásalas a otro tipo.':
+    'Check that they all come from the same camera, with the same resolution and orientation, and uncropped. Remove the ones that do not match or move them to another type.',
   'Siril no pudo leer alguna de las fotos.': 'Siril could not read some of the photos.',
   'Usa FITS, DNG u otro RAW, TIFF, PNG o JPEG. Si la foto viene de otra app, expórtala otra vez; si está dañada, quítala del proyecto.':
     'Use FITS, DNG or another RAW, TIFF, PNG or JPEG. If the photo comes from another app, export it again; if it is damaged, remove it from the project.',
@@ -893,4 +893,17 @@ export const EN = {
   '{n} fotos se quedaron fuera': '{n} photos were left out',
   'Siril no pudo alinearlas: pocas estrellas, nubes o mucho movimiento.': 'Siril could not align them: few stars, clouds or too much movement.',
   'Descartadas por calidad, de peor a mejor. Lo cambias en «Fotos que se usan».': 'Left out for quality, worst first. You can change this in “Photos used”.',
+  // Calibración (E18c)
+  'Fotos de calibración': 'Calibration photos',
+  '— menos ruido (opcional)': '— less noise (optional)',
+  'Hazlas con la misma cámara y en RAW (DNG), sin recortar, igual que las del cielo.': 'Take them with the same camera, in RAW (DNG) and uncropped, just like the sky photos.',
+  'Oscuras (darks)': 'Darks',
+  'Planas (flats)': 'Flats',
+  'Quitan los puntos brillantes y el ruido del calor. Tapa la lente y haz de 10 a 20 con la misma ISO y exposición, justo después de las del cielo, para que el móvil esté a la misma temperatura.': 'They remove bright dots and heat noise. Cover the lens and take 10 to 20 with the same ISO and exposure, right after the sky photos, so the phone is at the same temperature.',
+  'Quitan las esquinas oscuras y las manchas. Haz de 10 a 20 a algo blanco e iluminado por igual, con la misma lente y el mismo enfoque, sin que llegue a quemarse.': 'They remove dark corners and dust spots. Take 10 to 20 of something white and evenly lit, with the same lens and focus, without overexposing.',
+  'Quitan la señal de base del sensor y ayudan a las planas. Tapa la lente y haz de 10 a 20 con la misma ISO y la exposición más corta.': 'They remove the base signal of the sensor and help the flats. Cover the lens and take 10 to 20 with the same ISO and the shortest exposure.',
+  'Añadir oscuras': 'Add darks',
+  'Añadir planas': 'Add flats',
+  'Añadir bias': 'Add biases',
+  'Las fotos son JPEG: el móvil ya les quitó ruido a su manera y la calibración corrige poco. Para aprovecharla, haz todas en RAW (DNG).': 'The photos are JPEG: the phone already reduced their noise in its own way, so calibration corrects little. To benefit from it, take them all in RAW (DNG).',
 };

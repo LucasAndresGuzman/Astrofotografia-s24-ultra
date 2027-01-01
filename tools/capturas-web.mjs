@@ -283,6 +283,19 @@ async function flujoImportar(pagina, pref, tema) {
     'proyecto sin tomas: importar en el panel grande (o debajo, en una columna)');
   await capturar(pagina, `${pref}-proyecto-vacio`, tema);
 
+  // fotos de calibración (E18c): el botón decide el tipo aunque el nombre no dé pistas
+  await pagina.click('#calibracion summary');
+  await capturar(pagina, `${pref}-calibracion`, tema);
+  for (const [tipo, resumen] of [['darks', '1 oscura'], ['flats', '1 plana'], ['biases', '1 bias']]) {
+    const [selector] = await Promise.all([pagina.waitForEvent('filechooser'), pagina.click(`#calibracion button[data-tipo="${tipo}"]`)]);
+    await selector.setFiles([{ name: '20261231_2149522.dng', mimeType: 'image/x-adobe-dng', buffer: Buffer.alloc(100_000) }]);
+    await pagina.waitForSelector('#revision-lista li');
+    igualTexto([await pagina.getAttribute('#revision-lista li', 'data-tipo'), await pagina.textContent('#revision-lista .motivo'), selector.isMultiple()],
+      [tipo, 'elegido a mano', true], `calibración: el botón importa como ${resumen}`);
+    await pagina.click('#revision-descartar');
+  }
+  await pagina.click('#calibracion summary');
+
   // revisión: tipo propuesto y motivo de cada foto
   await pagina.setInputFiles('#importar', FOTOS_IMPORTAR);
   await pagina.waitForFunction(() => document.querySelectorAll('#revision-lista li').length === 50);
@@ -608,7 +621,9 @@ async function flujoProcesado(pagina, pref, tema) {
   await pagina.waitForSelector('#procesar-estado:not([hidden])');
   igualTexto([await pagina.textContent('#procesar-estado'), (await estadosPasos(pagina))[7]],
     ['Procesado cancelado. Lo que ya estaba hecho se borra al volver a procesar.', 'cancelada'], 'cancelar a mitad');
-  comprobar(!(await pagina.isDisabled('#procesar-empezar')) && await pagina.isHidden('#procesar-cancelar'), 'cancelar: el motor queda libre');
+  // al volver a la página, el botón espera a tener el plan de este proyecto (E18c)
+  const libre = await pagina.waitForFunction(() => !document.getElementById('procesar-empezar').disabled, null, { timeout: 5000 }).then(() => true, () => false);
+  comprobar(libre && await pagina.isHidden('#procesar-cancelar'), 'cancelar: el motor queda libre');
   // cancelar cuando el apilado de las luces ya acababa (Siril responde ok): tampoco se sigue
   await pagina.evaluate(() => { SirilSimulado.lineas.length = 0; SirilSimulado.cancelarTarde(); window.frenado = SirilSimulado.pausarEn(/^stack r_pp_light/); });
   await pagina.click('#procesar-empezar');
@@ -698,6 +713,58 @@ async function flujoEstados(pagina, pref, tema) {
     comprobar(await pagina.isVisible(`#${v}-ir-procesar`), `estados: ${v} sin resultado lleva a procesar`);
     await capturar(pagina, `${pref}-${v}-sin-resultado`, tema);
   }
+
+  // fotos JPEG con calibración: se avisa de que corrige poco; sin calibración, no (E18c)
+  const conJpeg = await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const repo = new Proyectos(await AlmacenOpfs.abrir());
+    const foto = (n) => new File([new Uint8Array(1000)], n);
+    const r = [];
+    for (const oscuras of [[foto('dark_1.jpg'), foto('dark_2.jpg')], []]) {
+      const p = await repo.crear(`JPEG ${r.length + 1}`);
+      await repo.añadirTomas(p.id, 'lights', [foto('a.jpg'), foto('b.jpg'), foto('c.jpg')]);
+      if (oscuras.length) await repo.añadirTomas(p.id, 'darks', oscuras);
+      r.push(p.id);
+    }
+    return r;
+  });
+  const avisosDe = [];
+  for (const i of conJpeg) {
+    await ir(`#/procesar/${i}`, 'procesar');
+    // en cuanto se puede pulsar Procesar, el plan es el de este proyecto y no el del anterior
+    await pagina.waitForFunction(() => document.getElementById('procesar-empezar').disabled === false);
+    avisosDe.push([(await pagina.textContent('#procesar-avisos')).includes('Las fotos son JPEG'),
+      (await pagina.textContent('#procesar-texto-script')).includes(`cd /opfs/proyectos/${i}\n`)]);
+    await ir(`#/proyecto/${ids.vacio}`, 'proyecto');
+  }
+  igualTexto(avisosDe, [[true, true], [false, true]], 'estados: aviso de calibrar fotos JPEG, solo si hay calibración, y cada proyecto con su plan');
+  // un proyecto que se abrió vacío deduce la cámara al llegar las fotos
+  const camaras = [];
+  const despues = await pagina.evaluate(async () => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    return (await new Proyectos(await AlmacenOpfs.abrir()).crear('Fotos después')).id;
+  });
+  for (const conFotos of [false, true]) {
+    if (conFotos) await pagina.evaluate(async (i) => {
+      const { Proyectos } = await import('./proyectos.js');
+      const { AlmacenOpfs } = await import('./almacen.js');
+      await new Proyectos(await AlmacenOpfs.abrir()).añadirTomas(i, 'lights', ['a.dng', 'b.dng'].map((n) => new File([new Uint8Array(1000)], n)));
+    }, despues);
+    await ir(`#/procesar/${despues}`, 'procesar');
+    await pagina.waitForSelector('#procesar-pasos[data-listo="si"]', { state: 'attached' });
+    camaras.push([await pagina.isEnabled('#procesar-empezar'), await pagina.getAttribute('#procesar-camara button[data-valor="color"]', 'aria-pressed')]);
+    await ir(`#/proyecto/${ids.vacio}`, 'proyecto');
+  }
+  igualTexto(camaras[1], [true, 'true'], 'estados: la cámara se deduce al añadir las fotos después');
+  comprobar(camaras[0][0] === false, 'estados: sin fotos no se puede procesar');
+  await pagina.evaluate(async (lista) => {
+    const { Proyectos } = await import('./proyectos.js');
+    const { AlmacenOpfs } = await import('./almacen.js');
+    const repo = new Proyectos(await AlmacenOpfs.abrir());
+    for (const i of lista) await repo.borrar(i);
+  }, [...conJpeg, despues]);
 
   // importar sin espacio: el navegador rechaza la escritura (QuotaExceededError)
   await ir(`#/proyecto/${ids.vacio}`, 'proyecto');

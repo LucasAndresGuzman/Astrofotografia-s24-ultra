@@ -60,7 +60,7 @@ export const CAUSAS = [
     señales: [/different sizes?/i, /not the same size/i, /must all have the same size/i,
       /same size and number of channels/i, /incompatible/i, /not consistent with sequence/i],
     que: t('Las tomas no tienen todas el mismo tamaño, o las de calibración no coinciden con las de luz.'),
-    hacer: t('Comprueba que todas son de la misma cámara, con la misma resolución y orientación. ' +
+    hacer: t('Comprueba que todas son de la misma cámara, con la misma resolución y orientación, y sin recortar. ' +
       'Quita las que no cuadren o pásalas a otro tipo.'),
   },
   {

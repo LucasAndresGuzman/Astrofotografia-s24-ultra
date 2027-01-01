@@ -43,8 +43,12 @@ corrigen defectos de la cámara:
 | Tipo | Qué corrige | Cómo se hace |
 |---|---|---|
 | **oscura** | puntos brillantes y ruido del sensor | lente tapada, con la misma ISO, exposición y temperatura |
-| **plana** | esquinas oscuras y manchas | superficie blanca uniforme, con el mismo enfoque |
-| **bias** | señal de base del sensor | lente tapada, con la exposición más corta |
+| **plana** | esquinas oscuras y manchas | superficie blanca uniforme, con la misma lente y el mismo enfoque |
+| **bias** | señal de base del sensor | lente tapada, con la misma ISO y la exposición más corta |
+
+Haz de 10 a 20 de cada clase, todas en RAW (DNG) y sin recortar, igual que las del cielo. Si solo
+puedes hacer una, que sean las oscuras, justo al terminar. Con JPEG corrigen poco, porque el móvil ya quitó ruido
+a su manera.
 
 ## 2. Crear el proyecto
 
@@ -55,6 +59,10 @@ corrigen defectos de la cámara:
 4. Pulsa **Importar**.
 
 <img src="img/guia-proyecto.png" width="300" alt="Un proyecto con sus tomas de luz y oscuras">
+
+Para las oscuras, planas y bias, abre **Fotos de calibración** y usa el botón de cada clase
+(**Añadir oscuras**, **Añadir planas** o **Añadir bias**): así no hay que marcarlas una a una. Al
+procesar, ASTRO las aplica solo.
 
 Las fotos se copian al proyecto y las originales no se tocan. Si te equivocas de tipo, toca las
 miniaturas y usa **Pasar a**.

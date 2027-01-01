@@ -34,6 +34,9 @@ const casos = {
   'trazas: sin alinear, el máximo y sin aviso; lo demás no cuenta'() {
     const r = script({ estrellas: 'trazas', usar: 50, bordes: 'recortar', combinar: 'mediana' });
     igual([claves(r), r.avisos], [['stack light max -32b -out=../resultado'], []], 'trazas');
+    // el máximo de fotos JPEG sale en 8 bits: pm lo pasa a 32 (E18c)
+    igual(r.comandos.slice(-5), ['cd ..', 'pm "$resultado$"', 'mirrorx -bottomup', 'save resultado', 'close'], 'final');
+    igual(script({}).comandos.at(-4), 'load resultado', 'lo normal se carga como siempre');
   },
   'cada combinación da un script válido'() {
     let n = 0;

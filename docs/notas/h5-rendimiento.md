@@ -113,9 +113,10 @@ podría ser otro. Solo mide alinear y apilar, no Editar.
 
 - **Primer dato del Galaxy** (27-12-2026, capturas del registro; web `ba50645`, Siril `f33c0b2`): las 20 tomas
   de ejemplo, en 5,2 s con 8 hilos: convertir 0,6 s, alinear 1,75 s y apilar 1,46 s; el resto es guardar y la
-  vista. 20 de 20 alineadas. No compara hilos, así que la medida de abajo sigue pendiente.
-- 👤 **Medir en el Galaxy** y anotar aquí el resultado (Ajustes → Velocidad → Medir, y luego
-  Motor → Copiar datos para un informe).
+  vista. 20 de 20 alineadas.
+- **Medido en el Galaxy S24 Ultra** (1-1-2027, cargando, captura de Ajustes → Velocidad): 8 hilos 2,3 s;
+  7, 1,9 s; **6, 1,9 s (el mejor)**; 4, 2,2 s; 2, 2,7 s. Con 6 hilos tarda un 17 % menos que con todos. Es
+  una sola medida: la app ofrece «Usar 6 hilos», y por defecto siguen siendo todos.
 - Editar usa los hilos que tenga el motor: todos al abrir la página, o los del último procesado.
   Si en el Galaxy la diferencia es clara, aplicar el ajuste también ahí.
 - `rl` (Richardson-Lucy) apenas mejora con más hilos: se va en repartir FFT muy cortas.

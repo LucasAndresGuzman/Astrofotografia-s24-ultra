@@ -73,7 +73,7 @@ const casos = {
     const r = generarScript({ tomas: { lights: 10, darks: 4 }, camara: 'rgb' });
     igual([r.comandos[6], r.pasos.find((p) => p.id === 'calibrar').comandos[0], r.pasos.find((p) => p.id === 'apilar').comandos[0]], [
       'convert light -out=../process', 'calibrate light -dark=../masters/dark_stacked -cc=dark',
-      'stack r_pp_light rej s 3 3 -norm=addscale -output_norm -rgb_equal -32b -out=../resultado'], 'rgb');
+      'stack r_pp_light rej w 3 3 -norm=addscale -output_norm -rgb_equal -32b -out=../resultado'], 'rgb');
   },
 
   'mono completo: sin CFA ni debayer'() {
@@ -126,13 +126,13 @@ const casos = {
   },
 
   'rechazo automático según el número de luces y umbrales a mano'() {
-    igual([2, 3, 6, 7, 14, 15, 49, 50, 300].map(rechazoAuto),
-      ['ninguno', 'percentil', 'percentil', 'sigma', 'sigma', 'winsorizado', 'winsorizado', 'gesd', 'gesd'], 'tabla');
+    igual([2, 3, 5, 6, 14, 49, 50, 300].map(rechazoAuto),
+      ['ninguno', 'percentil', 'percentil', 'winsorizado', 'winsorizado', 'winsorizado', 'gesd', 'gesd'], 'tabla');
     const apilar = (o) => generarScript({ camara: 'mono', ...o }).pasos.find((p) => p.id === 'apilar').comandos[0];
     igual([apilar({ tomas: { lights: 2 } }), apilar({ tomas: { lights: 5 } }), apilar({ tomas: { lights: 10 } }), apilar({ tomas: { lights: 80 } })], [
       'stack r_light rej n -norm=addscale -output_norm -32b -out=../resultado',
       'stack r_light rej p 0.2 0.1 -norm=addscale -output_norm -32b -out=../resultado',
-      'stack r_light rej s 3 3 -norm=addscale -output_norm -32b -out=../resultado',
+      'stack r_light rej w 3 3 -norm=addscale -output_norm -32b -out=../resultado',
       'stack r_light rej g 0.3 0.05 -norm=addscale -output_norm -32b -out=../resultado'], 'automático');
     igual(apilar({ tomas: { lights: 30 }, rechazo: 'lineal', umbrales: [4, 2.5], bits32: false }),
       'stack r_light rej l 4 2.5 -norm=addscale -output_norm -out=../resultado', 'a mano');
@@ -173,7 +173,7 @@ const casos = {
     igual(r.pasos.find((p) => p.id === 'reducir').comandos, ['seqresample pp_light -scale=0.5 -interp=area -prefix=res_'], 'reducir');
     igual(r.pasos.find((p) => p.id === 'alinear').comandos, ['register res_pp_light'], 'alinear lo reducido');
     igual(r.pasos.find((p) => p.id === 'apilar').comandos[0],
-      'stack r_res_pp_light rej s 3 3 -norm=addscale -output_norm -rgb_equal -out=../resultado', 'apilar sin -32b');
+      'stack r_res_pp_light rej w 3 3 -norm=addscale -output_norm -rgb_equal -out=../resultado', 'apilar sin -32b');
     // sin calibrar ni alinear, a un cuarto, y 32 bits explícitos
     const s = generarScript({ tomas: { lights: 4 }, camara: 'mono', alineado: 'no', escala: 0.25, modoBits: 32 });
     igual(s.pasos[0].comandos, ['set32bits'], 'preparar 32');

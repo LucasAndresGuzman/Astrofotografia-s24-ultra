@@ -55,7 +55,53 @@ caso contraprueba-sin-calibrar "--luces 8" \
   '{"tomas":{"lights":8},"camara":"mono"}' \
   'm["gradiente"] > 0.01'
 
+# E18c: con 8 tomas, un satélite en una de ellas desaparece con el rechazo automático; sin rechazo, se
+# queda (contraprueba). Y las trazas de fotos JPEG salen en 32 bits, no saturadas (modoBits como en la
+# app: Siril recuerda el set16bits del caso anterior).
+python3 -I - "$ROOT/tools" "$O" <<'PY'
+import os, sys
+import numpy as np
+from PIL import Image
+sys.path.insert(0, sys.argv[1])
+from importlib import import_module
+T, O = import_module("tomas-calibracion"), sys.argv[2]
+rng = np.random.default_rng(3)
+yy, xx = np.mgrid[:200, :300]
+cielo = sum(rng.uniform(1500, 15000) * np.exp(-((xx - rng.uniform(5, 295)) ** 2 + (yy - rng.uniform(5, 195)) ** 2) / 5) for _ in range(60))
+for d in ("satelite", "satelite-sin-rechazo", "trazas-jpeg"):
+    os.makedirs(f"{O}/{d}/lights")
+for i in range(8):
+    a = 6000 + cielo + rng.normal(0, 300, cielo.shape)
+    if i == 1:
+        a[100:103, 20:280] += 1800   # seis veces el ruido
+    for d in ("satelite", "satelite-sin-rechazo"):
+        T.escribir_fits(f"{O}/{d}/lights/light_{i + 1:03d}.fit", a)
+    Image.fromarray(np.clip(a / 257, 0, 255).astype(np.uint8)).convert("RGB").save(f"{O}/trazas-jpeg/lights/light_{i + 1:03d}.jpg", quality=92)
+PY
+guion() { node "$ROOT/tools/script-siril.mjs" "$2" > "$O/$1.ssf" 2> "$O/$1.avisos"; "$SIRIL" -d "$O/$1" -s "$O/$1.ssf" > "$O/$1.log" 2>&1 || { echo "FALLO $1: Siril no terminó"; fallos=$((fallos + 1)); }; }
+guion satelite '{"tomas":{"lights":8},"camara":"mono"}'
+guion satelite-sin-rechazo '{"tomas":{"lights":8},"camara":"mono","rechazo":"ninguno"}'
+guion trazas-jpeg '{"tomas":{"lights":8},"camara":"rgb","alineado":"no","metodo":"max","modoBits":32}'
+python3 -I - "$ROOT/tools" "$O" <<'PY' || fallos=$((fallos + 1))
+import sys
+import numpy as np
+sys.path.insert(0, sys.argv[1])
+from importlib import import_module
+leer, O, mal = import_module("tomas-calibracion").leer_fits, sys.argv[2], 0
+def trazo(d):   # brillo del trazo, en ruidos del fondo
+    a = leer(f"{O}/{d}/resultado.fit")[0].squeeze()
+    m = np.median(a)
+    return max((np.median(f[101:102, 40:260]) - m) / (1.4826 * np.median(np.abs(a - m))) for f in (a, a[::-1]))
+con, sin = trazo("satelite"), trazo("satelite-sin-rechazo")
+ok = con < 0.4 and sin > 1.5; mal |= not ok
+print(f"{'OK   ' if ok else 'FALLO'} satélite en 1 de 8 tomas: queda en {con:.2f} ruidos; sin rechazo, {sin:.2f}")
+a, cab = leer(f"{O}/trazas-jpeg/resultado.fit")
+ok = cab["BITPIX"] == "-32" and a.max() <= 1 and 0.05 < np.median(a) < 0.3; mal |= not ok
+print(f"{'OK   ' if ok else 'FALLO'} trazas de JPEG: {cab['BITPIX']} bits, fondo {np.median(a):.3f}, máximo {a.max():.3f}")
+sys.exit(int(mal))
+PY
+
 echo "== avisos de los scripts"
 for f in "$O"/*.avisos; do [[ -s $f ]] && sed "s|^|  $(basename "$f" .avisos): |" "$f"; done
 if ((fallos)); then echo "$fallos fallo(s)"; exit 1; fi
-echo "Scripts de Siril OK (6 casos ejecutados con siril-cli)"
+echo "Scripts de Siril OK (9 casos ejecutados con siril-cli)"

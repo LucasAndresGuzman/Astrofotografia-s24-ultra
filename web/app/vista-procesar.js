@@ -36,7 +36,7 @@ const PLURAL = { lights: tr('luz'), darks: tr('oscuras'), flats: tr('planas'), b
 export async function deducirCamara(repo, id, luces) {
   const n = luces[0]?.nombre ?? '';
   if (RAW.test(n)) return { camara: 'color', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
-  if (RGB.test(n)) return { camara: 'rgb', motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
+  if (RGB.test(n)) return { camara: 'rgb', jpeg: /\.jpe?g$/i.test(n), motivo: tr('por el formato ({ext})', { ext: n.split('.').pop().toUpperCase() }) };
   // sin luces, o con una que no se puede leer, no hay pistas (el await va dentro del catch:
   // archivoToma también falla si la toma no existe)
   const cab = n ? await repo.archivoToma(id, 'lights', n).then((f) => cabeceraFits(f)).catch(() => null) : null;
@@ -78,12 +78,13 @@ export function iniciarProcesar(almacen) {
   let id = null;            // proyecto en pantalla
   let ficha = null;         // su ficha con recuento
   let camara = null;        // elegida
-  let deducida = null;      // {camara, motivo}
+  let deducida = null;      // {camara, motivo, de: la foto de la que se dedujo}
   let apilado = { ...APILADO_DEFECTO };  // opciones de apilado del proyecto (E18a)
   let plan = null;          // generarScript(...) o {error}
   let ajustes = leerAjustes();  // los del plan (E13)
   let trabajo = null;       // el último procesado (en curso o terminado), de cualquier proyecto
   let reloj = null;
+  let apertura = 0;         // la última llamada a abrir(): las anteriores se abandonan
 
   // ── pintar ────────────────────────────────────────────────────────────────
   const visible = (t) => vistaActual() === 'procesar' && t && t.id === id;
@@ -184,7 +185,10 @@ export function iniciarProcesar(almacen) {
     pintarResumen($('procesar-ajustes'), resumirAjustes(ajustes, motor?.hilosMaximos ?? null));
     $('procesar-ir-ajustes').hidden = enCurso;
     $('procesar-motivo').textContent = deducida && camara === deducida.camara ? `— ${deducida.motivo}` : deducida ? tr('— elegida a mano') : '';
-    const avisos = plan?.error ? [plan.error] : plan?.avisos ?? [];
+    const avisos = plan?.error ? [plan.error] : [...plan?.avisos ?? []];
+    const calibracion = ['darks', 'flats', 'biases'].some((x) => ficha?.recuento[x]);
+    if (plan?.pasos && deducida?.jpeg && calibracion)
+      avisos.push(tr('Las fotos son JPEG: el móvil ya les quitó ruido a su manera y la calibración corrige poco. Para aprovecharla, haz todas en RAW (DNG).'));
     $('procesar-avisos').hidden = !avisos.length;
     $('procesar-avisos').replaceChildren(...avisos.map((a) => Object.assign(document.createElement('li'), { textContent: a })));
     $('procesar-texto-script').textContent = plan?.texto ?? '';
@@ -241,32 +245,41 @@ export function iniciarProcesar(almacen) {
     // «listo» vale para este proyecto: al abrir otro se quita hasta tener su plan (G1b: la
     // prueba de la beta leía la cámara del proyecto anterior)
     delete $('procesar-pasos').dataset.listo;
+    // y sin plan no se puede procesar: el anterior es de otro proyecto (cámara, pasos y carpeta) o
+    // de antes de añadir fotos (E18c)
+    const turno = ++apertura;
+    plan = null;
+    if (nuevo !== id) ({ id, ficha, deducida, camara } = { id: nuevo, ficha: null, deducida: null, camara: null });
+    $('procesar-empezar').disabled = true;
     $('procesar-volver').href = `#/proyecto/${encodeURIComponent(nuevo)}`;
     try {
       const f = await repo.obtener(nuevo);
       const luces = await repo.tomas(nuevo, 'lights');
-      const cambia = nuevo !== id;
-      id = nuevo;
+      const bytes = (await Promise.all(TIPOS.map((t) => repo.tomas(nuevo, t.clave)))).flat().reduce((s, x) => s + x.tamaño, 0);
+      if (turno !== apertura) return;
       ficha = f;
       $('procesar-nombre').textContent = f.nombre;
-      const bytes = (await Promise.all(TIPOS.map((t) => repo.tomas(id, t.clave)))).flat().reduce((s, x) => s + x.tamaño, 0);
       $('procesar-tomas').textContent = `${TIPOS.map((t) => `${f.recuento[t.clave]} ${PLURAL[t.clave]}`).join(' · ')} · ${tamañoLegible(bytes)}`;
       document.title = `${APP} · ${tr('procesar')} ${f.nombre}`;
       if (trabajo?.id === id && trabajo.estado === 'en-curso') {
         // en curso: se ve tal cual (plan y cámara son los del trabajo)
         ({ camara, plan, deducida, ajustes, apilado } = trabajo);
       } else {
-        if (cambia || !deducida) {
-          deducida = await deducirCamara(repo, id, luces);
-          camara = deducida.camara;
+        // otra primera foto (o la primera de todas, si el proyecto estaba vacío): se deduce otra vez
+        const de = luces[0]?.nombre ?? '';
+        if (deducida?.de !== de) {
+          const d = { ...await deducirCamara(repo, nuevo, luces), de };
           let guardado = null;
-          try { guardado = JSON.parse(await almacen.leerTexto(`proyectos/${id}/procesado.json`)); } catch { /* por defecto */ }
-          apilado = limpiarApilado(guardado?.apilado);
+          try { guardado = JSON.parse(await almacen.leerTexto(`proyectos/${nuevo}/procesado.json`)); } catch { /* por defecto */ }
+          if (turno !== apertura) return;
+          if (!deducida) apilado = limpiarApilado(guardado?.apilado);   // las del proyecto, al entrar en él
+          deducida = d;
+          camara = d.camara;
         }
         rehacerPlan();
       }
     } catch (e) {
-      id = nuevo;
+      if (turno !== apertura) return;
       ficha = null;
       plan = { error: e.codigo === 'no-existe' ? tr('Ese proyecto ya no existe.') : tr('No se pudo abrir: {error}', { error: e.message }) };
       $('procesar-nombre').textContent = tr('Proyecto no encontrado');
@@ -469,7 +482,7 @@ export function iniciarProcesar(almacen) {
   alCambiar(() => {
     if (vistaActual() !== 'procesar') return;
     // al llegar el motor se saben sus hilos (setcpu del plan, E13)
-    if (ficha && !(trabajo?.id === id && trabajo.estado === 'en-curso')) rehacerPlan();
+    if ($('procesar-pasos').dataset.listo && ficha && !(trabajo?.id === id && trabajo.estado === 'en-curso')) rehacerPlan();
     pintar();
   });
   alAbrir('procesar', abrir);

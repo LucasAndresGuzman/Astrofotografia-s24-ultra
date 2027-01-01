@@ -549,6 +549,11 @@ dialog p { margin: 0 0 12px; }
 /* ── Ajustes de procesado (E13) ─────────────────────────────────────────── */
 #procesar-opciones .etiqueta:not(:first-child) { margin-top: 12px; }
 #procesar-ajustes { margin: 0; }
+/* Fotos de calibración (E18c) */
+.calibracion { margin: 12px 0; }
+.calibracion summary { cursor: pointer; padding: 6px 0; }
+.calibracion h3 { margin: 16px 0 4px; font-size: .95rem; }
+.calibracion .nota { margin: 0 0 8px; }
 /* Fotos que no entraron en el apilado (E18b) */
 .fotos-fuera { margin: 12px 0; font-size: .9rem; }
 .fotos-fuera summary { cursor: pointer; padding: 6px 0; color: var(--aviso); }

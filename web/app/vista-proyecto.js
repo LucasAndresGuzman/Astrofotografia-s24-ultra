@@ -299,7 +299,8 @@ export function iniciarProyecto(almacen) {
   });
 
   // ── 1. Elegir o soltar ─────────────────────────────────────────────────────
-  async function añadirARevision(archivos) {
+  /** tipo: el del botón de calibración (E18c); null: se deduce de cada archivo. */
+  async function añadirARevision(archivos, tipo = null) {
     const fotos = archivos.filter((f) => EXTENSIONES.test(f.name));
     ignorados.push(...archivos.filter((f) => !EXTENSIONES.test(f.name)).map((f) => rutaDe(f)));
     // la misma foto elegida dos veces (misma ruta y tamaño) entra una sola vez
@@ -309,7 +310,9 @@ export function iniciarProyecto(almacen) {
     if (!nuevas.length && !ignorados.length) return;
     $('revision-resumen').textContent = tn(nuevas.length, 'Leyendo 1 foto…', 'Leyendo {n} fotos…');
     $('revision').hidden = false;
-    revision.push(...await clasificar(nuevas));
+    const leidas = await clasificar(nuevas);
+    if (tipo) for (const r of leidas) Object.assign(r, { tipo, motivo: tr('elegido a mano') });
+    revision.push(...leidas);
     pintarRevision();
   }
 
@@ -390,6 +393,7 @@ export function iniciarProyecto(almacen) {
     $('revision').hidden = true;
     $('importando').hidden = false;
     $('importar').disabled = true;
+    for (const b of $('calibracion').querySelectorAll('button')) b.disabled = true;
     $('importar-resultado').hidden = true;
     aviso(null);
     const pintar = (nombre) => {
@@ -418,6 +422,7 @@ export function iniciarProyecto(almacen) {
       importando = null;
       $('importando').hidden = true;
       $('importar').disabled = false;
+      for (const b of $('calibracion').querySelectorAll('button')) b.disabled = false;
     }
     const frases = [];
     const copiadas = { a: res.añadidas, n: total };
@@ -445,6 +450,17 @@ export function iniciarProyecto(almacen) {
     const f = [...e.target.files];
     e.target.value = '';
     añadirARevision(f);
+  });
+  // fotos de calibración (E18c): el botón ya dice de qué tipo son
+  $('calibracion').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-tipo]');
+    if (!b) return;
+    $('importar-tipo').dataset.tipo = b.dataset.tipo;
+    $('importar-tipo').click();
+  });
+  $('importar-tipo').addEventListener('change', (e) => {
+    añadirARevision([...e.target.files], e.target.dataset.tipo);
+    e.target.value = '';
   });
   const zona = $('zona-importar');
   zona.addEventListener('dragover', (e) => { e.preventDefault(); zona.classList.add('encima'); });
